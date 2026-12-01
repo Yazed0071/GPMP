@@ -7,6 +7,7 @@ import {
   getUser,
   createUser,
   updateUser,
+  deleteUser,
   updateUserStatus,
   resetUserPassword,
   unlockUser,
@@ -21,6 +22,7 @@ router.get('/', listUsers);
 router.post('/', createUser);
 router.get('/:id', getUser);
 router.put('/:id', updateUser);
+router.delete('/:id', deleteUser);
 router.patch('/:id/status', updateUserStatus);
 router.post('/:id/reset-password', resetUserPassword);
 router.post('/:id/unlock', unlockUser);

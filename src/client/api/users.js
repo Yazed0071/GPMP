@@ -10,6 +10,8 @@ export const createUser = (data) => api.post('/users', data);
 // data = { name, email, department?, major?, gpa?, numberOfGroups?, isAvailable? } (the role cannot change)
 export const updateUser = (id, data) => api.put(`/users/${id}`, data);
 
+export const deleteUser = (id) => api.del(`/users/${id}`);
+
 // Activate (true) or deactivate (false) an account -> the updated user
 export const setUserActive = (id, isActive) => api.patch(`/users/${id}/status`, { isActive });
 

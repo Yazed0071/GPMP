@@ -45,14 +45,17 @@ export function chatListTime(value) {
   const daysAgo = Math.floor((Date.now() - date.getTime()) / 86400000);
   if (isSameDay(date, new Date())) return formatTime(date);
   if (dayLabel(date) === 'Yesterday') return 'Yesterday';
-  if (daysAgo < 7) return date.toLocaleDateString('en-US', { weekday: 'short' });
+  if (daysAgo >= 0 && daysAgo < 7) return date.toLocaleDateString('en-US', { weekday: 'short' });
   return formatDate(date);
 }
 
 // Adds messages to a list without duplicates and keeps it sorted by id (oldest first)
 export function mergeMessages(list, newMessages) {
   const byId = new Map(list.map((message) => [message.id, message]));
-  newMessages.forEach((message) => byId.set(message.id, message));
+  for (const message of newMessages) {
+    const current = byId.get(message.id);
+    if ((current?.editedAt || '') <= (message.editedAt || '')) byId.set(message.id, message);
+  }
   return [...byId.values()].sort((a, b) => a.id - b.id);
 }
 

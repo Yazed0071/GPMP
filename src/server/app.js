@@ -30,6 +30,7 @@ import tasksRoutes from './routes/tasks.routes.js';
 import submissionsRoutes from './routes/submissions.routes.js';
 import filesRoutes from './routes/files.routes.js';
 import feedbackRoutes from './routes/feedback.routes.js';
+import draftsRoutes from './routes/drafts.routes.js';
 // Calendar: events, attendance, dashboard
 import eventsRoutes from './routes/events.routes.js';
 import attendanceRoutes from './routes/attendance.routes.js';
@@ -39,8 +40,12 @@ import chatRoutes from './routes/chat.routes.js';
 import announcementsRoutes from './routes/announcements.routes.js';
 import notificationsRoutes from './routes/notifications.routes.js';
 import resourcesRoutes from './routes/resources.routes.js';
+// Public posters wall and AI helpers
+import postersRoutes from './routes/posters.routes.js';
+import aiRoutes from './routes/ai.routes.js';
 
 const app = express();
+app.set('trust proxy', config.trustProxy);
 
 // Security headers. Downloads and videos are fetched by the page as "blob:" URLs,
 // so those are allowed for images, media and embedded previews.
@@ -99,6 +104,7 @@ app.use('/api/tasks', tasksRoutes);
 app.use('/api/submissions', submissionsRoutes);
 app.use('/api/files', filesRoutes);
 app.use('/api/feedback', feedbackRoutes);
+app.use('/api/drafts', draftsRoutes);
 
 app.use('/api/events', eventsRoutes);
 app.use('/api/attendance', attendanceRoutes);
@@ -108,6 +114,9 @@ app.use('/api/chat', chatRoutes);
 app.use('/api/announcements', announcementsRoutes);
 app.use('/api/notifications', notificationsRoutes);
 app.use('/api/resources', resourcesRoutes);
+
+app.use('/api/posters', postersRoutes);
+app.use('/api/ai', aiRoutes);
 
 // Any other /api address is an unknown route -> JSON 404
 app.use('/api', notFound);

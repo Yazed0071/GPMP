@@ -13,7 +13,7 @@ export const getEvents = (params) => api.get('/events', params);
 // params: { eventDate, endDate, groupId, excludeId }
 export const checkEventConflicts = (params) => api.get('/events/conflicts', params);
 
-// data: { title, description, type, priority, eventDate, endDate, location, groupId }
+// data: { title, description, type, priority, eventDate, endDate, location, groupId, sendEmailAnnouncement? }
 export const createEvent = (data) => api.post('/events', data);
 
 export const updateEvent = (id, data) => api.put(`/events/${id}`, data);

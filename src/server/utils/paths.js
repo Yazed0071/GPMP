@@ -12,7 +12,9 @@ const currentDir = path.dirname(fileURLToPath(import.meta.url));
 export const PROJECT_DIR = path.resolve(currentDir, '../../..');
 
 // Absolute path of the uploads/ folder (created automatically if missing)
-export const UPLOAD_DIR = path.join(PROJECT_DIR, 'uploads');
+export const UPLOAD_DIR = process.env.UPLOAD_DIR
+  ? path.resolve(process.env.UPLOAD_DIR)
+  : path.join(PROJECT_DIR, 'uploads');
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
 /**

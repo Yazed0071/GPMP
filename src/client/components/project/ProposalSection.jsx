@@ -23,7 +23,7 @@ function getProposalHint(group) {
 
   if (!latest) {
     if (!group.supervisor) {
-      return { type: 'warning', text: 'A supervisor must be chosen before the proposal can be submitted.' };
+      return { type: 'warning', text: 'The administrator must assign a supervisor before the group can submit its proposal.' };
     }
     return canSubmit
       ? { type: 'info', text: 'The project is ready. Submit the proposal so the supervisor can review it.' }
@@ -102,7 +102,7 @@ export default function ProposalSection({ group, onChanged, showReviewLink = fal
               {hint.text}{' '}
               {!group.supervisor && permissions.canChooseSupervisor && (
                 <Link to="/supervisors" className="bold">
-                  Choose a supervisor
+                  View supervisor requests
                 </Link>
               )}
             </span>

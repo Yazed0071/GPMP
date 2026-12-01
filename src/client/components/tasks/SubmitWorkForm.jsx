@@ -14,6 +14,8 @@ import { createSubmission } from '../../api/submissions.js';
 import { MAX_FILES_PER_UPLOAD, MAX_FILE_MB } from '../../utils/files.js';
 import { isOverdue } from '../../utils/format.js';
 import { isWebLink } from '../../utils/validation.js';
+import { useSavedDraft } from '../../hooks/useSavedDraft.js';
+import { downloadDraftFile } from '../../api/drafts.js';
 
 export default function SubmitWorkForm({ task, onSubmitted }) {
   const toast = useToast();
@@ -23,15 +25,53 @@ export default function SubmitWorkForm({ task, onSubmitted }) {
   const [error, setError] = useState('');
   const [sourceError, setSourceError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [savedFiles, setSavedFiles] = useState([]);
+  const draft = useSavedDraft('submission', task.id, (data, saved) => {
+    setSource(data?.source || '');
+    setNotes(data?.notes || '');
+    setSavedFiles(saved?.files || []);
+    setFiles([]);
+  });
+
+  async function saveForLater() {
+    setSaving(true);
+    setError('');
+    try {
+      const saved = await draft.save({ source, notes }, files, savedFiles.map((file) => file.id));
+      setSavedFiles(saved.files || []);
+      setFiles([]);
+      toast.success('Submission draft and attachments saved.');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function discardDraft() {
+    setSaving(true);
+    try {
+      await draft.discard();
+      setFiles([]);
+      setSavedFiles([]);
+      setSource('');
+      setNotes('');
+      setError('');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
 
   function addFiles(newFiles) {
     // Skip files that are already in the list (same name and size)
     const fresh = newFiles.filter((file) => !files.some((old) => old.name === file.name && old.size === file.size));
     const all = [...files, ...fresh];
     // Keep at most 5 files in total, and say so when some were left out
-    setFiles(all.slice(0, MAX_FILES_PER_UPLOAD));
+    setFiles(all.slice(0, MAX_FILES_PER_UPLOAD - savedFiles.length));
     setError(
-      all.length > MAX_FILES_PER_UPLOAD
+      all.length + savedFiles.length > MAX_FILES_PER_UPLOAD
         ? `You can attach up to ${MAX_FILES_PER_UPLOAD} files. The extra files were not added.`
         : ''
     );
@@ -43,7 +83,7 @@ export default function SubmitWorkForm({ task, onSubmitted }) {
     setSourceError('');
 
     // Same checks as the backend (UC5)
-    if (files.length === 0 && !source.trim()) {
+    if (files.length + savedFiles.length === 0 && !source.trim()) {
       setError('Please attach a file or add a link.');
       return;
     }
@@ -54,7 +94,10 @@ export default function SubmitWorkForm({ task, onSubmitted }) {
 
     setSaving(true);
     try {
-      await createSubmission({ taskId: task.id, files, source, notes });
+      await createSubmission({ taskId: task.id, files, source, notes, ...draft.publishFields,
+        retainFileIds: savedFiles.map((file) => file.id) });
+      draft.published();
+      setSavedFiles([]);
       toast.success('Your work was submitted. Your supervisor has been notified.');
       setFiles([]);
       setSource('');
@@ -77,6 +120,28 @@ export default function SubmitWorkForm({ task, onSubmitted }) {
         </div>
       )}
       {error && <div className="alert alert-error">{error}</div>}
+      {draft.error && <div className="alert alert-error">Could not load your draft: {draft.error}{' '}
+        <button type="button" className="link-button" onClick={draft.retry}>Retry</button></div>}
+      {draft.loading && <p role="status">Loading saved draft...</p>}
+      <fieldset className="draft-fields" disabled={saving || draft.loading || Boolean(draft.error)}>
+      {draft.draft && (
+        <div className="alert alert-info">
+          Your submission has a saved draft.{' '}
+          <button type="button" className="link-button" onClick={discardDraft}>Discard draft</button>
+        </div>
+      )}
+      {savedFiles.length > 0 && (
+        <ul aria-label="Saved draft attachments">
+          {savedFiles.map((file) => (
+            <li key={file.id}>
+              <button type="button" className="link-button" onClick={() =>
+                downloadDraftFile(task.id, file).catch((err) => setError(err.message))}>{file.fileName}</button>{' '}
+              <button type="button" className="link-button" onClick={() =>
+                setSavedFiles((old) => old.filter((item) => item.id !== file.id))}>Remove</button>
+            </li>
+          ))}
+        </ul>
+      )}
 
       <FileDrop
         id="submission-files"
@@ -116,11 +181,13 @@ export default function SubmitWorkForm({ task, onSubmitted }) {
       />
 
       <div className="form-actions">
+        <button type="button" className="btn btn-secondary" onClick={saveForLater}>Save draft</button>
         <button type="submit" className="btn btn-primary" disabled={saving}>
           <Icon name="send" size={16} />
           {saving ? 'Submitting...' : 'Submit work'}
         </button>
       </div>
+      </fieldset>
     </form>
   );
 }

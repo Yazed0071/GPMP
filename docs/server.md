@@ -264,18 +264,19 @@ await notify(userIds, {
   title: 'New feedback on "Chapter 3"', // max 200 chars (longer is cut)
   message: 'Dr. Ahmed approved your submission.', // optional, max 500
   link: `/tasks/${taskId}`,         // optional page to open, max 255
-  email: false,                     // true = also email each user (UC8)
 });
 ```
 
 - One row per **distinct** user (duplicates, `null` and `0` are ignored; a single id is fine too).
 - Emits `'notification:new'` to room `user:<id>` with `{ id, type, title, message, link, isRead: false, createdAt }`.
-- Emails are sent in the background (not awaited) so the response is not delayed.
+- Notifications are delivered in the app. Password resets and supervisor-initiated calendar announcements have separate email paths.
 - **Never throws**; errors are logged. An unknown `type` is logged and saved as `'System'`.
 - Returns the created notifications (API shape). Usually you can ignore the return value.
 - Tip: do not notify the person who did the action (filter out `req.user.id`).
 
 ### 6.4 `services/email.js`
+
+GPMP uses this service for password resets and calendar announcements a supervisor explicitly sends when creating a group event.
 
 ```js
 import { sendEmail, isEmailConfigured, escapeHtml } from '../services/email.js';

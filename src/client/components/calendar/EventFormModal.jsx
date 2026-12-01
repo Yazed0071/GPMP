@@ -24,7 +24,7 @@ import {
   updateEvent,
   checkEventConflicts,
 } from '../../api/events.js';
-import { toISO, toLocalInput } from '../../utils/format.js';
+import { plural, toISO, toLocalInput } from '../../utils/format.js';
 
 const SHARED = 'shared'; // value of the "shared academic calendar" option
 
@@ -59,6 +59,7 @@ function initialForm({ event, initialStart, groups, defaultGroupId, user }) {
     location: '',
     description: '',
     calendar,
+    sendEmailAnnouncement: false,
   };
 }
 
@@ -76,9 +77,11 @@ export default function EventFormModal({ event, initialStart, groups, defaultGro
 
   const timesChanged = !isEdit || form.start !== original.start || form.end !== original.end;
   const calendarGroupId = form.calendar === SHARED || form.calendar === '' ? null : Number(form.calendar);
+  const canSendEmailAnnouncement = !isEdit && user.role === 'Supervisor' && calendarGroupId !== null && form.type !== 'Academic';
 
   function update(field, value) {
-    setForm((old) => ({ ...old, [field]: value }));
+    const audienceChanged = field === 'calendar' || field === 'type';
+    setForm((old) => ({ ...old, ...(audienceChanged ? { sendEmailAnnouncement: false } : {}), [field]: value }));
     // A different time or calendar needs a new conflict check
     if (field === 'start' || field === 'end' || field === 'calendar') setWarning('');
   }
@@ -109,6 +112,7 @@ export default function EventFormModal({ event, initialStart, groups, defaultGro
     if (!isEdit || form.start !== original.start) payload.eventDate = toISO(form.start);
     if (!isEdit || form.end !== original.end) payload.endDate = form.end ? toISO(form.end) : null;
     if (!isEdit) payload.groupId = calendarGroupId;
+    if (canSendEmailAnnouncement && form.sendEmailAnnouncement) payload.sendEmailAnnouncement = true;
     return payload;
   }
 
@@ -138,7 +142,16 @@ export default function EventFormModal({ event, initialStart, groups, defaultGro
       }
 
       const saved = isEdit ? await updateEvent(event.id, buildPayload()) : await createEvent(buildPayload());
-      toast.success(isEdit ? 'Event updated' : 'Event added to the calendar');
+      const summary = saved.emailAnnouncement;
+      if (!summary) {
+        toast.success(isEdit ? 'Event updated' : 'Event added to the calendar');
+      } else if (summary.failed + summary.skipped > 0) {
+        toast.info(`Event added. Email sent to ${plural(summary.sent, 'recipient')}. ${plural(summary.failed + summary.skipped, 'email')} could not be sent.`);
+      } else if (summary.sent > 0) {
+        toast.success(`Event added. Email sent to ${plural(summary.sent, 'recipient')}.`);
+      } else {
+        toast.info('Event added. There were no eligible recipients for the email announcement.');
+      }
       onSaved(saved);
     } catch (err) {
       setError(err.message);
@@ -275,7 +288,27 @@ export default function EventFormModal({ event, initialStart, groups, defaultGro
           </div>
         )}
 
-        <p className="field-hint mb-0">The people on this calendar will be notified.</p>
+        <p className="field-hint mb-0">The people on this calendar will receive an in-app notification.</p>
+
+        {canSendEmailAnnouncement && (
+          <div className="stack-sm">
+            <label className="checkbox">
+              <input
+                type="checkbox"
+                checked={form.sendEmailAnnouncement}
+                onChange={(e) => update('sendEmailAnnouncement', e.target.checked)}
+                aria-describedby="event-email-announcement-hint"
+                disabled={saving}
+              />
+              Send email announcement
+            </label>
+            <p className="field-hint mb-0" id="event-email-announcement-hint">
+              {form.type === 'Presentation'
+                ? 'Emails active students in this group and its assigned examiner when you add the event.'
+                : 'Emails active students in this group when you add the event.'}
+            </p>
+          </div>
+        )}
 
         <div className="form-actions">
           <button type="button" className="btn btn-secondary" onClick={onClose} disabled={saving}>

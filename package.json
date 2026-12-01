@@ -14,14 +14,21 @@
     "dev:server": "nodemon src/server/server.js",
     "dev:client": "vite",
     "build": "vite build",
+    "build:demo": "vite build --mode demo",
     "start": "node src/server/server.js",
     "db:setup": "node database/setup.js",
+    "db:migrate": "node database/migrate.js",
+    "db:init": "node database/initialize.js",
+    "test:database": "node scripts/database-features-test.js",
+    "test:email": "node scripts/email-delivery-test.js",
     "test:smoke": "node scripts/smoke-test.js"
   },
   "engines": {
     "node": ">=20"
   },
   "dependencies": {
+    "@fontsource-variable/dm-sans": "^5.3.0",
+    "@fontsource/playfair-display": "^5.3.0",
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.6",
     "dotenv": "^16.6.1",

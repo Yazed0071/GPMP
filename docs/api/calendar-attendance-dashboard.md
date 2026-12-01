@@ -7,7 +7,7 @@ This part of GPMP covers scheduling, attendance and the start page:
 | Calendar: meetings, deadlines, presentations, academic dates, task due dates | FR-13, UC9 Manage Deadlines | `/api/events` | `/calendar` (CalendarPage) |
 | Attendance for meetings and presentations | FR-15, UC14 Take Attendance | `/api/attendance` | `/attendance` (AttendancePage) |
 | Role-specific dashboard | UI fig 47 | `/api/dashboard` | `/dashboard` (DashboardPage) |
-| Deadline and meeting reminders (in-app + email) | FR-20, UC8 | `services/reminders.js` (background job) | notifications ([communication.md](communication.md)) |
+| In-app deadline and meeting reminders | FR-20 | `services/reminders.js` (background job) | notifications ([communication.md](communication.md)) |
 
 All endpoints need a login token (`Authorization: Bearer <token>`) and follow the common rules:
 data is returned directly, errors are `{ "error": { "message": "...", "details"?: ... } }`,
@@ -114,8 +114,8 @@ answers 409 `This project is archived. Only the administrator can change it.`, a
 | `GET /api/events?from=&to=&groupId=` | everyone | Items overlapping the range. Without `groupId`: shared calendar + all the user's groups (all groups for admins). With `groupId`: shared calendar + that group (403 if not yours). `from`/`to` are ISO date-times or `YYYY-MM-DD` (a plain date = that UTC day). Multi-day events are included on every day they overlap. |
 | `GET /api/events/conflicts?eventDate=&endDate=&groupId=&excludeId=` | everyone | UC9: other events whose time overlaps on the **same** calendar, and for supervisors also on the calendars of their other groups (so they are warned about double-booking themselves; only calendars the user can already see are checked) → `{ conflicts: [{ id, title, type, eventDate, endDate, groupId, groupName }], warning }`. The warning names the calendar, e.g. `... on the Team Alpha calendar.` `warning` is null when there is no conflict. An event without an end counts as 1 hour. |
 | `GET /api/events/:id` | people who can see it | One event (item shape above). |
-| `POST /api/events` | see 3.1 | Body `{ title, type, priority?, eventDate, endDate?, location?, description?, groupId? }` → **201** with the event + `conflicts` + `warning`. The group's calendar row is created if it is missing. |
-| `PUT /api/events/:id` | see 3.1 | Same fields; fields that are not sent keep their value. The calendar (group) cannot be changed. Once attendance was recorded, the start and the type cannot be changed (409). → event + `conflicts` + `warning`. |
+| `POST /api/events` | see 3.1 | Body `{ title, type, priority?, eventDate, endDate?, location?, description?, groupId?, sendEmailAnnouncement? }` → **201** with the event + `conflicts` + `warning`. The group's calendar row is created if it is missing. |
+| `PUT /api/events/:id` | see 3.1 | Fields left out keep their value. Email announcements are available at creation. The calendar (group) cannot be changed. Once attendance was recorded, the start and the type cannot be changed (409). → event + `conflicts` + `warning`. |
 | `DELETE /api/events/:id` | see 3.1 | → `{ message: "Event deleted" }`. Attendance recorded for the event is deleted with it (cascade); only the supervisor or an administrator can delete a started meeting. |
 
 Validation messages (400 unless noted):
@@ -140,11 +140,17 @@ as long as its start is not moved.
 
 ### 3.4 Notifications (FR-20, UC8)
 
-| When | Who is notified (never the person who made the change) | Type | Email |
-| --- | --- | --- | --- |
-| Event created | group event: the group's students + supervisor (+ examiner for presentations); shared event: every active user | `Meeting` for Meeting/Presentation, else `Deadline` | yes for Deadline and Presentation |
-| Start or end changed | same | same | same |
-| Event deleted (if it had not ended yet) | same | same | same |
+Creating an event, changing its start or end, or deleting it before it ends sends an in-app
+notification to the calendar audience. Group events reach the group's active students and supervisor,
+plus the examiner for presentations. Shared events reach every active user. The creator or editor is
+excluded. Meetings and presentations create `Meeting` notifications. Other events use `Deadline`.
+
+When a supervisor creates a deadline, meeting or presentation for their own group, they can send an
+email announcement by passing the boolean `sendEmailAnnouncement: true`. The checkbox is off by
+default. GPMP uses the same active audience and sends each recipient a separate email. An opted-in
+creation returns `emailAnnouncement: { sent, failed, skipped }` with the saved event. `sent` counts
+messages accepted by SMTP. Disabled SMTP and recipient filtering count as `skipped`. Event updates
+and reminders use in-app notifications.
 
 Titles look like `New meeting: Weekly Supervision Meeting`, `Presentation rescheduled: ...`,
 `Deadline cancelled: ...`; the message says the calendar, the time (university time zone) and the
@@ -277,7 +283,7 @@ Same as the supervisor, but `stats` is
 (unless `DISABLE_REMINDERS=1`). It never crashes the server: errors are logged.
 
 1. **Events** starting within the next 24 hours with `ReminderSent = 0` → notification
-   `Reminder: <title> is today/tomorrow at 10:00 AM` (type `Meeting` or `Deadline`, **email: true**) to
+   `Reminder: <title> is today/tomorrow at 10:00 AM` (in-app type `Meeting` or `Deadline`) to
    the same people as in 3.4, then `ReminderSent = 1`. The row is marked first, so a reminder is never
    sent twice even if two checks overlap; `DeadlineUpdateDate` is kept unchanged.
    Moving an event's start (PUT) sets `ReminderSent = 0` again, so the new time gets its own reminder.

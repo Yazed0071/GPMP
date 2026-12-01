@@ -1,12 +1,12 @@
 // UsersPage: user management for administrators (FR-1, FR-2).
 // Shows every account in a searchable table with role and status filters, and lets the
 // administrator add users, edit them, set a new password, unlock locked accounts and
-// activate/deactivate accounts (always after a confirmation).
+// activate, deactivate, or permanently delete accounts after confirmation.
 import { useMemo, useState } from 'react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { useApi } from '../hooks/useApi.js';
-import { getUsers, setUserActive, unlockUser } from '../api/users.js';
+import { deleteUser, getUsers, setUserActive, unlockUser } from '../api/users.js';
 import PageHeader from '../components/common/PageHeader.jsx';
 import Card from '../components/common/Card.jsx';
 import StatCard from '../components/common/StatCard.jsx';
@@ -151,6 +151,12 @@ export default function UsersPage() {
     const updated = await unlockUser(user.id);
     replaceUser(updated);
     toast.success(`${user.name}'s account has been unlocked.`);
+  }
+
+  async function handleDelete(user) {
+    await deleteUser(user.id);
+    setData((list) => list.filter(({ id }) => id !== user.id));
+    toast.success(`${user.name}'s account was deleted.`);
   }
 
   function handlePasswordSaved(message) {
@@ -341,7 +347,6 @@ export default function UsersPage() {
                                   <Icon name="refresh" size={14} /> Unlock
                                 </ConfirmButton>
                               )}
-                              {/* Administrators cannot deactivate their own account */}
                               {!isMe &&
                                 (user.isActive ? (
                                   <ConfirmButton
@@ -367,6 +372,18 @@ export default function UsersPage() {
                                     <Icon name="check" size={14} /> Activate
                                   </ConfirmButton>
                                 ))}
+                              {!isMe && (
+                                <ConfirmButton
+                                  className="btn btn-danger btn-small"
+                                  title="Permanently delete account"
+                                  message={`Permanently delete ${user.name} (${user.email})? This removes their account, attendance history, personal drafts, and notifications. Shared project records and files are retained. Deletion is irreversible.`}
+                                  confirmLabel="Delete account"
+                                  ariaLabel={`Delete ${user.name}`}
+                                  onConfirm={() => handleDelete(user)}
+                                >
+                                  <Icon name="trash" size={14} /> Delete
+                                </ConfirmButton>
+                              )}
                             </div>
                           </td>
                         </tr>

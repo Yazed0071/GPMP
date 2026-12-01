@@ -1,5 +1,5 @@
 // Entry point: starts the HTTP server with Express (REST API) and Socket.IO (live updates),
-// then starts the reminder job. Run with "npm run dev" (auto-restart) or "npm start".
+// then starts the reminder job. Run with "npm run dev" or "npm start".
 
 import fs from 'node:fs/promises';
 import http from 'node:http';
@@ -37,8 +37,10 @@ server.on('error', (err) => {
   process.exit(1);
 });
 
-server.listen(config.port, async () => {
-  console.log(`[server] GPMP API running at http://localhost:${config.port}/api (${config.nodeEnv})`);
+server.listen({ host: config.host, port: config.port }, async () => {
+  const host = config.host || 'localhost';
+  const urlHost = host.includes(':') ? `[${host}]` : host;
+  console.log(`[server] GPMP API running at http://${urlHost}:${server.address().port}/api (${config.nodeEnv})`);
 
   // Check the database once so a missing MySQL is noticed immediately
   try {
@@ -58,7 +60,7 @@ server.listen(config.port, async () => {
     if (missing.length > 0) {
       console.error(
         `[server] WARNING: the database is incomplete (${missing.length} missing table(s): ${missing.join(', ')}).\n` +
-          '[server] Run "npm run db:setup" to create all tables again with the demo data.'
+          '[server] Apply the pending database migrations, or run "npm run db:setup" for a fresh demo database.'
       );
     }
   } catch (err) {

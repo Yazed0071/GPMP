@@ -14,12 +14,13 @@ import { useApi } from '../../hooks/useApi.js';
 import { useToast } from '../../context/ToastContext.jsx';
 import { createTask, getAssignees, updateTask } from '../../api/tasks.js';
 import { todayISO } from '../../utils/format.js';
+import { useSavedDraft } from '../../hooks/useSavedDraft.js';
 
 export default function TaskFormModal({ open, onClose, groupId, task, onSaved }) {
   return (
     <Modal open={open} onClose={onClose} title={task ? 'Edit task' : 'New task'} closeOnBackdrop={false}>
       {/* The form is created fresh every time the modal opens, so it starts with the right values */}
-      {open && <TaskForm groupId={groupId} task={task} onClose={onClose} onSaved={onSaved} />}
+      {open && <TaskForm key={`${groupId}:${task?.id || 'new'}`} groupId={groupId} task={task} onClose={onClose} onSaved={onSaved} />}
     </Modal>
   );
 }
@@ -38,6 +39,37 @@ function TaskForm({ groupId, task, onClose, onSaved }) {
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
+  const draft = useSavedDraft('task', groupId, (data) => {
+    setValues({ title: data?.title ?? '', description: data?.description ?? '', dueDate: data?.dueDate ?? '',
+      isMilestone: data?.isMilestone ?? false, assignedToStudentId: data?.assignedToStudentId ?? '' });
+  }, !isEdit);
+
+  async function saveForLater() {
+    setSaving(true);
+    setFormError('');
+    try {
+      await draft.save(values);
+      toast.success('Task draft saved. You can finish it later.');
+      onClose();
+    } catch (err) {
+      setFormError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function discardDraft() {
+    setSaving(true);
+    try {
+      await draft.discard();
+      setValues({ title: '', description: '', dueDate: '', isMilestone: false, assignedToStudentId: '' });
+      setFormError('');
+    } catch (err) {
+      setFormError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
 
   // The students of the group, for the "Assign to" list
   const { data: students, loading: loadingStudents } = useApi(() => getAssignees(groupId), [groupId]);
@@ -74,7 +106,8 @@ function TaskForm({ groupId, task, onClose, onSaved }) {
 
     setSaving(true);
     try {
-      const saved = isEdit ? await updateTask(task.id, data) : await createTask({ ...data, groupId });
+      const saved = isEdit ? await updateTask(task.id, data) : await createTask({ ...data, groupId, ...draft.publishFields });
+      draft.published();
       toast.success(isEdit ? 'Task updated' : 'Task created and the team was notified');
       onSaved?.(saved);
     } catch (err) {
@@ -90,6 +123,16 @@ function TaskForm({ groupId, task, onClose, onSaved }) {
   return (
     <form className="form" onSubmit={handleSubmit} noValidate>
       {formError && <div className="alert alert-error">{formError}</div>}
+      {draft.error && <div className="alert alert-error">Could not load your draft: {draft.error}{' '}
+        <button type="button" className="link-button" onClick={draft.retry}>Retry</button></div>}
+      {draft.loading && <p role="status">Loading saved draft...</p>}
+      <fieldset className="draft-fields" disabled={saving || draft.loading || Boolean(draft.error)}>
+      {draft.draft && (
+        <div className="alert alert-info">
+          Your saved draft was restored.{' '}
+          <button type="button" className="link-button" onClick={discardDraft}>Discard draft</button>
+        </div>
+      )}
 
       <FormField
         id="task-title"
@@ -153,10 +196,12 @@ function TaskForm({ groupId, task, onClose, onSaved }) {
         <button type="button" className="btn btn-secondary" onClick={onClose} disabled={saving}>
           Cancel
         </button>
+        {!isEdit && <button type="button" className="btn btn-secondary" onClick={saveForLater}>Save draft</button>}
         <button type="submit" className="btn btn-primary" disabled={saving}>
           {saving ? 'Saving...' : isEdit ? 'Save changes' : 'Create task'}
         </button>
       </div>
+      </fieldset>
     </form>
   );
 }

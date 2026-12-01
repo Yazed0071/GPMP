@@ -7,6 +7,8 @@ import { config } from '../config/env.js';
 
 let transporter = null;
 
+const singleMailbox = /^[a-z\d!#$%&'*+\/=?^_`{|}~-]+(?:\.[a-z\d!#$%&'*+\/=?^_`{|}~-]+)*@[a-z\d](?:[a-z\d-]*[a-z\d])?(?:\.[a-z\d](?:[a-z\d-]*[a-z\d])?)*$/i;
+
 // Creates the SMTP connection once and reuses it (returns null when SMTP is not configured)
 function getTransporter() {
   if (!config.smtp.host) return null;
@@ -16,6 +18,10 @@ function getTransporter() {
       port: config.smtp.port,
       secure: config.smtp.port === 465, // port 465 uses SSL from the start; 587 upgrades with STARTTLS
       auth: config.smtp.user ? { user: config.smtp.user, pass: config.smtp.password } : undefined,
+      dnsTimeout: 10000,
+      connectionTimeout: 15000,
+      greetingTimeout: 15000,
+      socketTimeout: 30000,
     });
   }
   return transporter;
@@ -37,10 +43,18 @@ export function escapeHtml(text) {
 
 /**
  * Sends one email. It NEVER throws, so a failed email never breaks the main action.
- * Returns { sent: true } when sent, { preview: true } when only printed,
+ * Returns { sent: true } when SMTP accepts the message, { preview: true } when delivery is skipped,
  * or { sent: false, error } when sending failed (the error is logged).
  */
 export async function sendEmail({ to, subject, text, html }) {
+  if (config.smtp.allowedRecipients.size) {
+    const address = typeof to === 'string' ? to.trim() : '';
+    if (!singleMailbox.test(address) || !config.smtp.allowedRecipients.has(address.toLowerCase())) {
+      return { sent: false, preview: true };
+    }
+    to = address;
+  }
+
   try {
     const smtp = getTransporter();
 
@@ -50,6 +64,7 @@ export async function sendEmail({ to, subject, text, html }) {
     }
 
     const info = await smtp.sendMail({ from: config.smtp.from, to, subject, text, html });
+    if (!info.accepted?.length) throw new Error('SMTP did not accept the recipient');
     return { sent: true, messageId: info.messageId };
   } catch (err) {
     console.error(`[email] Could not send "${subject}" to ${to}:`, err.message);

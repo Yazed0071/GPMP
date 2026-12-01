@@ -184,16 +184,29 @@ Supervisor shape:
 | Method & path | Roles | Purpose |
 | --- | --- | --- |
 | `GET /supervisors` | all | Active supervisors (admins also see deactivated ones), by name |
-| `GET /supervisors/my-choice` | Student | `{ groupId, groupName, supervisorId, canChange, message }` |
-| `POST /supervisors/choose` | Student in a group | `{ supervisorId }` → `{ message, groupId, supervisorId }` |
+| `GET /supervisors/my-choice` | Student | `{ groupId, groupName, supervisorId, canChange, message, request, allocation }`. Only the current semester's request is returned. |
+| `POST /supervisors/requests` | Student in an unassigned group | `{ supervisorId }` → `{ message, request }`. Creates or replaces a pending request; never assigns a supervisor or grants access. `/choose` remains a compatibility alias with the same restrictions. |
+| `GET /supervisors/allocation` | Administrator | `{ semesterName, requestsOpen }` |
+| `PATCH /supervisors/allocation` | Administrator | `{ semesterName, requestsOpen }`. Name changes require all pending requests to be resolved. |
+| `GET /supervisors/requests` | Administrator | Requests grouped by supervisor and ranked by highest active member GPA, including missing GPA counts. |
+| `POST /supervisors/requests/:id/approve` | Administrator | Approves and assigns after requests close, subject to GPA priority and remaining capacity. |
+| `POST /supervisors/requests/:id/reject` | Administrator | Rejects a pending request without changing the assignment. |
 | `PATCH /supervisors/:id` | Administrator | `{ numberOfGroups?, isAvailable?, department? }` → supervisor. The maximum cannot go below the current number of groups |
 | `GET /examiners` | Administrator, Supervisor | `[{ id, userId, name, email, department, groupCount }]` |
 
-Choose errors: 400 not in a group, 409 `Your supervisor has already approved your proposal, so the
-supervisor can no longer be changed.`, 400 `<Name> is not available at the moment...`,
-400 `<Name> has no free places left...`, 400 `This supervisor is already your supervisor.`
-The capacity check locks the supervisor row (`SELECT ... FOR UPDATE`) so two groups cannot take the
-last place at once. The new supervisor (+ email), the old supervisor and the teammates are notified.
+At semester start the administrator creates the groups, opens requests, then closes requests before
+reviewing them. Existing assignments are retained. Once a supervisor is assigned, students cannot
+change or replace that supervisor, including through the API. A request never grants chat or group access.
+
+Approval prioritizes the highest individual active member GPA (out of 4), not the group's average.
+All active members of competing groups need valid GPA records before approval; equal top GPAs allow
+the administrator to choose either group. Pending requests do not reserve places. Capacity and GPA
+are checked again inside a transaction, serialized with direct administrator group assignments.
+Changed requests receive new IDs, so a stale review cannot approve a replacement request.
+
+No group is 400; assigned group, closed period, unavailable/full supervisor and invalid review state
+are 409. Administrators receive request notifications; the group and chosen supervisor receive approval
+notifications in the app. These notifications do not send emails.
 
 ---
 
@@ -227,7 +240,7 @@ Errors: 400 `You can add a showcase only after your project is marked as complet
 | `MyProjectPage` | `/project` | Student | No group → friendly empty state. No project → create form. Otherwise `ProjectOverview`. Reloads live on Proposal/Feedback/System notifications and refreshes `useAuth().user` when the group changed |
 | `GroupsPage` | `/groups` | Staff | Stat cards, search, group cards with progress. Admin: New group, Edit, Delete (confirm) |
 | `GroupDetailPage` | `/groups/:id` | Staff | Quick links (`?groupId=`) to tasks, documents, calendar, chat, attendance, proposals; `ProjectOverview`; admin Edit / Delete |
-| `SupervisorsPage` | `/supervisors` | Student, Admin | Student: supervisor cards with capacity, availability and "Choose" (confirm); UC11 message "No supervisors are available at the moment.". Admin: editable table (department, max groups, availability) |
+| `SupervisorsPage` | `/supervisors` | Student, Admin | Student: request cards, pending status and final assignment lock. Admin: semester request controls, GPA-ranked review, and supervisor availability/capacity settings. |
 | `ProposalsPage` | `/proposals` | Staff | Group filter (`?groupId=`), status tabs with counts + "Waiting for me", proposal cards with review history, Approve / Reject (review modal with feedback and similar projects), Edit feedback |
 | `ShowcasePage` | `/showcase` | all | UI fig 43: navy banner, search (`?search=`), year pills (`?year=`), project cards, detail modal with video (blob URL, revoked on close), team and final documents |
 

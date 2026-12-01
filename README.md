@@ -40,6 +40,13 @@ Socket.IO) and **MySQL/MariaDB** (XAMPP).
   notifications (in the app and by email).
 - **Archive and showcase** - finished projects are archived (read-only) and shown in a projects
   showcase with a description and a video.
+- **Project posters (public)** - every group posts one poster of its project on a public wall that
+  anyone can browse at `/posters`, even without signing in. Students post or replace it, the group's
+  supervisor and administrators can remove it.
+- **AI assistance (optional)** - "Catch me up" summarises unread chat messages (gist, decisions, action
+  items, open questions), "Draft with AI" writes a first draft of a supervisor's feedback on a
+  submission, and "Write with AI" drafts the public description of a poster. Nothing is saved or sent
+  without a person reviewing it. Works without an AI key too, using simpler built-in rules.
 - **Dashboards and resources** - a start page for every role and a page of tutorials and tools.
 - **Responsive** - every page works from phone width to desktop.
 
@@ -219,6 +226,45 @@ announcements and proposal decisions) are **not sent**; they are printed in the 
 the reset link directly (never on another device of the network, never in production, and never once
 real emails are sent). To send real emails, fill in the `SMTP_*` settings in `.env`.
 
+### AI features (optional)
+
+The AI features use the Claude API. Without a key they still work in a simple **built-in** mode
+(rule-based summaries and templates), and the interface says so under every suggestion.
+
+To turn the real AI on, create a key at <https://platform.claude.com>, then set in `.env`:
+
+```
+ANTHROPIC_API_KEY=your-key-here
+AI_MODEL=claude-haiku-5-5
+```
+
+Restart GPMP after changing `.env`. The key stays on the server (it never reaches the browser), every AI
+request uses the same access rules as the rest of the app (a student can only summarise their own
+group's chat, only the group's supervisor can draft its feedback), and each user can make 40 AI
+requests per 15 minutes. Ask the university before sending real student work to an outside AI service.
+
+### Updating an existing installation
+
+New tables are added to `database/schema.sql`. For an existing installation, start MySQL and
+apply the additive migrations using your existing `.env` settings:
+
+```bash
+npm run db:migrate
+```
+
+This preserves existing records and uploads and can be run again safely. Migrations add posters,
+private drafts (including submission attachments), and notification email delivery tracking.
+Fresh installations still use `npm run db:setup`, which **resets all GPMP data and uploads**.
+
+### Online demo (GitHub Pages)
+
+`npm run build:demo` builds a copy of the website into `dist-demo/` that runs entirely in the
+browser on recorded sample data, so it can be hosted on GitHub Pages (no server or database).
+Signing in with the demo accounts and opening every page works; changes are refused with a
+"read-only demo" message. The recorded data goes in `dist-demo/demo/data.json` (with the poster
+images in `dist-demo/demo/posters/`). The demo is served from `/GPMP/`; set `DEMO_BASE` in `.env`
+for another folder name.
+
 ### Useful commands
 
 | Command | What it does |
@@ -227,6 +273,7 @@ real emails are sent). To send real emails, fill in the `SMTP_*` settings in `.e
 | `npm run dev:server` | Starts only the server (port 5000) |
 | `npm run dev:client` | Starts only the website (port 5173) |
 | `npm run db:setup` | Resets the database and uploads to the demo data |
+| `npm run db:migrate` | Adds missing tables to an existing database without resetting data |
 | `npm run test:smoke` | Runs the end-to-end test (see [section 6](#6-running-the-smoke-test)) |
 | `npm run build` | Builds the website into `dist/` |
 | `npm start` | Starts the server without auto-restart (serves `dist/` in production mode) |
@@ -276,15 +323,16 @@ All dates in the demo data are relative to the day you run `npm run db:setup`, s
 
 ## 6. Running the smoke test
 
-`scripts/smoke-test.js` checks the whole API from start to end (about 210 checks): signing in
+`scripts/smoke-test.js` checks the whole API from start to end (about 240 checks): signing in
 with every role, access rules, a temporary group, the complete Team Gamma story (choose a supervisor →
 create the project → submit the proposal → supervisor approves → admin assigns an examiner → examiner
 approves → project In Progress), who may edit proposal feedback, deactivated supervisors, tasks with a
 file submission, a resubmission and feedback, documents (versions, empty files), calendar events (conflicts,
 meetings that already started), the read-only archived project, attendance, live chat over Socket.IO,
 announcements visible to the right people, notifications, resources, profile, showcase, all four
-dashboards, forgot/reset password (the old session ends), account lock, change password and
-deactivation. Each check prints `PASS` or `FAIL`, followed by a summary.
+dashboards, the public posters wall (fake or too-small images are refused, only the right people may
+remove a poster), the AI helpers and their access rules, unread counts after deleting chat messages,
+forgot/reset password (the old session ends), account lock, change password and deactivation. Each check prints `PASS` or `FAIL`, followed by a summary.
 
 With GPMP running (`npm run dev` in one terminal), open a second terminal in the `GPMP` folder:
 
@@ -364,6 +412,9 @@ marks every addition with the comment `-- added` and the requirement it supports
 | `attendance` | One row per student per meeting or presentation (FR-15, UC14) |
 | `notification` | In-app notifications with a link to the related page (FR-20) |
 | `resource` | Tutorials, tools, frameworks, libraries and guides (FR-17) |
+| `poster` | One public poster image per group for the Posters page, with title, short description and image size |
+| `draft`, `draft_file` | Private task, submission and announcement drafts; submission attachments; version checks for concurrent editing |
+| `notification_email_delivery` | Durable email queue, attempt count, SMTP acceptance ID, error and retry timestamps |
 
 **Added or changed columns**
 
@@ -390,9 +441,6 @@ status, role and type columns to the allowed values, and `feedback` has a UNIQUE
 
 ## 9. Known limitations
 
-- **Drafts** (UC5 "save submission as draft", UC15 "save task as draft", UC7 "save announcement as draft"):
-  the schema has no draft status, so submissions and tasks are saved only when sent. Announcement drafts
-  are kept in the browser that wrote them.
 - **Chat**: messages can be deleted by their sender but not edited, and files cannot be attached
   (UC6/UC12 alternative flows). Share files through the Documents page instead.
 - **Late submissions** (UC5 says the system *may* reject them) are accepted and marked "Late", so the
@@ -403,15 +451,20 @@ status, role and type columns to the allowed values, and `feedback` has a UNIQUE
 - **Sessions** (UC3): login tokens (JWT) are stateless. "Sign out" removes the token from the browser.
   Deactivating a user and changing or resetting a password end the user's sessions at once, but a token
   copied before "Sign out" stays valid until it expires (`JWT_EXPIRES_IN`, default 1 day).
-- **Email notifications** (UC8): every notification is always saved in the app (bell and Notifications
-  page). The email copy is sent once. Its delivery status is not stored, and a failed email (for example
-  when the SMTP server is down) is logged in the terminal but not sent again later.
+- **Email notifications** (UC8): delivery is queued and tracked, with up to three attempts. `sent`
+  means the SMTP server accepted the message, not that the recipient read it or that it reached the
+  inbox. A crash after SMTP acceptance but before recording success can cause a duplicate retry.
 - **Archived projects** (FR-8) are read-only for students, supervisors and examiners. Only the showcase
   text and video stay editable (FR-18). The administrator can still correct an archived project.
 
 ---
 
 ## 10. More documentation
+
+Task, submission and announcement forms have **Save draft**. Drafts are private to their author,
+persist across devices, and do not affect published work or notifications. Submission drafts retain
+attachments. Publishing consumes the saved draft in the same database transaction. Old announcement
+drafts stored in a browser are imported when next saved. See [draft API and database checks](docs/api/drafts.md).
 
 See [docs/README.md](docs/README.md) for the server and client guides ([docs/server.md](docs/server.md),
 [docs/client.md](docs/client.md)) and the full API reference for every feature area.

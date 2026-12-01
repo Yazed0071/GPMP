@@ -10,7 +10,7 @@
 //   - The tasks of an archived project (FR-8) are kept as they are: only an administrator
 //     can still change them.
 
-import { query } from '../config/db.js';
+import { query, withTransaction } from '../config/db.js';
 import { HttpError } from '../utils/HttpError.js';
 import {
   requireFields,
@@ -32,6 +32,7 @@ import {
 } from '../services/access.js';
 import { notify } from '../services/notify.js';
 import { dateInAppZone } from '../services/reminders.js';
+import { consumeDraft, getSubmissionDraftPaths, lockDraftForPublishing, lockWritableDraftGroup } from '../services/drafts.js';
 import { groupCondition, removeStoredFiles } from './files.controller.js';
 import { getSubmissionsForTask } from './submissions.controller.js';
 
@@ -309,16 +310,20 @@ export async function createTask(req, res) {
   const isMilestone = toBool(req.body.isMilestone);
   const assignedTo = await readAssignee(req.body.assignedToStudentId, groupId);
 
-  // The task keeps a link to the group's current supervisor (task.SupervisorID)
-  const [group] = await query('SELECT SupervisorID FROM project_group WHERE GroupID = ?', [groupId]);
-
-  const result = await query(
-    `INSERT INTO task
-       (GroupID, SupervisorID, Title, Description, DueDate, Status, IsMilestone, AssignedToStudentID, CreatedByUserID)
-     VALUES (?, ?, ?, ?, ?, 'To Do', ?, ?, ?)`,
-    [groupId, group.SupervisorID, title, description, dueDate, isMilestone ? 1 : 0, assignedTo, req.user.id]
-  );
-  const task = await findTask(result.insertId);
+  const taskId = await withTransaction(async (conn) => {
+    // The task keeps a link to the group's current supervisor (task.SupervisorID).
+    const group = await lockWritableDraftGroup(conn, req.user, groupId);
+    const draft = await lockDraftForPublishing(conn, req, 'task', groupId);
+    const [result] = await conn.query(
+      `INSERT INTO task
+         (GroupID, SupervisorID, Title, Description, DueDate, Status, IsMilestone, AssignedToStudentID, CreatedByUserID)
+       VALUES (?, ?, ?, ?, ?, 'To Do', ?, ?, ?)`,
+      [groupId, group.SupervisorID, title, description, dueDate, isMilestone ? 1 : 0, assignedTo, req.user.id]
+    );
+    await consumeDraft(conn, draft);
+    return result.insertId;
+  });
+  const task = await findTask(taskId);
 
   // UC15: "the system stores the task and notifies students"
   await notifyGroup(groupId, req.user.id, {
@@ -430,16 +435,24 @@ export async function deleteTask(req, res) {
     );
   }
 
-  // Remember the stored files first: the rows disappear together with the task
-  const files = await query(
-    `SELECT f.FilePath FROM \`file\` f
-       JOIN submission s ON s.SubmissionID = f.SubmissionID
-      WHERE s.TaskID = ?`,
-    [task.id]
-  );
-
-  await query('DELETE FROM task WHERE TaskID = ?', [task.id]);
-  await removeStoredFiles(files.map((file) => file.FilePath));
+  // Remember the stored files first: the rows disappear together with the task.
+  const files = await withTransaction(async (conn) => {
+    await lockWritableDraftGroup(conn, req.user, task.groupId, { exclusive: true });
+    if (req.user.role === 'Student') {
+      const [[submission]] = await conn.query('SELECT 1 FROM submission WHERE TaskID = ? LIMIT 1', [task.id]);
+      if (submission) throw new HttpError(403, 'This task already has submissions, so only the supervisor can delete it.');
+    }
+    const [published] = await conn.query(
+      `SELECT f.FilePath FROM \`file\` f
+         JOIN submission s ON s.SubmissionID = f.SubmissionID
+        WHERE s.TaskID = ?`,
+      [task.id]
+    );
+    const staged = await getSubmissionDraftPaths(conn, task.groupId, task.id);
+    await conn.query('DELETE FROM task WHERE TaskID = ?', [task.id]);
+    return [...published.map((file) => file.FilePath), ...staged];
+  });
+  await removeStoredFiles(files);
 
   res.json({ message: 'Task deleted' });
 }

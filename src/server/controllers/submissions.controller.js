@@ -17,8 +17,10 @@ import {
 import { assertGroupAccess, getGroupUserIds, assertGroupNotArchived } from '../services/access.js';
 import { notify } from '../services/notify.js';
 import { dateInAppZone } from '../services/reminders.js';
+import { consumeDraft, getDraftFiles, lockDraftForPublishing, lockWritableDraftGroup, selectDraftFiles } from '../services/drafts.js';
 import { getFileInfo } from '../middleware/upload.js';
-import { groupCondition, getFilesBySubmission, nextFileVersion, lockGroupRow } from './files.controller.js';
+import { storedFileExists } from '../utils/paths.js';
+import { groupCondition, getFilesBySubmission, nextFileVersion, removeStoredFiles } from './files.controller.js';
 import { getFeedbackBySubmission } from './feedback.controller.js';
 
 export const SUBMISSION_STATUSES = ['Submitted', 'Approved', 'Needs Revision'];
@@ -159,39 +161,47 @@ export async function createSubmission(req, res) {
   requireFields(req.body, { taskId: 'Task' });
   const taskId = toInt(req.body.taskId, 'Task id');
 
-  const [task] = await query('SELECT TaskID, GroupID, Title, Status, DueDate FROM task WHERE TaskID = ?', [
-    taskId,
-  ]);
+  const [task] = await query('SELECT GroupID, Status FROM task WHERE TaskID = ?', [taskId]);
   if (!task) throw new HttpError(404, 'Task not found');
   await assertGroupAccess(req.user, task.GroupID); // students can only reach their own group
   await assertGroupNotArchived(req.user, task.GroupID); // FR-8
-
   if (task.Status === 'Completed') {
     throw new HttpError(400, 'This task is already completed, so it cannot receive new submissions.');
   }
 
   const source = readSource(req.body.source);
   const notes = trimOrNull(req.body.notes);
-  const files = req.files || [];
-  if (files.length === 0 && !source) {
-    throw new HttpError(400, 'Please attach a file or add a link.');
-  }
+  const uploads = (req.files || []).map(getFileInfo);
 
   // UC5 says a late submission "may" be rejected: GPMP accepts it but marks it as late,
   // so the supervisor can decide. SubmissionDeadline keeps the due date at this moment.
-  const submissionId = await withTransaction(async (conn) => {
+  const { submissionId, taskTitle, removed } = await withTransaction(async (conn) => {
     // Lock the group row, so file versions cannot clash with another upload at the same moment
-    await lockGroupRow(conn, task.GroupID);
+    await lockWritableDraftGroup(conn, req.user, task.GroupID, { exclusive: true });
+    const [[currentTask]] = await conn.query('SELECT Title, Status, DueDate FROM task WHERE TaskID = ? FOR UPDATE', [taskId]);
+    if (!currentTask) throw new HttpError(404, 'Task not found');
+    if (currentTask.Status === 'Completed') {
+      throw new HttpError(400, 'This task is already completed, so it cannot receive new submissions.');
+    }
+
+    const draft = await lockDraftForPublishing(conn, req, 'submission', taskId);
+    const draftFiles = draft ? await getDraftFiles(conn, draft.id) : [];
+    const { retained, removed } = selectDraftFiles(draftFiles, req.body.retainFileIds, uploads.length);
+    const files = [...retained, ...uploads];
+    if (files.length === 0 && !source) throw new HttpError(400, 'Please attach a file or add a link.');
+    if (retained.some((file) => !storedFileExists(file.filePath))) {
+      throw new HttpError(409, 'A saved attachment is missing. Remove it or upload it again.');
+    }
+
     const [inserted] = await conn.query(
       `INSERT INTO submission
          (TaskID, GroupID, SubmittedByStudentID, SubmissionDeadline, SubmissionSource, Status, Notes)
        VALUES (?, ?, ?, ?, ?, 'Submitted', ?)`,
-      [taskId, task.GroupID, req.user.studentId, task.DueDate, source, notes]
+      [taskId, task.GroupID, req.user.studentId, currentTask.DueDate, source, notes]
     );
 
     // Save every attached file as a 'Submission' file of the group
-    for (const uploaded of files) {
-      const info = getFileInfo(uploaded);
+    for (const info of files) {
       const version = await nextFileVersion(conn, task.GroupID, info.fileName, 'Submission');
       await conn.query(
         `INSERT INTO \`file\`
@@ -202,8 +212,13 @@ export async function createSubmission(req, res) {
     }
 
     await conn.query("UPDATE task SET Status = 'Submitted' WHERE TaskID = ?", [taskId]);
-    return inserted.insertId;
+    await consumeDraft(conn, draft);
+    return { submissionId: inserted.insertId, taskTitle: currentTask.Title, removed };
   });
+
+  // The uploads now belong to the published submission, including on a later response error.
+  req.files = [];
+  await removeStoredFiles(removed.map((file) => file.filePath));
 
   const rows = await query(`${SUBMISSION_SELECT} WHERE s.SubmissionID = ?`, [submissionId]);
   const [submission] = await addFilesAndFeedback(rows);
@@ -212,8 +227,8 @@ export async function createSubmission(req, res) {
   const supervisorIds = await getGroupUserIds(task.GroupID, { students: false, supervisor: true });
   await notify(supervisorIds, {
     type: 'Task',
-    title: `New submission: ${task.Title}`,
-    message: `${req.user.name} submitted work for "${task.Title}"${submission.isLate ? ' after the due date' : ''}.`,
+    title: `New submission: ${taskTitle}`,
+    message: `${req.user.name} submitted work for "${taskTitle}"${submission.isLate ? ' after the due date' : ''}.`,
     link: `/tasks/${taskId}`,
   });
 

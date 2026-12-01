@@ -119,7 +119,7 @@ function GroupForm({ group, onCancel, onSaved }) {
       />
 
       <div className="form-row">
-        <FormField id="group-supervisor" label="Supervisor" hint="Students can also choose their own supervisor.">
+        <FormField id="group-supervisor" label="Supervisor" hint="Leave unassigned if the group should request a supervisor during the semester request period.">
           <select id="group-supervisor" value={supervisorId} onChange={(event) => setSupervisorId(event.target.value)}>
             <option value="">No supervisor yet</option>
             {supervisorOptions.map((supervisor) => {

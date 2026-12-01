@@ -1,6 +1,4 @@
-// SupervisorsPage (FR-5, UC11):
-//   Students choose an available supervisor for their group (before the proposal is approved).
-//   Administrators manage each supervisor's department, maximum number of groups and availability.
+// SupervisorsPage (FR-5, UC11): students request a supervisor and administrators assign one.
 import { Link } from 'react-router-dom';
 import PageHeader from '../components/common/PageHeader.jsx';
 import Card from '../components/common/Card.jsx';
@@ -9,23 +7,21 @@ import ErrorMessage from '../components/common/ErrorMessage.jsx';
 import EmptyState from '../components/common/EmptyState.jsx';
 import Icon from '../components/common/Icon.jsx';
 import SupervisorCard from '../components/project/SupervisorCard.jsx';
+import SupervisorRequestsPanel from '../components/project/SupervisorRequestsPanel.jsx';
 import SupervisorRow from '../components/project/SupervisorRow.jsx';
 import { useApi } from '../hooks/useApi.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
-import { chooseSupervisor, getMySupervisorChoice, getSupervisors } from '../api/supervisors.js';
+import { getMySupervisorChoice, getSupervisors, requestSupervisor } from '../api/supervisors.js';
 import '../styles/project.css';
-
-// ----- Student view (UC11 Choose Supervisor) -----
 
 async function loadStudentData() {
   const [choice, supervisors] = await Promise.all([getMySupervisorChoice(), getSupervisors()]);
   return { choice, supervisors };
 }
 
-// Current supervisor first, then the ones that can be chosen, then the rest
 function sortForStudent(supervisors) {
-  const rank = (s) => (s.isCurrent ? 0 : s.canBeChosen ? 1 : 2);
+  const rank = (s) => (s.isCurrent ? 0 : s.isRequested ? 1 : s.canBeChosen ? 2 : 3);
   return [...supervisors].sort((a, b) => rank(a) - rank(b));
 }
 
@@ -33,10 +29,10 @@ function StudentSupervisors() {
   const toast = useToast();
   const { data, loading, error, reload } = useApi(loadStudentData, []);
 
-  async function handleChoose(supervisor) {
-    const result = await chooseSupervisor(supervisor.id);
+  async function handleRequest(supervisor) {
+    const result = await requestSupervisor(supervisor.id);
     toast.success(result.message);
-    reload();
+    await reload();
   }
 
   let content;
@@ -50,34 +46,32 @@ function StudentSupervisors() {
     );
   } else {
     const { choice, supervisors } = data;
-    const hasCurrent = supervisors.some((s) => s.isCurrent);
-    const noneAvailable = !supervisors.some((s) => s.canBeChosen);
+    const { allocation, request } = choice;
+    const canRequest = choice.canChange && allocation.requestsOpen && !choice.supervisorId;
+    const requestStatus = request?.status;
 
     content = (
       <>
-        {!choice.canChange && (
-          <div className="alert alert-info mb-2">
-            <Icon name="lock" size={18} />
-            <span>{choice.message}</span>
-          </div>
-        )}
-        {/* UC11 exceptional flow */}
-        {choice.canChange && noneAvailable && (
+        <div className="alert alert-info mb-2">
+          <Icon name={choice.supervisorId ? 'lock' : 'info'} size={18} />
+          <span>
+            {choice.supervisorId ? (
+              choice.message
+            ) : (
+              <>
+                <strong>{allocation.semesterName}</strong> · Requests {allocation.requestsOpen ? 'open' : 'closed'}.{' '}
+                {requestStatus === 'Pending' && <>Your request for <strong>{request.supervisorName}</strong> is pending review.</>}
+                {requestStatus === 'Rejected' && <>Your request for <strong>{request.supervisorName}</strong> was rejected.</>}
+                {!request && canRequest && 'Submit a request for your group. The administrator assigns your supervisor after review.'}
+              </>
+            )}
+          </span>
+        </div>
+
+        {canRequest && supervisors.length > 0 && !supervisors.some((supervisor) => supervisor.canBeChosen) && requestStatus !== 'Pending' && (
           <div className="alert alert-warning mb-2">
             <Icon name="alert" size={18} />
-            <span>
-              No supervisors are available at the moment.{' '}
-              {hasCurrent ? 'You can keep your current supervisor.' : 'Please check again later or contact the administrator.'}
-            </span>
-          </div>
-        )}
-        {choice.canChange && !hasCurrent && !noneAvailable && (
-          <div className="alert alert-info mb-2">
-            <Icon name="info" size={18} />
-            <span>
-              Your group <strong>{choice.groupName}</strong> has no supervisor yet. Choose one to be able to submit
-              your proposal.
-            </span>
+            <span>No supervisors are accepting requests at the moment.</span>
           </div>
         )}
 
@@ -91,8 +85,9 @@ function StudentSupervisors() {
               <SupervisorCard
                 key={supervisor.id}
                 supervisor={supervisor}
-                canChoose={choice.canChange}
-                onChoose={() => handleChoose(supervisor)}
+                canRequest={canRequest}
+                replacesRequest={requestStatus === 'Pending'}
+                onRequest={() => handleRequest(supervisor)}
               />
             ))}
           </div>
@@ -104,8 +99,8 @@ function StudentSupervisors() {
   return (
     <>
       <PageHeader
-        title="Choose a Supervisor"
-        subtitle="Pick an available supervisor for your group's graduation project."
+        title="Supervisor Requests"
+        subtitle="Request a supervisor for your group and track the administrator’s decision."
         actions={
           <Link to="/project" className="btn btn-secondary">
             <Icon name="project" size={16} /> My Project
@@ -116,8 +111,6 @@ function StudentSupervisors() {
     </>
   );
 }
-
-// ----- Administrator view (FR-5: manage the list of available supervisors) -----
 
 function AdminSupervisors() {
   const { data: supervisors, loading, error, reload, setData } = useApi(getSupervisors, []);
@@ -147,7 +140,7 @@ function AdminSupervisors() {
     );
   } else {
     content = (
-      <Card flush>
+      <Card title="Supervisor availability" flush>
         <div className="table-wrap">
           <table className="table proj-sup-table">
             <thead>
@@ -177,9 +170,12 @@ function AdminSupervisors() {
     <>
       <PageHeader
         title="Supervisors"
-        subtitle="Set each supervisor's availability and the maximum number of groups students can assign to them."
+        subtitle="Review supervisor requests and manage each supervisor’s availability and capacity."
       />
-      {content}
+      <div className="stack">
+        <SupervisorRequestsPanel supervisors={supervisors} onRefreshSupervisors={reload} />
+        {content}
+      </div>
     </>
   );
 }

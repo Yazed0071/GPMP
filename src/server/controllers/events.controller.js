@@ -34,6 +34,7 @@ import {
   assertGroupNotArchived,
 } from '../services/access.js';
 import { notify } from '../services/notify.js';
+import { sendEventEmailAnnouncement } from '../services/eventEmailAnnouncement.js';
 import {
   formatEventTime,
   notificationTypeFor,
@@ -387,7 +388,7 @@ function conflictWarning(conflicts) {
 
 /**
  * Tells the people involved about a new, moved or cancelled event (FR-20).
- * The person who made the change is not notified. Deadlines and presentations are also emailed (UC8).
+ * The person who made the change is not notified.
  */
 async function notifyAboutEvent(event, action, actorUserId) {
   const audience = await getEventAudience(event.groupId, event.type);
@@ -412,8 +413,8 @@ async function notifyAboutEvent(event, action, actorUserId) {
     title: titles[action],
     message: messages[action],
     link: calendarLinkFor(event.groupId, event.eventDate),
-    email: event.type === 'Deadline' || event.type === 'Presentation',
   });
+  return userIds;
 }
 
 // ---------------------------------------------------------------------
@@ -466,7 +467,7 @@ export async function getEvent(req, res) {
 }
 
 /**
- * POST /api/events { title, description?, type, priority?, eventDate, endDate?, location?, groupId? }
+ * POST /api/events { title, description?, type, priority?, eventDate, endDate?, location?, groupId?, sendEmailAnnouncement? }
  * UC9: validates and stores the event, then notifies the related users.
  * The answer is the new event plus `conflicts` and a `warning` text when it overlaps other events.
  */
@@ -476,6 +477,16 @@ export async function createEvent(req, res) {
     throw new HttpError(400, 'The event date cannot be in the past.', { field: 'eventDate' });
   }
   const groupId = await checkCanAddEvent(req.user, req.body.groupId, input.type);
+  const { sendEmailAnnouncement } = req.body;
+  if (sendEmailAnnouncement !== undefined && typeof sendEmailAnnouncement !== 'boolean') {
+    throw new HttpError(400, 'Send email announcement must be a boolean.', { field: 'sendEmailAnnouncement' });
+  }
+  if (sendEmailAnnouncement && (req.user.role !== 'Supervisor' || !groupId)) {
+    throw new HttpError(403, 'Only a group’s supervisor can send its calendar email announcement.');
+  }
+  if (sendEmailAnnouncement && input.type === 'Academic') {
+    throw new HttpError(400, 'Email announcements are available for group deadlines, meetings, and presentations.');
+  }
   const calendarId = await getCalendarId(groupId);
 
   const result = await query(
@@ -497,10 +508,11 @@ export async function createEvent(req, res) {
 
   const event = await findEvent(result.insertId);
   const conflicts = await findConflicts(req.user, groupId, input.eventDate, input.endDate, event.id);
-  await notifyAboutEvent(event, 'created', req.user.id);
-
+  const recipients = await notifyAboutEvent(event, 'created', req.user.id);
   const context = await getPermissionContext(req.user);
-  res.status(201).json({ ...toEvent(event, context), conflicts, warning: conflictWarning(conflicts) });
+  const response = { ...toEvent(event, context), conflicts, warning: conflictWarning(conflicts) };
+  if (sendEmailAnnouncement) response.emailAnnouncement = await sendEventEmailAnnouncement(event, recipients);
+  res.status(201).json(response);
 }
 
 /**
@@ -515,6 +527,9 @@ export async function updateEvent(req, res) {
   const context = await getPermissionContext(req.user);
   if (!canEditEvent(context, existing)) {
     throw new HttpError(403, 'You do not have permission to change this event.');
+  }
+  if (req.body.sendEmailAnnouncement !== undefined && req.body.sendEmailAnnouncement !== false) {
+    throw new HttpError(400, 'Email announcements can only be sent when creating an event.');
   }
 
   const input = readEventInput(req.body, existing);

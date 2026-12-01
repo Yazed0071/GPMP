@@ -1,5 +1,5 @@
 // SupervisionCard: the group's supervisor and examiner (FR-4 "supervisor details").
-// Students who may still choose see a "Choose a supervisor" call to action (UC11).
+// Students without an assignment can see their supervisor request status (UC11).
 //
 // Props:
 //   supervisor           object|null  { name, email, department }
@@ -43,9 +43,9 @@ function PersonRow({ role, person, emptyText, action }) {
 }
 
 export default function SupervisionCard({ supervisor, examiner, canChooseSupervisor = false }) {
-  const chooseLink = canChooseSupervisor ? (
-    <Link to="/supervisors" className={supervisor ? 'btn btn-secondary btn-small' : 'btn btn-primary btn-small'}>
-      {supervisor ? 'Change' : 'Choose'}
+  const requestLink = canChooseSupervisor && !supervisor ? (
+    <Link to="/supervisors" className="btn btn-primary btn-small">
+      Requests
     </Link>
   ) : null;
 
@@ -55,8 +55,8 @@ export default function SupervisionCard({ supervisor, examiner, canChooseSupervi
         <PersonRow
           role="Supervisor"
           person={supervisor}
-          emptyText="No supervisor yet. Choose one before submitting your proposal."
-          action={chooseLink}
+          emptyText="The administrator assigns a supervisor before your group can submit a proposal."
+          action={requestLink}
         />
         <PersonRow role="Examiner" person={examiner} emptyText="Not assigned yet (the administrator assigns examiners)." />
       </ul>

@@ -1,18 +1,10 @@
-// SupervisorCard: one supervisor on the student's "Choose a supervisor" page (UC11) with the
-// department, capacity (e.g. 2 / 3 groups), availability and a "Choose" button.
-//
-// Props:
-//   supervisor  object    from GET /api/supervisors ({ name, department, currentGroups,
-//                         numberOfGroups, isAvailable, hasCapacity, canBeChosen, isCurrent })
-//   canChoose   boolean   false when the group may no longer change its supervisor
-//   onChoose    function  async () => ... chooses this supervisor (called after confirming)
 import Avatar from '../common/Avatar.jsx';
 import ConfirmButton from '../common/ConfirmButton.jsx';
 import ProgressBar from '../common/ProgressBar.jsx';
 import StatusBadge from '../common/StatusBadge.jsx';
 import Icon from '../common/Icon.jsx';
 
-export default function SupervisorCard({ supervisor, canChoose, onChoose }) {
+export default function SupervisorCard({ supervisor, canRequest, replacesRequest, onRequest }) {
   const { currentGroups, numberOfGroups } = supervisor;
   const percent = numberOfGroups > 0 ? (currentGroups / numberOfGroups) * 100 : 100;
 
@@ -22,7 +14,7 @@ export default function SupervisorCard({ supervisor, canChoose, onChoose }) {
 
   const classes = ['proj-sup-card'];
   if (supervisor.isCurrent) classes.push('is-current');
-  else if (!supervisor.canBeChosen) classes.push('is-disabled');
+  else if (canRequest && !supervisor.canBeChosen && !supervisor.isRequested) classes.push('is-disabled');
 
   return (
     <article className={classes.join(' ')}>
@@ -35,6 +27,7 @@ export default function SupervisorCard({ supervisor, canChoose, onChoose }) {
 
       <div className="proj-sup-badges">
         {supervisor.isCurrent && <StatusBadge status="Active">Your supervisor</StatusBadge>}
+        {supervisor.isRequested && <StatusBadge status="Pending Supervisor">Request pending</StatusBadge>}
         <StatusBadge status={availability} dot />
       </div>
 
@@ -47,21 +40,23 @@ export default function SupervisorCard({ supervisor, canChoose, onChoose }) {
         />
       </div>
 
-      {supervisor.isCurrent ? (
+      {supervisor.isCurrent && (
         <span className="proj-sup-current">
           <Icon name="check" size={16} /> Current supervisor
         </span>
-      ) : (
+      )}
+      {canRequest && supervisor.canBeChosen && !supervisor.isCurrent && !supervisor.isRequested && (
         <ConfirmButton
           className="btn btn-primary"
           danger={false}
-          disabled={!canChoose || !supervisor.canBeChosen}
-          title="Choose this supervisor?"
-          message={`${supervisor.name} will become your group's supervisor and will be notified. You can change your choice until the supervisor approves your proposal.`}
-          confirmLabel="Choose supervisor"
-          onConfirm={onChoose}
+          title={replacesRequest ? 'Replace your group’s request?' : 'Request this supervisor?'}
+          message={replacesRequest
+            ? `${supervisor.name} will replace your group’s pending choice for administrator review.`
+            : `Your request for ${supervisor.name} will be sent to the administrator for review.`}
+          confirmLabel="Send request"
+          onConfirm={onRequest}
         >
-          {supervisor.canBeChosen ? 'Choose' : availability === 'Full' ? 'No free places' : 'Not available'}
+          Request
         </ConfirmButton>
       )}
     </article>

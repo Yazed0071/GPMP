@@ -88,10 +88,21 @@ export default function ChatPage() {
   }
 
   function showAsLastMessage(message) {
-    return { text: message.text, senderId: message.sender.id, senderName: message.sender.name, date: message.date };
+    return {
+      id: message.id,
+      text: message.text || 'Attachment',
+      senderId: message.sender.id,
+      senderName: message.sender.name,
+      date: message.date,
+    };
   }
 
   useSocketEvent('chat:message', (message) => {
+    const exists = channels?.some((c) => c.groupId === message.groupId && c.channel === message.channel);
+    if (!exists) {
+      reload();
+      return;
+    }
     const isOpenAndVisible =
       selectedKey === channelKey(message.groupId, message.channel) && document.visibilityState === 'visible';
     const fromSomeoneElse = message.sender.id !== user.id;
@@ -101,6 +112,7 @@ export default function ChatPage() {
     }));
   });
   useSocketEvent('chat:deleted', () => reload()); // the preview may have changed
+  useSocketEvent('chat:updated', handleMessageEdited);
   useSocketEvent('notification:sync', () => reload()); // read in another tab
   useSocketEvent('connect', () => reload());
 
@@ -114,6 +126,12 @@ export default function ChatPage() {
 
   function handleMessageSent(message) {
     updateChannel(message.groupId, message.channel, () => ({ lastMessage: showAsLastMessage(message) }));
+  }
+
+  function handleMessageEdited(message) {
+    updateChannel(message.groupId, message.channel, (c) => c.lastMessage?.id === message.id
+      ? { lastMessage: showAsLastMessage(message) }
+      : {});
   }
 
   // ----- Render -----
@@ -135,6 +153,7 @@ export default function ChatPage() {
           onBack={closeChannel}
           onRead={handleRead}
           onMessageSent={handleMessageSent}
+          onMessageEdited={handleMessageEdited}
           onMessageDeleted={reload}
         />
       );

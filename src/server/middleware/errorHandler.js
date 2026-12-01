@@ -30,7 +30,7 @@ function databaseSetupHint(err) {
     case 'ER_NO_SUCH_TABLE': // a table is missing
     case 'ER_BAD_FIELD_ERROR': // a column is missing (the database is older than schema.sql)
     case 'ER_BAD_DB_ERROR': // the gpmp database does not exist
-      return 'The database is not set up completely. Run "npm run db:setup" and try again.';
+      return 'The database schema is missing or outdated. For an existing database, run "npm run db:migrate". Use "npm run db:setup" only for a fresh installation; it resets data.';
     case 'ECONNREFUSED':
     case 'PROTOCOL_CONNECTION_LOST':
     case 'ECONNRESET':

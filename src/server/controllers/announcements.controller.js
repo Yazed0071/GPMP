@@ -8,11 +8,14 @@
 //   AND (GroupID IS NULL OR the user can access that group)
 // and the publisher always sees their own announcements.
 
-import { query } from '../config/db.js';
+import { query, withTransaction } from '../config/db.js';
 import { HttpError } from '../utils/HttpError.js';
 import { requireFields, isBlank, oneOf, toInt, toOptionalInt, checkMaxLength } from '../utils/validate.js';
 import { getAccessibleGroupIds, getGroupUserIds, isGroupSupervisor } from '../services/access.js';
+import { consumeDraft, lockDraftForPublishing } from '../services/drafts.js';
 import { notify } from '../services/notify.js';
+import { emitToUser } from '../socket.js';
+import { emitNotificationSync } from './notifications.controller.js';
 
 const TARGET_ROLES = ['All', 'Student', 'Supervisor', 'Examiner'];
 const MAX_CONTENT_LENGTH = 10000;
@@ -123,6 +126,22 @@ async function getRecipientIds({ targetRole, groupId }) {
   return rows.map((row) => row.UserID);
 }
 
+// The page link stored in an announcement's notifications (same page, so no extra toast there)
+function announcementLink(id) {
+  return `/announcements#announcement-${id}`;
+}
+
+// Live "the list changed" event, sent only to the people who can see the announcement
+async function emitAnnouncementChanged(audience, id, action, publisherId) {
+  try {
+    const ids = new Set(await getRecipientIds(audience));
+    if (publisherId) ids.add(publisherId);
+    for (const userId of ids) emitToUser(userId, 'announcement:changed', { id, action });
+  } catch (err) {
+    console.error('[announcements] Live update failed:', err.message);
+  }
+}
+
 // Loads an announcement the user may edit/delete, or throws 404 / 403
 async function findManageableAnnouncement(user, id) {
   const rows = await query(
@@ -167,24 +186,30 @@ export async function createAnnouncement(req, res) {
 
   const now = new Date();
   now.setMilliseconds(0);
-  const result = await query(
-    `INSERT INTO announcement
-       (PublishedByUserID, AnnouncementDate, AnnouncementTitle, AnnouncementContent, TargetRole, GroupID)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-    [req.user.id, now, values.title, values.content, values.targetRole, values.groupId]
-  );
+  const announcementId = await withTransaction(async (conn) => {
+    const draft = await lockDraftForPublishing(conn, req, 'announcement', 0);
+    const [result] = await conn.query(
+      `INSERT INTO announcement
+         (PublishedByUserID, AnnouncementDate, AnnouncementTitle, AnnouncementContent, TargetRole, GroupID)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [req.user.id, now, values.title, values.content, values.targetRole, values.groupId]
+    );
+    await consumeDraft(conn, draft);
+    return result.insertId;
+  });
 
-  // UC8: notification + email. notify() never throws; a failed email is only logged (UC7 exceptional flow)
+  // UC8: notification + queued email. SMTP delivery and retries run in the background.
   const recipients = (await getRecipientIds(values)).filter((id) => id !== req.user.id);
   await notify(recipients, {
     type: 'Announcement',
     title: `New announcement: ${values.title}`,
     message: values.content,
-    link: '/announcements',
+    // The hash identifies this announcement, so its notifications can be cleaned up on delete
+    link: announcementLink(announcementId),
     email: true,
   });
 
-  res.status(201).json(await loadAnnouncement(result.insertId, req.user));
+  res.status(201).json(await loadAnnouncement(announcementId, req.user));
 }
 
 // PUT /api/announcements/:id { title, content, targetRole?, groupId? } -> the updated announcement
@@ -202,14 +227,37 @@ export async function updateAnnouncement(req, res) {
     [values.title, values.content, values.targetRole, values.groupId, now, id]
   );
 
-  res.json(await loadAnnouncement(id, req.user));
+  const loaded = await loadAnnouncement(id, req.user);
+  // Both the old and the new audience may need to refresh their list
+  await emitAnnouncementChanged({ targetRole: existing.TargetRole, groupId: existing.GroupID }, id, 'updated', req.user.id);
+  await emitAnnouncementChanged(values, id, 'updated');
+  res.json(loaded);
 }
 
 // DELETE /api/announcements/:id -> { message }
 export async function deleteAnnouncement(req, res) {
   const id = toInt(req.params.id, 'Announcement id');
-  await findManageableAnnouncement(req.user, id);
+  const existing = await findManageableAnnouncement(req.user, id);
 
   await query('DELETE FROM announcement WHERE AnnouncementID = ?', [id]);
+  await emitAnnouncementChanged({ targetRole: existing.TargetRole, groupId: existing.GroupID }, id, 'deleted', req.user.id);
+
+  // Remove the unread notifications of this announcement (matched by its link, so another
+  // announcement with the same title is never touched)
+  try {
+    const affected = await query(
+      `SELECT DISTINCT UserID FROM notification WHERE Type = 'Announcement' AND IsRead = 0 AND Link = ?`,
+      [announcementLink(id)]
+    );
+    if (affected.length > 0) {
+      await query(`DELETE FROM notification WHERE Type = 'Announcement' AND IsRead = 0 AND Link = ?`, [
+        announcementLink(id),
+      ]);
+      for (const row of affected) await emitNotificationSync(row.UserID);
+    }
+  } catch (err) {
+    console.error('[announcements] Notification cleanup failed:', err.message);
+  }
+
   res.json({ message: 'Announcement deleted' });
 }

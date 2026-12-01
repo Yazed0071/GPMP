@@ -4,7 +4,7 @@
 
 import { HttpError } from './HttpError.js';
 
-// The password rule used everywhere (reset password, change password, create user)
+// The password strength rule for changes and resets (admin-created initial passwords are exempt)
 export const PASSWORD_RULE_MESSAGE =
   'Password must be at least 8 characters and contain at least one letter and one number.';
 

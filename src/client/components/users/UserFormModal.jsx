@@ -70,11 +70,11 @@ export default function UserFormModal({ user, onClose, onSaved }) {
     if (!form.email.trim()) found.email = 'Please enter the email address.';
     else if (!EMAIL_PATTERN.test(form.email.trim())) found.email = 'Please enter a valid email address.';
 
-    if (isNew) Object.assign(found, checkNewPassword(form.password, form.confirm));
+    if (isNew) Object.assign(found, checkNewPassword(form.password, form.confirm, { requireStrength: false }));
 
     if (form.role === 'Student' && form.gpa !== '') {
       const gpa = Number(form.gpa);
-      if (!Number.isFinite(gpa) || gpa < 0 || gpa > 5) found.gpa = 'GPA must be a number between 0 and 5.';
+      if (!Number.isFinite(gpa) || gpa < 0 || gpa > 4) found.gpa = 'GPA must be a number between 0 and 4.';
     }
 
     if (form.role === 'Supervisor') {
@@ -210,6 +210,7 @@ export default function UserFormModal({ user, onClose, onSaved }) {
             idPrefix="user"
             label="Password"
             allowGenerate
+            requireStrength={false}
             password={form.password}
             confirm={form.confirm}
             onPasswordChange={(value) => setField('password', value)}
@@ -235,10 +236,10 @@ export default function UserFormModal({ user, onClose, onSaved }) {
               type="number"
               inputMode="decimal"
               min="0"
-              max="5"
+              max="4"
               step="0.01"
               placeholder="e.g. 3.50"
-              hint="Optional, from 0 to 5."
+              hint="Optional, from 0 to 4."
               value={form.gpa}
               onChange={(event) => setField('gpa', event.target.value)}
               error={errors.gpa}
@@ -282,7 +283,7 @@ export default function UserFormModal({ user, onClose, onSaved }) {
                 />
                 Available for new groups
               </label>
-              <p className="field-hint">Students can only choose available supervisors.</p>
+              <p className="field-hint">Students can request available supervisors with remaining capacity.</p>
             </div>
           </div>
         )}

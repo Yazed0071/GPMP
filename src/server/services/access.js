@@ -199,7 +199,16 @@ export async function getArchivedGroupIds(groupIds) {
  * Throws 409 for everyone else. (The showcase text and video stay editable, FR-18.)
  * Example: await assertGroupNotArchived(req.user, groupId);
  */
-export async function assertGroupNotArchived(user, groupId) {
+export async function assertGroupNotArchived(user, groupId, conn) {
   if (user.role === 'Administrator') return;
-  if (await isGroupArchived(groupId)) throw new HttpError(409, ARCHIVED_MESSAGE);
+  let archived;
+  if (conn) {
+    const [[project]] = await conn.query(
+      'SELECT Status FROM graduation_project WHERE GroupID = ? LOCK IN SHARE MODE', [groupId]
+    );
+    archived = project?.Status === 'Archived';
+  } else {
+    archived = await isGroupArchived(groupId);
+  }
+  if (archived) throw new HttpError(409, ARCHIVED_MESSAGE);
 }

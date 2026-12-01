@@ -32,7 +32,7 @@ function heroMessage({ group, project, stats, nextDeadline }) {
   if (!project) {
     return group.supervisorName
       ? 'Your group has no project yet. Create it on the My Project page to get started.'
-      : 'Choose a supervisor and create your project to get started.';
+      : 'Create your project and check the Supervisors page for the request period.';
   }
   const deadline = nextDeadline
     ? `${nextDeadline.title} is due ${whenPhrase(nextDeadline.daysLeft)}.`

@@ -1,7 +1,7 @@
 // AnnouncementFormModal: the pop-up form to publish a new announcement or edit one (UC7).
 // Administrators choose the audience: everyone, one role, or one group.
 // Supervisors always post to one of their own groups.
-// A new announcement can be saved as a draft on this device and finished later (UC7 alternative flow).
+// New announcement drafts are private to the author and saved in the database.
 //
 // Props:
 //   open          boolean
@@ -18,6 +18,7 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { useMyGroups } from '../../hooks/useMyGroups.js';
 import { createAnnouncement, updateAnnouncement } from '../../api/announcements.js';
 import { TARGET_ROLE_LABELS } from './audience.js';
+import { useSavedDraft } from '../../hooks/useSavedDraft.js';
 
 const EMPTY_FORM = { title: '', content: '', audience: 'everyone', groupId: null, groupRole: 'All' };
 
@@ -27,7 +28,7 @@ const GROUP_ROLE_OPTIONS = [
   { value: 'Student', label: 'Students only' },
 ];
 
-// ----- Draft kept in this browser (localStorage can be blocked, so every access is guarded) -----
+// Read older browser drafts once; the next Save draft moves them to the database.
 function draftKey(userId) {
   return `gpmp_announcement_draft_${userId}`;
 }
@@ -37,14 +38,6 @@ function readDraft(userId) {
     return saved ? { ...EMPTY_FORM, ...JSON.parse(saved) } : null;
   } catch {
     return null;
-  }
-}
-function writeDraft(userId, form) {
-  try {
-    localStorage.setItem(draftKey(userId), JSON.stringify(form));
-    return true;
-  } catch {
-    return false;
   }
 }
 function removeDraft(userId) {
@@ -87,6 +80,13 @@ export default function AnnouncementFormModal({ open, onClose, announcement, onS
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
   const [draftRestored, setDraftRestored] = useState(false);
+  const draft = useSavedDraft('announcement', 0, (data) => {
+    const saved = data || readDraft(user.id);
+    const start = { title: saved?.title ?? '', content: saved?.content ?? '',
+      audience: saved?.audience || 'everyone', groupId: saved?.groupId || null, groupRole: saved?.groupRole || 'All' };
+    setForm(isAdmin ? start : { ...start, audience: 'group' });
+    setDraftRestored(Boolean(saved));
+  }, open && isNew);
 
   // Fill the form every time the modal opens
   useEffect(() => {
@@ -98,11 +98,8 @@ export default function AnnouncementFormModal({ open, onClose, announcement, onS
       setDraftRestored(false);
       return;
     }
-    const draft = readDraft(user.id);
-    const start = draft || EMPTY_FORM;
-    // Supervisors always post to a group
-    setForm(isAdmin ? start : { ...start, audience: 'group' });
-    setDraftRestored(Boolean(draft));
+    setForm(isAdmin ? EMPTY_FORM : { ...EMPTY_FORM, audience: 'group' });
+    setDraftRestored(false);
   }, [open, announcement, user.id, isAdmin]);
 
   function setField(name, value) {
@@ -143,9 +140,12 @@ export default function AnnouncementFormModal({ open, onClose, announcement, onS
     setSaving(true);
     try {
       const saved = isNew
-        ? await createAnnouncement(buildPayload())
+        ? await createAnnouncement({ ...buildPayload(), ...draft.publishFields })
         : await updateAnnouncement(announcement.id, buildPayload());
-      if (isNew) removeDraft(user.id);
+      if (isNew) {
+        removeDraft(user.id);
+        draft.published();
+      }
       onSaved(saved, isNew);
     } catch (err) {
       setFormError(err.message);
@@ -154,19 +154,34 @@ export default function AnnouncementFormModal({ open, onClose, announcement, onS
     }
   }
 
-  function handleSaveDraft() {
-    if (writeDraft(user.id, form)) {
-      toast.success('Draft saved on this device. You can finish it later.');
+  async function handleSaveDraft() {
+    setSaving(true);
+    setFormError('');
+    try {
+      await draft.save(form);
+      removeDraft(user.id);
+      toast.success('Draft saved to your account. You can finish it later.');
       onClose();
-    } else {
-      toast.error('The draft could not be saved in this browser.');
+    } catch (err) {
+      setFormError(err.message);
+    } finally {
+      setSaving(false);
     }
   }
 
-  function handleDiscardDraft() {
-    removeDraft(user.id);
-    setForm(isAdmin ? EMPTY_FORM : { ...EMPTY_FORM, audience: 'group' });
-    setDraftRestored(false);
+  async function handleDiscardDraft() {
+    setSaving(true);
+    try {
+      await draft.discard();
+      removeDraft(user.id);
+      setForm(isAdmin ? EMPTY_FORM : { ...EMPTY_FORM, audience: 'group' });
+      setDraftRestored(false);
+      setFormError('');
+    } catch (err) {
+      setFormError(err.message);
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -179,6 +194,10 @@ export default function AnnouncementFormModal({ open, onClose, announcement, onS
     >
       <form className="form" onSubmit={handleSubmit} noValidate>
         {formError && <div className="alert alert-error">{formError}</div>}
+        {draft.error && <div className="alert alert-error">Could not load your draft: {draft.error}{' '}
+          <button type="button" className="link-button" onClick={draft.retry}>Retry</button></div>}
+        {draft.loading && <p role="status">Loading saved draft...</p>}
+        <fieldset className="draft-fields" disabled={saving || draft.loading || Boolean(draft.error)}>
 
         {draftRestored && (
           <div className="alert alert-info ann-draft-note">
@@ -265,6 +284,7 @@ export default function AnnouncementFormModal({ open, onClose, announcement, onS
             {saving ? 'Saving...' : isNew ? 'Publish' : 'Save changes'}
           </button>
         </div>
+        </fieldset>
       </form>
     </Modal>
   );

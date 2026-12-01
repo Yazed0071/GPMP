@@ -7,6 +7,8 @@ import { HttpError } from '../utils/HttpError.js';
 import { requireFields, toInt, toOptionalInt, checkMaxLength } from '../utils/validate.js';
 import { getAccessibleGroupIds, assertGroupAccess, getGroupUserIds } from '../services/access.js';
 import { notify } from '../services/notify.js';
+import { getSubmissionDraftPaths } from '../services/drafts.js';
+import { lockAllocation, resolveGroupRequest } from '../services/supervisorAllocation.js';
 import { refreshUserRooms } from '../socket.js';
 import { deleteStoredFile } from '../utils/paths.js';
 import {
@@ -16,7 +18,7 @@ import {
   findProjectByGroupId,
 } from './projects.controller.js';
 import { findProposals } from './proposals.controller.js';
-import { countSupervisorGroups } from './supervisors.controller.js';
+import { lockGroupRow, removeStoredFiles } from './files.controller.js';
 
 // One row per group with its supervisor, examiner and project (if any)
 const GROUP_SELECT = `
@@ -182,7 +184,7 @@ function getGroupPermissions(user, group, project, proposals) {
     canCreateProject: isMember && !project,
     canEditProject: Boolean(project) && (isAdmin || isSupervisor || (isMember && !hasOpenProposal)),
     canSubmitProposal: isMember && Boolean(project) && Boolean(group.supervisor) && !hasOpenProposal && !isFinished,
-    canChooseSupervisor: isMember && !supervisorLocked,
+    canChooseSupervisor: isMember && !group.supervisor && !supervisorLocked && !isFinished,
     canChangeStatus:
       Boolean(project) &&
       (isAdmin || (isSupervisor && ['In Progress', 'Completed'].includes(project.status))),
@@ -205,8 +207,9 @@ async function assertUniqueName(name, groupId = null) {
 }
 
 // The chosen supervisor must exist, be active and still have a free place (FR-5 capacity)
-async function assertSupervisorHasRoom(supervisorId, groupId = null) {
-  const rows = await query(
+async function assertSupervisorHasRoom(supervisorId, groupId = null, conn = null) {
+  const run = conn ? async (sql, params) => (await conn.query(sql, params))[0] : query;
+  const rows = await run(
     `SELECT sp.NumberOfGroups, u.Name, u.IsActive FROM supervisor sp JOIN \`user\` u ON u.UserID = sp.UserID
       WHERE sp.SupervisorID = ?`,
     [supervisorId]
@@ -215,7 +218,7 @@ async function assertSupervisorHasRoom(supervisorId, groupId = null) {
   // A deactivated supervisor would never see the group or its notifications
   if (!rows[0].IsActive) throw new HttpError(400, 'This supervisor account is deactivated.');
 
-  const current = await countSupervisorGroups(supervisorId, groupId);
+  const [{ total: current }] = await run('SELECT COUNT(*) AS total FROM project_group WHERE SupervisorID=? AND GroupID<>?', [supervisorId, groupId || 0]);
   if (current >= rows[0].NumberOfGroups) {
     throw new HttpError(
       409,
@@ -495,6 +498,8 @@ export async function createGroup(req, res) {
   const form = await readGroupForm(req.body);
 
   const groupId = await withTransaction(async (conn) => {
+    await lockAllocation(conn);
+    if (form.supervisorId) await assertSupervisorHasRoom(form.supervisorId, null, conn);
     const [result] = await conn.query(
       'INSERT INTO project_group (GroupName, SupervisorID, ExaminerID, CreatedByAdminID) VALUES (?, ?, ?, ?)',
       [form.name, form.supervisorId, form.examinerId, req.user.adminId]
@@ -526,11 +531,19 @@ export async function updateGroup(req, res) {
   const form = await readGroupForm(req.body, current);
 
   await withTransaction(async (conn) => {
+    await lockAllocation(conn);
+    const [[locked]] = await conn.query('SELECT SupervisorID,ExaminerID FROM project_group WHERE GroupID=? FOR UPDATE', [current.id]);
+    if (!locked) throw new HttpError(404, 'Group not found');
+    // Preserve an assignment approved while an unrelated edit was being prepared.
+    if (req.body.supervisorId === undefined) form.supervisorId = locked.SupervisorID;
+    if (req.body.examinerId === undefined) form.examinerId = locked.ExaminerID;
+    if (form.supervisorId && form.supervisorId !== locked.SupervisorID) await assertSupervisorHasRoom(form.supervisorId, current.id, conn);
     await conn.query(
       'UPDATE project_group SET GroupName = ?, SupervisorID = ?, ExaminerID = ? WHERE GroupID = ?',
       [form.name, form.supervisorId, form.examinerId, current.id]
     );
     if (form.studentIds !== null) await saveMembers(conn, current.id, form.studentIds);
+    await resolveGroupRequest(conn, current.id, form.supervisorId, req.user.id);
   });
 
   await announceGroupChanges(current.id, form.name, before, form);
@@ -558,18 +571,25 @@ export async function deleteGroup(req, res) {
 
   // Remember who to tell and which stored files to remove before the rows disappear
   const userIds = await getGroupUserIds(group.id, { students: true, supervisor: true, examiner: true });
-  const storedFiles = await query(
-    `SELECT FilePath FROM \`file\`
-      WHERE GroupID = ? OR SubmissionID IN (SELECT SubmissionID FROM submission WHERE GroupID = ?)`,
-    [group.id, group.id]
-  );
+  const storedFiles = await withTransaction(async (conn) => {
+    await lockAllocation(conn);
+    await lockGroupRow(conn, group.id);
+    const [published] = await conn.query(
+      `SELECT FilePath FROM \`file\`
+        WHERE GroupID = ? OR SubmissionID IN (SELECT SubmissionID FROM submission WHERE GroupID = ?)`,
+      [group.id, group.id]
+    );
+    const staged = await getSubmissionDraftPaths(conn, group.id);
+    const [chatFiles] = await conn.query(
+      `SELECT a.FilePath FROM chat_attachment a JOIN chat_message m ON m.ChatID=a.ChatID WHERE m.GroupID=?`, [group.id]);
 
-  // ON DELETE CASCADE removes the project, proposals, tasks, files, calendar and chat;
-  // ON DELETE SET NULL makes the students group-less
-  await query('DELETE FROM project_group WHERE GroupID = ?', [group.id]);
+    // The database cascades related records and clears the students' group memberships.
+    await conn.query('DELETE FROM project_group WHERE GroupID = ?', [group.id]);
+    return [...published.map((file) => file.FilePath), ...staged, ...chatFiles.map((file) => file.FilePath)];
+  });
 
   // The database rows are gone, so remove the files from the disk too
-  for (const file of storedFiles) await deleteStoredFile(file.FilePath);
+  await removeStoredFiles(storedFiles);
   if (project?.showcaseVideoPath) await deleteStoredFile(project.showcaseVideoPath);
 
   await notify(userIds, {

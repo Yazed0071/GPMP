@@ -30,9 +30,11 @@ function heroMessage(isSupervisor, stats) {
     if (stats.submissionsToReview > 0) parts.push(`${plural(stats.submissionsToReview, 'submission')} to review`);
     if (stats.pendingProposals > 0) parts.push(`${plural(stats.pendingProposals, 'proposal')} waiting for your decision`);
     if (stats.upcomingMeetings > 0) parts.push(`${plural(stats.upcomingMeetings, 'meeting')} this week`);
+    if (stats.unreadMessages > 0) parts.push(`${plural(stats.unreadMessages, 'unread message')}`);
   } else {
     if (stats.pendingProposals > 0) parts.push(`${plural(stats.pendingProposals, 'proposal')} waiting for your review`);
     if (stats.upcomingPresentations > 0) parts.push(plural(stats.upcomingPresentations, 'upcoming presentation'));
+    if (stats.unreadMessages > 0) parts.push(`${plural(stats.unreadMessages, 'unread message')}`);
   }
   return parts.length > 0 ? `You have ${joinWithAnd(parts)}.` : 'Everything is up to date. Have a great day!';
 }
@@ -141,7 +143,7 @@ export default function StaffDashboard({ data, user }) {
                 title="No groups assigned yet"
                 message={
                   isSupervisor
-                    ? 'Groups appear here when students choose you as their supervisor.'
+                    ? 'Groups appear here when the administrator assigns you as their supervisor.'
                     : 'Groups appear here when the administrator assigns you as their examiner.'
                 }
               />

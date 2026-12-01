@@ -197,8 +197,9 @@ MIME type, version = next version of that file name in the group); the task beco
 group's supervisor gets `New submission: <task title>` (type `Task`, link `/tasks/<id>`).
 
 **Late work (UC5 "may reject"):** late submissions are accepted and marked `isLate: true` (red "Late"
-badge), so the supervisor decides. **Drafts (UC5 alternative flow)** are not stored on the server; the
-chosen files stay in the form until the student submits.
+badge), so the supervisor decides. **Save draft (UC5 alternative flow)** stores notes, links and
+attachments privately on the server. Task creation also supports saved drafts (UC15).
+See [draft endpoints and publication](drafts.md).
 
 ---
 

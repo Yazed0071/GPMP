@@ -44,7 +44,7 @@ function NoProjectCard({ canCreate, hasSupervisor, onCreate }) {
       subtitle={
         hasSupervisor
           ? 'Create the project, then submit your proposal to your supervisor.'
-          : 'Create the project, choose a supervisor, then submit your proposal.'
+          : 'Create the project now. You can submit your proposal after the administrator assigns a supervisor.'
       }
       icon="project"
       iconColor="teal"
@@ -67,11 +67,10 @@ export default function ProjectOverview({ group, onChanged }) {
 
   async function handleCreate(values) {
     await createProject(values);
-    // The next step depends on whether the group already chose a supervisor (UC11)
     toast.success(
       group.supervisor
         ? 'Project created. Next, submit your proposal.'
-        : 'Project created. Next, choose a supervisor and submit your proposal.'
+        : 'Project created. You can submit your proposal after the administrator assigns a supervisor.'
     );
     onChanged();
   }

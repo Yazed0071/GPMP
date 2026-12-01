@@ -170,10 +170,9 @@ supervisor1 and to administrators — **not** to student4 (Team Beta).
   groups**: missing → 400 `"Please choose one of your groups"`, another group → 403
   `"You can only post announcements to the groups you supervise."`.
 - On PUT, fields that are not sent keep their old value.
-- Who is notified (type `Announcement`, link `/announcements`, **email: true** — UC8): with a group,
-  the group's students / supervisor / examiner that match `targetRole`; without a group, every active
-  user with that role (or everyone). The publisher is never notified. Email problems are only logged
-  (UC7 exceptional flow); without SMTP settings the emails are printed as `[email preview]`.
+- In-app recipients (type `Announcement`, link `/announcements`): with a group, the group's students,
+  supervisor and examiner who match `targetRole`. Without a group, every active user with the target
+  role receives the notification, or all active users when the target is `All`. The publisher is excluded.
 
 ---
 
@@ -254,7 +253,9 @@ user is already on that page (e.g. the open chat).
 publisher + role, date, "Edited". Audience filter chips and search. Supervisors/admins get
 "New announcement": admins choose Everyone / all students / all supervisors / all examiners / one group;
 supervisors choose one of their groups; "Who in the group?" = everyone or students only.
-**Save draft** keeps an unfinished new announcement in this browser (UC7 alternative flow).
+**Save draft** keeps an unfinished new announcement in the database, private to its author and
+available across devices (UC7 alternative flow). Existing browser drafts are imported on the next
+save. See [draft API](drafts.md).
 
 **ResourcesPage** (UI fig 45): category chips with counts (emoji icons like the prototype), search,
 cards with description, category badge, website name and "Open" (new tab, `rel="noreferrer"`).

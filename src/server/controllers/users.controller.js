@@ -18,7 +18,9 @@ import {
 import { notify } from '../services/notify.js';
 import { loadUserContext } from '../services/access.js';
 import { signToken, getBearerToken } from '../middleware/auth.js';
-import { refreshUserRooms } from '../socket.js';
+import { refreshUserRooms, disconnectUser } from '../socket.js';
+import { deleteStoredFile } from '../utils/paths.js';
+import { lockAllocation } from '../services/supervisorAllocation.js';
 import {
   assertValidEmail,
   assertValidNewPassword,
@@ -106,7 +108,15 @@ export async function createUser(req, res) {
   const role = oneOf(req.body.role, ROLES, 'Role');
   const name = readName(req.body.name);
   const email = assertValidEmail(req.body.email);
-  assertValidNewPassword(req.body.password);
+  // Only administrators reach this route. They may choose simpler initial passwords;
+  // password changes and resets still enforce the normal strength rule.
+  if (typeof req.body.password !== 'string') {
+    throw new HttpError(400, 'Please enter a password.', { field: 'password' });
+  }
+  // bcrypt ignores bytes after this limit, so never silently truncate an initial password.
+  if (Buffer.byteLength(req.body.password, 'utf8') > 72) {
+    throw new HttpError(400, 'Password is too long. Please use a shorter password.', { field: 'password' });
+  }
   const profile = readProfileFields(req.body, role);
   await assertEmailIsFree(email);
 
@@ -166,6 +176,11 @@ export async function updateUser(req, res) {
 
   try {
     await withTransaction(async (conn) => {
+      if (existing.role === 'Supervisor') {
+        await lockAllocation(conn);
+        const [[count]] = await conn.query('SELECT COUNT(*) AS total FROM project_group g JOIN supervisor sp ON sp.SupervisorID=g.SupervisorID WHERE sp.UserID=?', [id]);
+        if (profile.numberOfGroups < count.total) throw new HttpError(409, 'The maximum cannot be lower than the number of assigned groups.');
+      }
       await conn.query('UPDATE `user` SET Name = ?, Email = ? WHERE UserID = ?', [name, email, id]);
       await saveRoleProfile(conn, id, existing.role, profile);
     });
@@ -201,6 +216,41 @@ export async function updateUserStatus(req, res) {
   if (!isActive) await refreshUserRooms(id);
 
   res.json(await findUserOrFail(id));
+}
+
+// DELETE /api/users/:id. Shared work keeps its records with null author/assignee fields.
+export async function deleteUser(req, res) {
+  const id = toInt(req.params.id, 'User id', { min: 1 });
+  if (id === req.user.id) throw new HttpError(400, 'You cannot delete your own account.');
+
+  const files = await withTransaction(async (conn) => {
+    // Serialize administrator deletions and recheck the caller after taking the lock.
+    // Two admins deleting each other must not leave the site without an active admin.
+    const [admins] = await conn.query(
+      "SELECT UserID FROM `user` WHERE Role = 'Administrator' AND IsActive = 1 ORDER BY UserID FOR UPDATE"
+    );
+    if (!admins.some((admin) => admin.UserID === req.user.id)) {
+      throw new HttpError(403, 'Your administrator account is no longer active.');
+    }
+    const [[user]] = await conn.query('SELECT UserID FROM `user` WHERE UserID = ? FOR UPDATE', [id]);
+    if (!user) throw new HttpError(404, 'User not found');
+
+    // Lock drafts before collecting their files so a simultaneous publish cannot move
+    // a file into a shared submission and then have that file removed by this request.
+    await conn.query('SELECT DraftID FROM draft WHERE OwnerID = ? FOR UPDATE', [id]);
+    const [draftFiles] = await conn.query(
+      `SELECT f.FilePath FROM draft_file f JOIN draft d ON d.DraftID = f.DraftID
+        WHERE d.OwnerID = ? FOR UPDATE`, [id]
+    );
+    // Foreign keys remove role profiles, drafts, attendance, notifications and email jobs.
+    // Groups, projects, submissions, chat and published uploads are retained.
+    await conn.query('DELETE FROM `user` WHERE UserID = ?', [id]);
+    return draftFiles;
+  });
+
+  await disconnectUser(id);
+  await Promise.all(files.map((file) => deleteStoredFile(file.FilePath)));
+  res.json({ message: 'The user has been permanently deleted.' });
 }
 
 /**
@@ -306,12 +356,12 @@ function readOptionalText(value, maxLength, label) {
   return text === null ? null : checkMaxLength(text, maxLength, label);
 }
 
-// Optional GPA between 0 and 5 (works for 4-point and 5-point scales), rounded to 2 decimals
+// Optional GPA on the university's 4-point scale, rounded to 2 decimals
 function readGpa(value) {
   if (isBlank(value)) return null;
   const gpa = Number(value);
-  if (!Number.isFinite(gpa) || gpa < 0 || gpa > 5) {
-    throw new HttpError(400, 'GPA must be a number between 0 and 5', { field: 'gpa' });
+  if (!Number.isFinite(gpa) || gpa < 0 || gpa > 4) {
+    throw new HttpError(400, 'GPA must be a number between 0 and 4', { field: 'gpa' });
   }
   return Math.round(gpa * 100) / 100;
 }

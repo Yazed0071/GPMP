@@ -1,4 +1,4 @@
-// The password rule, checked in the browser for instant feedback.
+// The default password rule, checked in the browser for instant feedback.
 // It is the same rule the backend enforces: at least 8 characters with at least one letter
 // and one number. (The backend checks again, so this is only for a friendlier form.)
 
@@ -20,11 +20,17 @@ export function isStrongPassword(password) {
  * Checks a "new password" + "confirm password" pair.
  * Returns an object of field errors, e.g. { confirm: 'The passwords do not match.' } ({} = all good).
  */
-export function checkNewPassword(password, confirm) {
+export function checkNewPassword(password, confirm, { requireStrength = true } = {}) {
   const errors = {};
-  if (!password) errors.password = 'Please enter a new password.';
-  else if (!isStrongPassword(password)) errors.password = PASSWORD_RULE_MESSAGE;
-  else if (password.length > 72) errors.password = 'Password must be at most 72 characters.';
+  if (requireStrength) {
+    if (!password) errors.password = 'Please enter a new password.';
+    else if (!isStrongPassword(password)) errors.password = PASSWORD_RULE_MESSAGE;
+    else if (password.length > 72) errors.password = 'Password must be at most 72 characters.';
+  } else if (typeof password !== 'string' || !password.trim()) {
+    errors.password = 'Please enter a new password.';
+  } else if (new TextEncoder().encode(password).length > 72) {
+    errors.password = 'Password is too long. Use a shorter password.';
+  }
 
   if (!confirm) errors.confirm = 'Please type the new password again.';
   else if (confirm !== password) errors.confirm = 'The passwords do not match.';

@@ -1,6 +1,5 @@
 // NewPasswordFields: the "new password" and "confirm password" boxes with the live password
-// rules. Used by the reset-password page, the profile page and the administrator's user forms,
-// so choosing a password looks and works the same everywhere.
+// rules. Used by the reset-password page, the profile page and the administrator's user forms.
 //
 // Props:
 //   idPrefix          string    start of the input ids, e.g. "reset" -> "reset-password", "reset-confirm"
@@ -11,6 +10,7 @@
 //   errors            object    { password?, confirm? } error texts to show under the boxes
 //   label             string    label of the first box (default "New password")
 //   allowGenerate     boolean   shows a "Generate" button that fills in a random strong password
+//   requireStrength   boolean   shows the password rules by default
 //   disabled          boolean   disables both boxes
 import { useState } from 'react';
 import Icon from '../common/Icon.jsx';
@@ -28,6 +28,7 @@ export default function NewPasswordFields({
   errors = {},
   label = 'New password',
   allowGenerate = false,
+  requireStrength = true,
   disabled = false,
 }) {
   const [generated, setGenerated] = useState('');
@@ -93,7 +94,11 @@ export default function NewPasswordFields({
             </button>
           </div>
         )}
-        <PasswordRules id={rulesId} password={password} />
+        {requireStrength ? (
+          <PasswordRules id={rulesId} password={password} />
+        ) : (
+          <p className="field-hint" id={rulesId}>You can choose a simpler initial password.</p>
+        )}
         {errors.password && (
           <p className="field-error" id={`${passwordId}-error`}>
             {errors.password}

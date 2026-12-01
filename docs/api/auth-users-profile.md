@@ -46,14 +46,15 @@ All demo accounts use the password **Gpmp@2026** (see [server.md](../server.md),
 
 | Rule | Where | Value |
 | --- | --- | --- |
-| Password rule (everywhere) | `assertValidNewPassword` (backend), `passwordPolicy.js` (frontend) | at least 8 characters, at least one letter and one number, at most 72 characters (bcrypt limit) |
+| Password changes and resets | `assertValidNewPassword` (backend), default `passwordPolicy.js` validation (frontend) | at least 8 characters, at least one letter and one number, at most 72 characters |
+| Initial password when an administrator adds a user | `createUser` and the Add User form | strength checks are bypassed; a nonblank string of at most 72 UTF-8 bytes is still required, with matching confirmation in the form |
 | Account lock (UC1) | `auth.controller.js` | 5 wrong passwords in a row lock the account for 15 minutes; the counter starts again after the lock; a successful login, a password reset, an admin "set password" or "unlock" clears it |
 | Reset link (UC2) | `auth.controller.js` | random 32-byte token (64 hex characters), valid for 30 minutes, usable once |
 | Rate limit (NFR-8) | `loginLimiter` on `/login`, `/forgot-password`, `/reset-password` | 20 **failed** requests per 15 minutes per IP address → 429 |
 | Reset requests (UC2) | `resetRequestLimiter` on `/forgot-password` | 10 requests per 15 minutes per IP address, **successful ones too** (so nobody can flood a mailbox with reset emails) → 429 |
 | Sessions end on a password change | `TokenVersion` column, `requireAuth`, `socket.js` | changing or resetting a password (by the user or the admin) makes every older login token invalid (401) and closes the user's live connections |
 | Emails | always saved in lower case without spaces | `Sara@GPMP.edu ` → `sara@gpmp.edu` |
-| GPA | admin only | 0 to 5 (works for 4- and 5-point scales), 2 decimals |
+| GPA | admin only | 0 to 4, 2 decimals; optional |
 | Supervisor capacity | admin only | `numberOfGroups` 1–20, never lower than the groups the supervisor already has |
 
 The lock is checked **before** the password, so a locked account cannot sign in even with the right
@@ -194,6 +195,7 @@ Fields that do not belong to the role are `null`. Password hashes and reset toke
 | `GET /api/users/:id` | – | one user (404 `User not found`) |
 | `POST /api/users` | `{ name, email, password, role, department?, major?, gpa?, numberOfGroups?, isAvailable? }` | `201` + the new user. Creates the `user` row **and** the role profile row in one transaction |
 | `PUT /api/users/:id` | `{ name, email, department?, major?, gpa?, numberOfGroups?, isAvailable? }` | the updated user. Profile fields that are not sent keep their value |
+| `DELETE /api/users/:id` | – | `200 { message }`. Permanently deletes another user's account and role profile; removes their attendance, private drafts (including stored draft files), notifications and email jobs. Shared groups, projects, tasks, submissions, chat and published files remain with cleared user references. Existing login tokens stop working and live connections close. The UI requires confirmation naming the user and email. |
 | `PATCH /api/users/:id/status` | `{ isActive: true \| false }` | the updated user. Deactivating also closes the user's live socket connections |
 | `POST /api/users/:id/reset-password` | `{ password }` | `{ message }`. Sets a new password, unlocks the account, ends the user's sessions and sends the user a `System` notification. When admins set their **own** password, the answer also has a new `token` (the admin's tab saves it and stays signed in) |
 | `POST /api/users/:id/unlock` | – | the updated user. Removes a UC1 lock without changing the password |
@@ -204,10 +206,12 @@ Errors (besides the usual 400 "... is required"):
 | --- | --- |
 | 400 | `Role must be one of: Student, Supervisor, Examiner, Administrator` |
 | 400 | `The role of an existing user cannot be changed. Please create a new account for the new role.` |
-| 400 | `GPA must be a number between 0 and 5` |
+| 400 | `GPA must be a number between 0 and 4` |
 | 400 | `Maximum number of groups must be at least 1` / `... at most 20` |
 | 400 | `This supervisor already has N groups, so the maximum cannot be lower than that.` |
 | 400 | `You cannot deactivate your own account.` (this also guarantees one active administrator) |
+| 400 | `You cannot delete your own account.` |
+| 404 | `User not found` (including an already deleted user) |
 | 400 | `Active status must be true or false` |
 | 409 | `A user with this email already exists.` (`details.field = "email"`) |
 

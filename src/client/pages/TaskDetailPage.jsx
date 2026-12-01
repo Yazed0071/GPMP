@@ -122,7 +122,7 @@ export default function TaskDetailPage() {
               subtitle="Attach your files and/or a link. Your supervisor will review it."
               icon="upload"
             >
-              <SubmitWorkForm task={task} onSubmitted={reload} />
+              <SubmitWorkForm key={task.id} task={task} onSubmitted={reload} />
             </Card>
           )}
 

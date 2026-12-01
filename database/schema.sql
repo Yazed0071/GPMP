@@ -9,7 +9,7 @@
 -- =====================================================================
 
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS resource, notification, announcement, chat_message,
+DROP TABLE IF EXISTS chat_attachment, supervisor_request, supervisor_allocation, draft_file, draft, notification_email_delivery, poster, resource, notification, announcement, chat_message,
   attendance, important_date, calendar, feedback, `file`, submission, task,
   proposal, graduation_project, student, project_group, examiner, supervisor,
   admin, `user`;
@@ -268,6 +268,7 @@ CREATE TABLE chat_message (
   MsgType        VARCHAR(50) NOT NULL DEFAULT 'Group',
   MsgDate        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,  -- report: DATE; DATETIME keeps the time too
   MessageText    TEXT NOT NULL,
+  EditedAt       DATETIME(3) NULL,
   CONSTRAINT fk_chat_group    FOREIGN KEY (GroupID)        REFERENCES project_group(GroupID) ON DELETE CASCADE,
   CONSTRAINT fk_chat_sender   FOREIGN KEY (SenderUserID)   REFERENCES `user`(UserID) ON DELETE SET NULL,
   CONSTRAINT fk_chat_receiver FOREIGN KEY (ReceiverUserID) REFERENCES `user`(UserID) ON DELETE SET NULL,
@@ -316,3 +317,139 @@ CREATE TABLE resource (
   CONSTRAINT fk_resource_user FOREIGN KEY (CreatedByUserID) REFERENCES `user`(UserID) ON DELETE SET NULL,
   CONSTRAINT chk_resource_category CHECK (Category IN ('Tutorial', 'Tool', 'Framework', 'Library', 'Guide'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- added table: project posters wall. One poster image per group, shown on the public
+-- Posters page (visible to everyone, even without signing in).
+CREATE TABLE poster (
+  PosterID         INT AUTO_INCREMENT PRIMARY KEY,
+  GroupID          INT NOT NULL UNIQUE,           -- one poster per group (a new upload replaces it)
+  Title            VARCHAR(200) NOT NULL,
+  Summary          TEXT NULL,                     -- short description shown under the poster
+  FileName         VARCHAR(255) NOT NULL,         -- original file name
+  FilePath         VARCHAR(500) NOT NULL,         -- stored file name inside uploads/
+  MimeType         VARCHAR(100) NOT NULL,
+  FileSize         INT NOT NULL,
+  ImageWidth       INT NULL,
+  ImageHeight      INT NULL,
+  UploadedByUserID INT NULL,
+  CreatedAt        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UpdatedAt        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_poster_group FOREIGN KEY (GroupID)          REFERENCES project_group(GroupID) ON DELETE CASCADE,
+  CONSTRAINT fk_poster_user  FOREIGN KEY (UploadedByUserID) REFERENCES `user`(UserID) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Adds private drafts to an existing GPMP database without changing published records.
+
+CREATE TABLE draft (
+  DraftID    INT AUTO_INCREMENT PRIMARY KEY,
+  OwnerID    INT NOT NULL,
+  Kind       VARCHAR(20) NOT NULL,
+  ContextID  INT NOT NULL,
+  GroupID    INT NULL,
+  TaskID     INT NULL,
+  Data       JSON NOT NULL,
+  Version    INT NOT NULL DEFAULT 1,
+  CreatedAt  DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  UpdatedAt  DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  CONSTRAINT uq_draft_owner_context UNIQUE (OwnerID, Kind, ContextID),
+  CONSTRAINT fk_draft_owner FOREIGN KEY (OwnerID) REFERENCES `user`(UserID) ON DELETE CASCADE,
+  CONSTRAINT fk_draft_group FOREIGN KEY (GroupID) REFERENCES project_group(GroupID) ON DELETE CASCADE,
+  CONSTRAINT fk_draft_task FOREIGN KEY (TaskID) REFERENCES task(TaskID) ON DELETE CASCADE,
+  CONSTRAINT chk_draft_version CHECK (Version > 0),
+  CONSTRAINT chk_draft_context CHECK (
+    (Kind = 'task' AND GroupID IS NOT NULL AND GroupID = ContextID AND TaskID IS NULL) OR
+    (Kind = 'submission' AND TaskID IS NOT NULL AND TaskID = ContextID AND GroupID IS NULL) OR
+    (Kind = 'announcement' AND ContextID = 0 AND GroupID IS NULL AND TaskID IS NULL)
+  )
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE draft_file (
+  DraftFileID INT AUTO_INCREMENT PRIMARY KEY,
+  DraftID     INT NOT NULL,
+  FileName    VARCHAR(255) NOT NULL,
+  FilePath    VARCHAR(500) NOT NULL,
+  FileSize    INT NOT NULL,
+  MimeType    VARCHAR(100) NULL,
+  CONSTRAINT fk_draft_file_draft FOREIGN KEY (DraftID) REFERENCES draft(DraftID) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Adds durable delivery tracking for notification emails in an existing GPMP database.
+CREATE TABLE notification_email_delivery (
+  EmailDeliveryID BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  NotificationID  INT NULL UNIQUE,
+  UserID          INT NOT NULL,
+  Recipient       VARCHAR(150) NOT NULL,
+  Subject         VARCHAR(220) NOT NULL,
+  TextBody        TEXT NOT NULL,
+  HtmlBody        TEXT NOT NULL,
+  Status          ENUM('pending', 'sending', 'sent', 'failed', 'preview') NOT NULL DEFAULT 'pending',
+  AttemptCount    TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  LastError       VARCHAR(1000) NULL,
+  MessageID       VARCHAR(255) NULL,
+  CreatedAt       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  NextAttemptAt   DATETIME NULL DEFAULT CURRENT_TIMESTAMP,
+  LastAttemptAt   DATETIME NULL,
+  CompletedAt     DATETIME NULL,
+  ClaimToken      CHAR(36) NULL UNIQUE,
+  ClaimExpiresAt  DATETIME NULL,
+  INDEX idx_email_delivery_due (Status, NextAttemptAt, EmailDeliveryID),
+  INDEX idx_email_delivery_expired (Status, ClaimExpiresAt),
+  CONSTRAINT fk_email_delivery_notification FOREIGN KEY (NotificationID)
+    REFERENCES notification(NotificationID) ON DELETE SET NULL,
+  CONSTRAINT fk_email_delivery_user FOREIGN KEY (UserID)
+    REFERENCES `user`(UserID) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- Additive and repeatable: existing assignments are retained and requests start closed.
+CREATE TABLE IF NOT EXISTS supervisor_allocation (
+  AllocationID TINYINT PRIMARY KEY,
+  SemesterName VARCHAR(80) NOT NULL,
+  RequestsOpen TINYINT(1) NOT NULL DEFAULT 0,
+  CONSTRAINT chk_allocation_singleton CHECK (AllocationID = 1)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+INSERT IGNORE INTO supervisor_allocation (AllocationID, SemesterName, RequestsOpen)
+VALUES (1, 'Current semester', 0);
+
+CREATE TABLE IF NOT EXISTS supervisor_request (
+  RequestID INT AUTO_INCREMENT PRIMARY KEY,
+  GroupID INT NOT NULL UNIQUE,
+  SupervisorID INT NOT NULL,
+  RequestedByUserID INT NULL,
+  ReviewedByUserID INT NULL,
+  SemesterName VARCHAR(80) NOT NULL,
+  Status VARCHAR(20) NOT NULL DEFAULT 'Pending',
+  RequestedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  ReviewedAt DATETIME NULL,
+  INDEX idx_supervisor_request_status (SupervisorID, Status),
+  CONSTRAINT fk_supervisor_request_group FOREIGN KEY (GroupID) REFERENCES project_group(GroupID) ON DELETE CASCADE,
+  CONSTRAINT fk_supervisor_request_supervisor FOREIGN KEY (SupervisorID) REFERENCES supervisor(SupervisorID) ON DELETE CASCADE,
+  CONSTRAINT fk_supervisor_request_author FOREIGN KEY (RequestedByUserID) REFERENCES `user`(UserID) ON DELETE SET NULL,
+  CONSTRAINT fk_supervisor_request_reviewer FOREIGN KEY (ReviewedByUserID) REFERENCES `user`(UserID) ON DELETE SET NULL,
+  CONSTRAINT chk_supervisor_request_status CHECK (Status IN ('Pending', 'Approved', 'Rejected'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+CREATE TABLE IF NOT EXISTS chat_attachment (
+  AttachmentID INT AUTO_INCREMENT PRIMARY KEY,
+  ChatID INT NOT NULL,
+  FileName VARCHAR(255) NOT NULL,
+  FilePath VARCHAR(500) NOT NULL,
+  FileSize INT UNSIGNED NOT NULL,
+  MimeType VARCHAR(100) NOT NULL,
+  INDEX idx_chat_attachment_message (ChatID),
+  CONSTRAINT fk_chat_attachment_message FOREIGN KEY (ChatID) REFERENCES chat_message(ChatID) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+
+
+-- Block legacy automatic notification emails, including code still awaiting restart.
+-- Password resets and explicitly requested calendar emails use their own direct mail paths.
+DROP TRIGGER IF EXISTS suppress_notification_emails;
+CREATE TRIGGER suppress_notification_emails BEFORE INSERT ON notification_email_delivery
+FOR EACH ROW SET NEW.Status='preview', NEW.NextAttemptAt=NULL,
+  NEW.LastError='Automatic notification emails disabled by administrator';
+UPDATE notification_email_delivery SET Status='preview', NextAttemptAt=NULL,
+  ClaimToken=NULL, ClaimExpiresAt=NULL, LastError='Automatic notification emails disabled by administrator'
+WHERE Status IN ('pending','sending');

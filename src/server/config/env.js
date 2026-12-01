@@ -22,8 +22,12 @@ function toNumber(value, fallback) {
 const nodeEnv = process.env.APP_ENV || process.env.NODE_ENV || 'development';
 process.env.NODE_ENV = nodeEnv; // Express reads NODE_ENV itself
 
+const allowedEmailRecipients = process.env.EMAIL_ALLOWED_RECIPIENTS?.trim();
+
 export const config = {
+  host: process.env.IP || process.env.HOST || undefined,
   port: toNumber(process.env.PORT, 5000),
+  trustProxy: process.env.TRUST_PROXY?.trim() || false,
   nodeEnv,
   isProduction: nodeEnv === 'production',
   clientUrl: process.env.CLIENT_URL || 'http://localhost:5173',
@@ -42,12 +46,23 @@ export const config = {
     expiresIn: process.env.JWT_EXPIRES_IN || '1d',
   },
 
+  // AI features (Claude API). Empty key = the AI features use their simple built-in version.
+  ai: {
+    apiKey: process.env.ANTHROPIC_API_KEY || '',
+    model: process.env.AI_MODEL || 'claude-haiku-5-5',
+    // Only change this to send AI requests through a company proxy or gateway
+    baseUrl: process.env.AI_BASE_URL || 'https://api.anthropic.com',
+  },
+
   smtp: {
     host: process.env.SMTP_HOST || '', // empty = print emails to the console instead of sending
     port: toNumber(process.env.SMTP_PORT, 587),
     user: process.env.SMTP_USER || '',
     password: process.env.SMTP_PASSWORD || '',
     from: process.env.EMAIL_FROM || 'GPMP <no-reply@gpmp.edu>',
+    allowedRecipients: new Set(
+      allowedEmailRecipients ? allowedEmailRecipients.split(',').map((address) => address.trim().toLowerCase()) : []
+    ),
   },
 };
 

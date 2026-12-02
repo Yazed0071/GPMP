@@ -1,9 +1,3 @@
-// SupervisorRow: one editable row of the administrator's supervisors table (FR-5):
-// department, maximum number of groups and availability, saved with the row's Save button.
-//
-// Props:
-//   supervisor  object    from GET /api/supervisors
-//   onSaved     function  (updatedSupervisor) => called after a successful save
 import { useState } from 'react';
 import Avatar from '../common/Avatar.jsx';
 import StatusBadge from '../common/StatusBadge.jsx';

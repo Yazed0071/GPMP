@@ -1,7 +1,3 @@
-// TeamCard: the students of a group (FR-4 "team members").
-//
-// Props:
-//   members  array  [{ studentId, name, email, major }]
 import Card from '../common/Card.jsx';
 import Avatar from '../common/Avatar.jsx';
 import EmptyState from '../common/EmptyState.jsx';

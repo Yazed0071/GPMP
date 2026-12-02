@@ -1,6 +1,3 @@
-// Routes for /api/supervisors: the supervisors list, a student's choice (UC11) and the
-// administrator's availability / capacity settings (FR-5).
-
 import { Router } from 'express';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import {

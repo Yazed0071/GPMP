@@ -1,10 +1,3 @@
-// ShowcaseDetailModal: everything about one showcased project - video, description, team,
-// supervisor and the final documents to download (FR-8, FR-18, FR-19).
-//
-// Props:
-//   projectId  number|null  the project to show (null = closed)
-//   title      string       the project title, shown as the modal heading
-//   onClose    function
 import Modal from '../common/Modal.jsx';
 import Loading from '../common/Loading.jsx';
 import ErrorMessage from '../common/ErrorMessage.jsx';
@@ -18,6 +11,7 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { downloadShowcaseDocument, getShowcaseProject } from '../../api/showcase.js';
 import { formatDate, formatFileSize } from '../../utils/format.js';
 import { fileIconName } from '../../utils/files.js';
+import { getExaminers } from '../../utils/examiners.js';
 
 // The content of the modal (only rendered while the modal is open)
 function ShowcaseDetail({ projectId }) {
@@ -91,15 +85,15 @@ function ShowcaseDetail({ projectId }) {
                 <span>Supervisor</span>
               </div>
             </li>
-            {project.examinerName && (
-              <li>
-                <Avatar name={project.examinerName} size="small" />
+            {getExaminers(project).map((examiner) => (
+              <li key={examiner.id ?? examiner.name}>
+                <Avatar name={examiner.name} size="small" />
                 <div>
-                  {project.examinerName}
+                  {examiner.name}
                   <span>Examiner</span>
                 </div>
               </li>
-            )}
+            ))}
           </ul>
         </section>
       </div>

@@ -1,4 +1,3 @@
-// API functions for supervisor requests and assignments (FR-5, UC11).
 import { api } from './client.js';
 
 // [{ id, userId, name, email, department, numberOfGroups, currentGroups,

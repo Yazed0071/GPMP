@@ -1,11 +1,3 @@
-// ProjectHero: the navy banner at the top of a project page (title, status, description)
-// with the "% complete" tile from the UI prototype (FR-4).
-//
-// Props:
-//   project    object  { title, description, status, academicYear }
-//   groupName  string  shown as a small tag
-//   progress   object  { total, completed, percent } from the task list
-//   actions    node    optional buttons under the description
 import StatusBadge from '../common/StatusBadge.jsx';
 import Icon from '../common/Icon.jsx';
 import { plural } from '../../utils/format.js';

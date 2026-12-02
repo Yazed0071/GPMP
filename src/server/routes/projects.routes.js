@@ -1,5 +1,3 @@
-// Routes for /api/projects: create and edit projects, change their status and archive them (FR-3, FR-4, FR-8).
-
 import { Router } from 'express';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import {

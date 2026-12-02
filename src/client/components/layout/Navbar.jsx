@@ -1,10 +1,4 @@
-// Navbar: the white bar at the top of every private page. Like the UI prototype it shows the
-// current page name with today's date, the notification bell and the user menu
-// (Profile, Notifications, Sign out - UC3).
-// On small screens it also shows the menu button that opens the Sidebar drawer.
-//
-// Props:
-//   onMenuClick  function  opens the sidebar drawer (small screens)
+// Navbar: the white bar at the top of every private page.
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
@@ -112,7 +106,7 @@ export default function Navbar({ onMenuClick }) {
         </div>
       </div>
 
-      {/* UC3: the user confirms (or cancels) signing out */}
+      {/* the user confirms (or cancels) signing out */}
       <Modal
         open={confirmOpen}
         onClose={() => setConfirmOpen(false)}

@@ -1,4 +1,3 @@
-// NotFoundPage: shown when the user opens an address that does not exist (404).
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import Icon from '../components/common/Icon.jsx';

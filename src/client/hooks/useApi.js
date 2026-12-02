@@ -1,16 +1,3 @@
-// useApi: loads data from the backend and tracks loading / error state for a page.
-//
-// Usage:
-//   const { data: tasks, loading, error, reload, setData } =
-//     useApi(() => api.get('/tasks', { groupId }), [groupId]);
-//
-//   if (loading) return <Loading />;
-//   if (error) return <ErrorMessage error={error} onRetry={reload} />;
-//
-// - The fetcher runs again whenever a value in `deps` changes.
-// - reload() fetches again. If data is already shown it refreshes quietly (no spinner),
-//   so the page does not flash after every action.
-// - setData lets you update the shown data yourself (e.g. add a new chat message).
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 export function useApi(fetcher, deps = []) {
@@ -45,7 +32,6 @@ export function useApi(fetcher, deps = []) {
     }
   }, []);
 
-  // Load on first render and whenever a dependency changes
   useEffect(() => {
     run(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps

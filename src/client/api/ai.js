@@ -1,5 +1,3 @@
-// API functions for the AI helpers. Backend: /api/ai
-// Every answer has `source`: 'ai' (written by Claude) or 'basic' (built-in rules, no AI key set).
 import { api } from './client.js';
 
 // { enabled, model }

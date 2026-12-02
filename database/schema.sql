@@ -1,38 +1,28 @@
--- =====================================================================
--- GPMP database schema (MySQL / MariaDB)
---
--- Based on the report's Database Schema (Figure 39). Table and column
--- names follow the report. Anything not in the figure is marked "added"
--- together with the requirement (FR / Use Case) it supports.
---
--- Running this file DELETES all GPMP tables and creates them again.
--- =====================================================================
+-- GPMP schema for MySQL and MariaDB.
+-- Running this file drops and recreates all GPMP tables.
 
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS chat_attachment, supervisor_request, supervisor_allocation, draft_file, draft, notification_email_delivery, poster, resource, notification, announcement, chat_message,
+DROP TABLE IF EXISTS app_owner, chat_attachment, supervisor_request, supervisor_allocation, draft_file, draft, notification_email_delivery, poster, resource, notification, announcement, chat_message,
   attendance, important_date, calendar, feedback, `file`, submission, task,
-  proposal, graduation_project, student, project_group, examiner, supervisor,
+  proposal_examiner_review, proposal, graduation_project, student, group_examiner, project_group, examiner, supervisor,
   admin, `user`;
 SET FOREIGN_KEY_CHECKS = 1;
 
--- ---------------------------------------------------------------------
 -- Users and roles
--- ---------------------------------------------------------------------
 
--- Every person who can log in
 CREATE TABLE `user` (
   UserID              INT AUTO_INCREMENT PRIMARY KEY,
   Name                VARCHAR(100) NOT NULL,
   Email               VARCHAR(150) NOT NULL UNIQUE,
-  Password            VARCHAR(255) NOT NULL,              -- bcrypt hash, never plain text (NFR-10)
+  Password            VARCHAR(255) NOT NULL,              -- bcrypt hash
   Role                VARCHAR(50)  NOT NULL,
-  IsActive            TINYINT(1)   NOT NULL DEFAULT 1,    -- added: admin can deactivate accounts
-  FailedLoginAttempts INT          NOT NULL DEFAULT 0,    -- added: UC1 lock after many failed logins
-  LockedUntil         DATETIME     NULL,                  -- added: UC1
-  ResetTokenHash      VARCHAR(255) NULL,                  -- added: UC2 reset password
-  ResetTokenExpires   DATETIME     NULL,                  -- added: UC2
-  TokenVersion        INT          NOT NULL DEFAULT 0,    -- added: raised on every password change so older login tokens stop working
-  CreatedAt           DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP, -- added
+  IsActive            TINYINT(1)   NOT NULL DEFAULT 1,
+  FailedLoginAttempts INT          NOT NULL DEFAULT 0,
+  LockedUntil         DATETIME     NULL,
+  ResetTokenHash      VARCHAR(255) NULL,
+  ResetTokenExpires   DATETIME     NULL,
+  TokenVersion        INT          NOT NULL DEFAULT 0,    -- Incremented on password changes to invalidate old tokens
+  CreatedAt           DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT chk_user_role CHECK (Role IN ('Student', 'Supervisor', 'Examiner', 'Administrator'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -47,8 +37,8 @@ CREATE TABLE supervisor (
   SupervisorID         INT AUTO_INCREMENT PRIMARY KEY,
   UserID               INT NOT NULL UNIQUE,
   SupervisorDepartment VARCHAR(100) NULL,
-  NumberOfGroups       INT NOT NULL DEFAULT 3,   -- the maximum number of groups this supervisor accepts (FR-5)
-  IsAvailable          TINYINT(1) NOT NULL DEFAULT 1, -- added: FR-5 admin manages the available supervisors list
+  NumberOfGroups       INT NOT NULL DEFAULT 3,   -- Maximum groups this supervisor can take
+  IsAvailable          TINYINT(1) NOT NULL DEFAULT 1,
   CONSTRAINT fk_supervisor_user FOREIGN KEY (UserID) REFERENCES `user`(UserID) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -59,66 +49,71 @@ CREATE TABLE examiner (
   CONSTRAINT fk_examiner_user FOREIGN KEY (UserID) REFERENCES `user`(UserID) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- ---------------------------------------------------------------------
 -- Groups and projects
--- ---------------------------------------------------------------------
 
 CREATE TABLE project_group (
   GroupID          INT AUTO_INCREMENT PRIMARY KEY,
-  GroupName        VARCHAR(100) NOT NULL UNIQUE,   -- UC10: a group with the same name cannot exist twice
+  GroupName        VARCHAR(100) NOT NULL UNIQUE,
   SupervisorID     INT NULL,
   ExaminerID       INT NULL,
   CreatedByAdminID INT NULL,
-  CreatedAt        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, -- added
+  CreatedAt        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_group_supervisor FOREIGN KEY (SupervisorID) REFERENCES supervisor(SupervisorID) ON DELETE SET NULL,
   CONSTRAINT fk_group_examiner   FOREIGN KEY (ExaminerID)   REFERENCES examiner(ExaminerID)     ON DELETE SET NULL,
   CONSTRAINT fk_group_admin      FOREIGN KEY (CreatedByAdminID) REFERENCES admin(AdminID)       ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE group_examiner (
+  GroupID    INT NOT NULL,
+  ExaminerID INT NOT NULL,
+  AssignedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (GroupID, ExaminerID),
+  CONSTRAINT fk_group_examiner_assignment_group FOREIGN KEY (GroupID) REFERENCES project_group(GroupID) ON DELETE CASCADE,
+  CONSTRAINT fk_group_examiner_assignment_examiner FOREIGN KEY (ExaminerID) REFERENCES examiner(ExaminerID) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE student (
   StudentID    INT AUTO_INCREMENT PRIMARY KEY,
   UserID       INT NOT NULL UNIQUE,
-  GroupID      INT NULL,                         -- NULL until the admin puts the student in a group
+  GroupID      INT NULL,                         -- NULL until the student joins a group
   StudentMajor VARCHAR(100) NULL,
   GPA          DECIMAL(3,2) NULL,
   CONSTRAINT fk_student_user  FOREIGN KEY (UserID)  REFERENCES `user`(UserID)         ON DELETE CASCADE,
   CONSTRAINT fk_student_group FOREIGN KEY (GroupID) REFERENCES project_group(GroupID) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- One graduation project per group
 CREATE TABLE graduation_project (
   ProjectID           INT AUTO_INCREMENT PRIMARY KEY,
   GroupID             INT NOT NULL UNIQUE,
   ProjectTitle        VARCHAR(200) NOT NULL,
   ProjectDescription  TEXT NULL,
-  Status              VARCHAR(50) NOT NULL DEFAULT 'Proposed', -- added: FR-4 project status
-  AcademicYear        VARCHAR(20) NULL,          -- added: FR-19 compare archived projects by year
-  ShowcaseDescription TEXT NULL,                 -- added: FR-18 written description on completion
-  ShowcaseVideoPath   VARCHAR(500) NULL,         -- added: FR-18 stored file name of the showcase video
-  CompletedAt         DATETIME NULL,             -- added
-  ArchivedAt          DATETIME NULL,             -- added: FR-8
-  CreatedAt           DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, -- added
+  Status              VARCHAR(50) NOT NULL DEFAULT 'Proposed',
+  AcademicYear        VARCHAR(20) NULL,
+  ShowcaseDescription TEXT NULL,
+  ShowcaseVideoPath   VARCHAR(500) NULL,
+  CompletedAt         DATETIME NULL,
+  ArchivedAt          DATETIME NULL,
+  CreatedAt           DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_project_group FOREIGN KEY (GroupID) REFERENCES project_group(GroupID) ON DELETE CASCADE,
   CONSTRAINT chk_project_status CHECK (Status IN ('Proposed', 'In Progress', 'Completed', 'Archived'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Proposal review flow (FR-6, FR-7, UC16, UC17):
--- student submits -> 'Pending Supervisor' -> supervisor approves -> 'Pending Examiner'
--- -> examiner approves -> 'Approved'.  Any reviewer (or the admin) can reject -> 'Rejected'.
+-- Proposals go to the supervisor first, then require approval from all assigned examiners.
+-- Any reviewer can reject a proposal.
 CREATE TABLE proposal (
   ProposalID            INT AUTO_INCREMENT PRIMARY KEY,
   ProjectID             INT NOT NULL,
   ProposalDeadline      DATE NULL,
-  ProposalTime          DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, -- when it was submitted
-  ProposalComments      TEXT NULL,                -- the students' notes when submitting
+  ProposalTime          DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  ProposalComments      TEXT NULL,
   Status                VARCHAR(50) NOT NULL DEFAULT 'Pending Supervisor',
-  SupervisorFeedback    TEXT NULL,                -- added: supervisor's decision comments
-  ExaminerFeedback      TEXT NULL,                -- added: UC17 examiner proposal feedback (editable)
-  SupervisorReviewedAt  DATETIME NULL,            -- added
-  ExaminerReviewedAt    DATETIME NULL,            -- added
-  DecidedByUserID       INT NULL,                 -- added: who made the final decision
-  SupervisorReviewedByUserID INT NULL,            -- added: who wrote the supervisor-stage feedback (UC16)
-  ExaminerReviewedByUserID   INT NULL,            -- added: who wrote the examiner-stage feedback (UC17)
+  SupervisorFeedback    TEXT NULL,
+  ExaminerFeedback      TEXT NULL,
+  SupervisorReviewedAt  DATETIME NULL,
+  ExaminerReviewedAt    DATETIME NULL,
+  DecidedByUserID       INT NULL,
+  SupervisorReviewedByUserID INT NULL,
+  ExaminerReviewedByUserID   INT NULL,
   CONSTRAINT fk_proposal_project FOREIGN KEY (ProjectID) REFERENCES graduation_project(ProjectID) ON DELETE CASCADE,
   CONSTRAINT fk_proposal_decider FOREIGN KEY (DecidedByUserID) REFERENCES `user`(UserID) ON DELETE SET NULL,
   CONSTRAINT fk_proposal_sup_reviewer FOREIGN KEY (SupervisorReviewedByUserID) REFERENCES `user`(UserID) ON DELETE SET NULL,
@@ -126,11 +121,22 @@ CREATE TABLE proposal (
   CONSTRAINT chk_proposal_status CHECK (Status IN ('Pending Supervisor', 'Pending Examiner', 'Approved', 'Rejected'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- ---------------------------------------------------------------------
--- Tasks, submissions, files and feedback
--- ---------------------------------------------------------------------
+CREATE TABLE proposal_examiner_review (
+  ProposalID     INT NOT NULL,
+  ExaminerID     INT NOT NULL,
+  Decision       VARCHAR(10) NULL,
+  Feedback       TEXT NULL,
+  ReviewedAt     DATETIME NULL,
+  ReviewerUserID INT NULL,
+  PRIMARY KEY (ProposalID, ExaminerID),
+  CONSTRAINT fk_proposal_examiner_review_proposal FOREIGN KEY (ProposalID) REFERENCES proposal(ProposalID) ON DELETE CASCADE,
+  CONSTRAINT fk_proposal_examiner_review_examiner FOREIGN KEY (ExaminerID) REFERENCES examiner(ExaminerID) ON DELETE CASCADE,
+  CONSTRAINT fk_proposal_examiner_review_user FOREIGN KEY (ReviewerUserID) REFERENCES `user`(UserID) ON DELETE SET NULL,
+  CONSTRAINT chk_proposal_examiner_review_decision CHECK (Decision IN ('approve', 'reject'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Tasks and milestones (FR-14, UC15)
+-- Tasks, submissions, files and feedback
+
 CREATE TABLE task (
   TaskID              INT AUTO_INCREMENT PRIMARY KEY,
   GroupID             INT NOT NULL,
@@ -138,13 +144,13 @@ CREATE TABLE task (
   Title               VARCHAR(200) NOT NULL,
   DueDate             DATE NULL,
   Status              VARCHAR(50) NOT NULL DEFAULT 'To Do',
-  Description         TEXT NULL,                  -- added
-  IsMilestone         TINYINT(1) NOT NULL DEFAULT 0, -- added: FR-14 milestones
-  AssignedToStudentID INT NULL,                   -- added
-  CreatedByUserID     INT NULL,                   -- added
-  CreatedAt           DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, -- added
-  UpdatedAt           DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, -- added
-  ReminderSentFor     DATE NULL,                  -- added: FR-20 the due date a "due tomorrow" reminder was already sent for
+  Description         TEXT NULL,
+  IsMilestone         TINYINT(1) NOT NULL DEFAULT 0,
+  AssignedToStudentID INT NULL,
+  CreatedByUserID     INT NULL,
+  CreatedAt           DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UpdatedAt           DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  ReminderSentFor     DATE NULL,                  -- Due date already covered by a reminder
   CONSTRAINT fk_task_group      FOREIGN KEY (GroupID)             REFERENCES project_group(GroupID) ON DELETE CASCADE,
   CONSTRAINT fk_task_supervisor FOREIGN KEY (SupervisorID)        REFERENCES supervisor(SupervisorID) ON DELETE SET NULL,
   CONSTRAINT fk_task_student    FOREIGN KEY (AssignedToStudentID) REFERENCES student(StudentID) ON DELETE SET NULL,
@@ -152,43 +158,40 @@ CREATE TABLE task (
   CONSTRAINT chk_task_status CHECK (Status IN ('To Do', 'In Progress', 'Submitted', 'Completed'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- A student's submission for a task (UC5)
 CREATE TABLE submission (
   SubmissionID         INT AUTO_INCREMENT PRIMARY KEY,
   TaskID               INT NOT NULL,
   GroupID              INT NOT NULL,
   SubmittedByStudentID INT NULL,
-  SubmissionDeadline   DATE NULL,                 -- copy of the task due date at submission time
+  SubmissionDeadline   DATE NULL,                 -- Task deadline at submission time
   SubmissionDate       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  SubmissionSource     VARCHAR(255) NULL,         -- optional link (e.g. GitHub or Drive URL)
+  SubmissionSource     VARCHAR(255) NULL,         -- Optional link to the submitted work
   Status               VARCHAR(50) NOT NULL DEFAULT 'Submitted',
-  Notes                TEXT NULL,                 -- added: the student's message with the submission
+  Notes                TEXT NULL,
   CONSTRAINT fk_submission_task    FOREIGN KEY (TaskID)               REFERENCES task(TaskID) ON DELETE CASCADE,
   CONSTRAINT fk_submission_group   FOREIGN KEY (GroupID)              REFERENCES project_group(GroupID) ON DELETE CASCADE,
   CONSTRAINT fk_submission_student FOREIGN KEY (SubmittedByStudentID) REFERENCES student(StudentID) ON DELETE SET NULL,
   CONSTRAINT chk_submission_status CHECK (Status IN ('Submitted', 'Approved', 'Needs Revision'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Uploaded files: group documents (FR-16, UC4), submission attachments and showcase videos
 CREATE TABLE `file` (
   FileID           INT AUTO_INCREMENT PRIMARY KEY,
-  SubmissionID     INT NULL,                      -- set when the file belongs to a submission
+  SubmissionID     INT NULL,                      -- Set for submission attachments
   UploadedByUserID INT NULL,
-  FileName         VARCHAR(255) NOT NULL,         -- original file name shown to users
-  FilePath         VARCHAR(500) NOT NULL,         -- stored file name inside uploads/
+  FileName         VARCHAR(255) NOT NULL,         -- Original file name
+  FilePath         VARCHAR(500) NOT NULL,         -- Stored path under uploads/
   UploadDate       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  GroupID          INT NULL,                      -- added: the group the file belongs to
-  FileSize         INT NULL,                      -- added: size in bytes
-  MimeType         VARCHAR(100) NULL,             -- added
-  Category         VARCHAR(50) NOT NULL DEFAULT 'Document', -- added
-  Version          INT NOT NULL DEFAULT 1,        -- added: increases when a file with the same name is uploaded again
+  GroupID          INT NULL,
+  FileSize         INT NULL,                      -- Bytes
+  MimeType         VARCHAR(100) NULL,
+  Category         VARCHAR(50) NOT NULL DEFAULT 'Document',
+  Version          INT NOT NULL DEFAULT 1,        -- Increases when a file with the same name is uploaded again
   CONSTRAINT fk_file_submission FOREIGN KEY (SubmissionID)     REFERENCES submission(SubmissionID) ON DELETE CASCADE,
   CONSTRAINT fk_file_user       FOREIGN KEY (UploadedByUserID) REFERENCES `user`(UserID) ON DELETE SET NULL,
   CONSTRAINT fk_file_group      FOREIGN KEY (GroupID)          REFERENCES project_group(GroupID) ON DELETE CASCADE,
   CONSTRAINT chk_file_category CHECK (Category IN ('Document', 'Submission', 'Showcase'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- added table: structured feedback on submissions (FR-11, UC13)
 CREATE TABLE feedback (
   FeedbackID     INT AUTO_INCREMENT PRIMARY KEY,
   SubmissionID   INT NOT NULL,
@@ -199,50 +202,46 @@ CREATE TABLE feedback (
   Comments       TEXT NOT NULL,
   CreatedAt      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UpdatedAt      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  UNIQUE KEY uq_feedback_reviewer (SubmissionID, GivenByUserID), -- one feedback per reviewer per submission (UC13)
+  UNIQUE KEY uq_feedback_reviewer (SubmissionID, GivenByUserID),
   CONSTRAINT fk_feedback_submission FOREIGN KEY (SubmissionID)  REFERENCES submission(SubmissionID) ON DELETE CASCADE,
   CONSTRAINT fk_feedback_user       FOREIGN KEY (GivenByUserID) REFERENCES `user`(UserID) ON DELETE SET NULL,
   CONSTRAINT chk_feedback_decision CHECK (Decision IN ('Approved', 'Needs Revision'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- ---------------------------------------------------------------------
 -- Calendar, events and attendance
--- ---------------------------------------------------------------------
 
--- One calendar per group. The calendar with GroupID = NULL is the shared
--- academic calendar that every user sees.
+-- A calendar with no group is shared by everyone.
 CREATE TABLE calendar (
   CalendarID   INT AUTO_INCREMENT PRIMARY KEY,
   GroupID      INT NULL UNIQUE,
-  CalendarDate DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, -- when the calendar was created
+  CalendarDate DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_calendar_group FOREIGN KEY (GroupID) REFERENCES project_group(GroupID) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Events on a calendar: deadlines, meetings, presentations, academic dates (FR-13, UC9)
 CREATE TABLE important_date (
   DeadlineID         INT AUTO_INCREMENT PRIMARY KEY,
   CalendarID         INT NOT NULL,
   DeadlineType       VARCHAR(100) NOT NULL DEFAULT 'Deadline',
   DeadlinePriority   VARCHAR(50)  NOT NULL DEFAULT 'Medium',
-  DeadlineSetDate    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,  -- when the event was created
-  DeadlineUpdateDate DATETIME NULL ON UPDATE CURRENT_TIMESTAMP,    -- when the event was last changed
-  Title              VARCHAR(200) NOT NULL,       -- added
-  Description        TEXT NULL,                   -- added
-  EventDate          DATETIME NOT NULL,           -- added: when the event happens
-  EndDate            DATETIME NULL,               -- added
-  Location           VARCHAR(200) NULL,           -- added: room or online meeting link
-  CreatedByUserID    INT NULL,                    -- added
-  ReminderSent       TINYINT(1) NOT NULL DEFAULT 0, -- added: FR-20 reminder already sent
+  DeadlineSetDate    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,  -- When the event was created
+  DeadlineUpdateDate DATETIME NULL ON UPDATE CURRENT_TIMESTAMP,    -- When the event was last edited
+  Title              VARCHAR(200) NOT NULL,
+  Description        TEXT NULL,
+  EventDate          DATETIME NOT NULL,
+  EndDate            DATETIME NULL,
+  Location           VARCHAR(200) NULL,           -- Room or meeting link
+  CreatedByUserID    INT NULL,
+  ReminderSent       TINYINT(1) NOT NULL DEFAULT 0,
+  IsGroupPrivate     TINYINT(1) NOT NULL DEFAULT 0, -- Hidden from administrators
   CONSTRAINT fk_date_calendar FOREIGN KEY (CalendarID)      REFERENCES calendar(CalendarID) ON DELETE CASCADE,
   CONSTRAINT fk_date_creator  FOREIGN KEY (CreatedByUserID) REFERENCES `user`(UserID) ON DELETE SET NULL,
   CONSTRAINT chk_date_type     CHECK (DeadlineType IN ('Deadline', 'Meeting', 'Presentation', 'Academic')),
   CONSTRAINT chk_date_priority CHECK (DeadlinePriority IN ('Low', 'Medium', 'High'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- added table: attendance for meetings and presentations (FR-15, UC14)
 CREATE TABLE attendance (
   AttendanceID     INT AUTO_INCREMENT PRIMARY KEY,
-  DeadlineID       INT NOT NULL,                  -- the meeting / presentation (important_date)
+  DeadlineID       INT NOT NULL,
   StudentID        INT NOT NULL,
   Status           VARCHAR(50) NOT NULL,
   RecordedByUserID INT NULL,
@@ -254,58 +253,52 @@ CREATE TABLE attendance (
   CONSTRAINT chk_attendance_status CHECK (Status IN ('Present', 'Absent', 'Late', 'Excused'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- ---------------------------------------------------------------------
 -- Communication
--- ---------------------------------------------------------------------
 
--- MsgType 'Group' = the group chat between students and their supervisor (FR-9, UC6)
--- MsgType 'Staff' = the supervisor-examiner channel of a group (FR-10, UC12)
+-- Group chat includes students and their supervisor. Staff chat includes the supervisor and examiners.
 CREATE TABLE chat_message (
   ChatID         INT AUTO_INCREMENT PRIMARY KEY,
   GroupID        INT NOT NULL,
   SenderUserID   INT NULL,
   ReceiverUserID INT NULL,
   MsgType        VARCHAR(50) NOT NULL DEFAULT 'Group',
-  MsgDate        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,  -- report: DATE; DATETIME keeps the time too
+  MsgDate        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   MessageText    TEXT NOT NULL,
   EditedAt       DATETIME(3) NULL,
   CONSTRAINT fk_chat_group    FOREIGN KEY (GroupID)        REFERENCES project_group(GroupID) ON DELETE CASCADE,
   CONSTRAINT fk_chat_sender   FOREIGN KEY (SenderUserID)   REFERENCES `user`(UserID) ON DELETE SET NULL,
   CONSTRAINT fk_chat_receiver FOREIGN KEY (ReceiverUserID) REFERENCES `user`(UserID) ON DELETE SET NULL,
-  CONSTRAINT chk_chat_type CHECK (MsgType IN ('Group', 'Staff'))
+  CONSTRAINT chk_chat_type CHECK (MsgType IN ('Group', 'Staff', 'Students'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Announcements (FR-12, UC7). The report links them to admin only; supervisors
--- can also post (FR-12), so the publisher is a user.
+-- Admins and supervisors can publish announcements.
 CREATE TABLE announcement (
   AnnouncementID       INT AUTO_INCREMENT PRIMARY KEY,
-  PublishedByUserID    INT NULL,                  -- report: PublishedByAdminID
+  PublishedByUserID    INT NULL,
   AnnouncementDate     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   AnnouncementTitle    VARCHAR(200) NOT NULL,
   AnnouncementContent  TEXT NOT NULL,
   AnnouncementEditDate DATETIME NULL,
-  TargetRole           VARCHAR(50) NOT NULL DEFAULT 'All', -- added: who should see it
-  GroupID              INT NULL,                  -- added: set when only one group should see it
+  TargetRole           VARCHAR(50) NOT NULL DEFAULT 'All',
+  GroupID              INT NULL,
   CONSTRAINT fk_announcement_user  FOREIGN KEY (PublishedByUserID) REFERENCES `user`(UserID) ON DELETE SET NULL,
   CONSTRAINT fk_announcement_group FOREIGN KEY (GroupID)           REFERENCES project_group(GroupID) ON DELETE CASCADE,
   CONSTRAINT chk_announcement_target CHECK (TargetRole IN ('All', 'Student', 'Supervisor', 'Examiner'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- added table: in-app notifications (FR-20)
 CREATE TABLE notification (
   NotificationID INT AUTO_INCREMENT PRIMARY KEY,
   UserID         INT NOT NULL,
   Type           VARCHAR(50)  NOT NULL,
   Title          VARCHAR(200) NOT NULL,
   Message        VARCHAR(500) NULL,
-  Link           VARCHAR(255) NULL,               -- page to open when clicked, e.g. /tasks/4
+  Link           VARCHAR(255) NULL,
   IsRead         TINYINT(1) NOT NULL DEFAULT 0,
   CreatedAt      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_notification_user FOREIGN KEY (UserID) REFERENCES `user`(UserID) ON DELETE CASCADE,
   CONSTRAINT chk_notification_type CHECK (Type IN ('Announcement', 'Deadline', 'Meeting', 'Message', 'Feedback', 'Task', 'Proposal', 'System'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- added table: learning resources (FR-17)
 CREATE TABLE resource (
   ResourceID      INT AUTO_INCREMENT PRIMARY KEY,
   Title           VARCHAR(200) NOT NULL,
@@ -318,15 +311,14 @@ CREATE TABLE resource (
   CONSTRAINT chk_resource_category CHECK (Category IN ('Tutorial', 'Tool', 'Framework', 'Library', 'Guide'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- added table: project posters wall. One poster image per group, shown on the public
--- Posters page (visible to everyone, even without signing in).
+-- Posters are public.
 CREATE TABLE poster (
   PosterID         INT AUTO_INCREMENT PRIMARY KEY,
-  GroupID          INT NOT NULL UNIQUE,           -- one poster per group (a new upload replaces it)
+  GroupID          INT NOT NULL UNIQUE,           -- A new poster replaces the existing one
   Title            VARCHAR(200) NOT NULL,
-  Summary          TEXT NULL,                     -- short description shown under the poster
-  FileName         VARCHAR(255) NOT NULL,         -- original file name
-  FilePath         VARCHAR(500) NOT NULL,         -- stored file name inside uploads/
+  Summary          TEXT NULL,
+  FileName         VARCHAR(255) NOT NULL,
+  FilePath         VARCHAR(500) NOT NULL,         -- Stored path under uploads/
   MimeType         VARCHAR(100) NOT NULL,
   FileSize         INT NOT NULL,
   ImageWidth       INT NULL,
@@ -338,7 +330,7 @@ CREATE TABLE poster (
   CONSTRAINT fk_poster_user  FOREIGN KEY (UploadedByUserID) REFERENCES `user`(UserID) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Adds private drafts to an existing GPMP database without changing published records.
+-- Drafts leave published records intact.
 
 CREATE TABLE draft (
   DraftID    INT AUTO_INCREMENT PRIMARY KEY,
@@ -373,7 +365,6 @@ CREATE TABLE draft_file (
   CONSTRAINT fk_draft_file_draft FOREIGN KEY (DraftID) REFERENCES draft(DraftID) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Adds durable delivery tracking for notification emails in an existing GPMP database.
 CREATE TABLE notification_email_delivery (
   EmailDeliveryID BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   NotificationID  INT NULL UNIQUE,
@@ -401,7 +392,7 @@ CREATE TABLE notification_email_delivery (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 
--- Additive and repeatable: existing assignments are retained and requests start closed.
+-- Keeps existing assignments. Requests start closed.
 CREATE TABLE IF NOT EXISTS supervisor_allocation (
   AllocationID TINYINT PRIMARY KEY,
   SemesterName VARCHAR(80) NOT NULL,
@@ -444,8 +435,7 @@ CREATE TABLE IF NOT EXISTS chat_attachment (
 
 
 
--- Block legacy automatic notification emails, including code still awaiting restart.
--- Password resets and explicitly requested calendar emails use their own direct mail paths.
+-- Block legacy automatic emails. Password resets and requested calendar emails use separate paths.
 DROP TRIGGER IF EXISTS suppress_notification_emails;
 CREATE TRIGGER suppress_notification_emails BEFORE INSERT ON notification_email_delivery
 FOR EACH ROW SET NEW.Status='preview', NEW.NextAttemptAt=NULL,
@@ -453,3 +443,22 @@ FOR EACH ROW SET NEW.Status='preview', NEW.NextAttemptAt=NULL,
 UPDATE notification_email_delivery SET Status='preview', NextAttemptAt=NULL,
   ClaimToken=NULL, ClaimExpiresAt=NULL, LastError='Automatic notification emails disabled by administrator'
 WHERE Status IN ('pending','sending');
+
+
+-- Set account ownership on the server only.
+CREATE TABLE IF NOT EXISTS app_owner (
+  OwnerID TINYINT PRIMARY KEY,
+  UserID INT NOT NULL UNIQUE,
+  CONSTRAINT chk_app_owner_singleton CHECK (OwnerID = 1),
+  CONSTRAINT fk_app_owner_user FOREIGN KEY (UserID) REFERENCES `user`(UserID) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TRIGGER IF EXISTS protect_owner_account;
+CREATE TRIGGER protect_owner_account BEFORE UPDATE ON `user`
+FOR EACH ROW
+BEGIN
+  IF EXISTS (SELECT 1 FROM app_owner WHERE UserID = OLD.UserID)
+     AND (NEW.IsActive <> 1 OR NEW.Role <> 'Administrator') THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'The owner account cannot be deactivated or demoted.';
+  END IF;
+END;

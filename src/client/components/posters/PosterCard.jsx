@@ -1,8 +1,3 @@
-// PosterCard: one poster on the Posters wall. Clicking the image or the title opens the viewer.
-//
-// Props:
-//   poster  object    an item from GET /api/posters
-//   onOpen  function  called when the user wants to see the poster large
 import Icon from '../common/Icon.jsx';
 
 export default function PosterCard({ poster, onOpen }) {

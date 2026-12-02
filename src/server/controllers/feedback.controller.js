@@ -1,13 +1,3 @@
-// Structured feedback on submitted work (FR-11, UC13 Give Feedback).
-// The group's supervisor (or an administrator) reviews a submission and gives:
-//   decision     'Approved' or 'Needs Revision'
-//   strengths    what was done well (optional)
-//   improvements what to improve (optional)
-//   comments     the main feedback text (required)
-// The decision also updates the submission and, for the newest submission, the task:
-//   Approved -> task 'Completed'      Needs Revision -> task 'In Progress'
-// The feedback of an archived project (FR-8) can only be changed by an administrator.
-
 import { query, withTransaction } from '../config/db.js';
 import { HttpError } from '../utils/HttpError.js';
 import { requireFields, toInt, isBlank, trimOrNull } from '../utils/validate.js';
@@ -18,6 +8,7 @@ import {
   assertGroupNotArchived,
 } from '../services/access.js';
 import { notify } from '../services/notify.js';
+import { readEmailOptions, sendOptionalUpdateEmail } from '../services/optionalUpdateEmail.js';
 import { groupCondition } from './files.controller.js';
 
 export const FEEDBACK_DECISIONS = ['Approved', 'Needs Revision'];
@@ -39,10 +30,6 @@ const FEEDBACK_SELECT = `
     JOIN task t           ON t.TaskID = s.TaskID
     JOIN project_group g  ON g.GroupID = s.GroupID
     LEFT JOIN \`user\` u  ON u.UserID = fb.GivenByUserID`;
-
-// ---------------------------------------------------------------------------
-// Helpers (getFeedbackBySubmission is also used by the submissions controller)
-// ---------------------------------------------------------------------------
 
 function shapeFeedback(row) {
   // UpdatedAt changes automatically on every edit, so a later time means "edited"
@@ -69,10 +56,8 @@ function shapeFeedback(row) {
   };
 }
 
-/**
- * The feedback of several submissions, grouped by submission id (oldest first):
- *   { 7: [{ id, decision, strengths, improvements, comments, givenBy, createdAt, ... }] }
- */
+/* The feedback of several submissions, grouped by submission id (oldest first):
+ * { 7: [{ id, decision, strengths, improvements, comments, givenBy, createdAt, ... }] } */
 export async function getFeedbackBySubmission(submissionIds) {
   const result = {};
   if (submissionIds.length === 0) return result;
@@ -106,7 +91,7 @@ export async function findSubmission(submissionId) {
   return rows[0];
 }
 
-// FR-11: only the group's supervisor (or an administrator) reviews submissions
+// only the group's supervisor (or an administrator) reviews submissions
 export async function assertCanReview(user, groupId) {
   await assertGroupAccess(user, groupId);
   if (user.role === 'Administrator') return;
@@ -123,7 +108,7 @@ function readDecision(value) {
   return value;
 }
 
-// UC13 exceptional flow: an empty feedback field is not accepted
+// exceptional flow: an empty feedback field is not accepted
 function readComments(value) {
   if (isBlank(value)) {
     throw new HttpError(400, 'Please enter your feedback comments.', { field: 'comments' });
@@ -131,11 +116,9 @@ function readComments(value) {
   return String(value).trim();
 }
 
-/**
- * Saves the decision on the submission and, if it is the task's newest submission,
+/* Saves the decision on the submission and, if it is the task's newest submission,
  * moves the task to the matching status. (Feedback on an older submission must not
- * change a task that already has a newer attempt.)
- */
+ * change a task that already has a newer attempt.) */
 async function applyDecision(conn, submission, decision) {
   await conn.query('UPDATE submission SET Status = ? WHERE SubmissionID = ?', [decision, submission.id]);
 
@@ -153,30 +136,27 @@ async function applyDecision(conn, submission, decision) {
 }
 
 // Tells the group's students about new or changed feedback
-async function notifyStudents(submission, { decision, comments, reviewerName, isUpdate }) {
-  const studentIds = await getGroupUserIds(submission.groupId, { supervisor: false });
+async function notifyStudents(submission, studentIds, { decision, comments, actor, isUpdate, choice }) {
   const summary =
     decision === 'Approved'
-      ? `${reviewerName} approved your submission for "${submission.taskTitle}".`
-      : `${reviewerName} asked for changes to your submission for "${submission.taskTitle}".`;
+      ? `${actor.name} approved your submission for "${submission.taskTitle}".`
+      : `${actor.name} asked for changes to your submission for "${submission.taskTitle}".`;
 
-  await notify(studentIds, {
+  const notification = {
     type: 'Feedback',
     title: isUpdate ? `Feedback updated: ${submission.taskTitle}` : `New feedback: ${submission.taskTitle}`,
     message: `${summary} Comments: ${comments}`,
     link: `/tasks/${submission.taskId}`,
-    email: !isUpdate, // UC8: new feedback is also sent by email
+  };
+  await notify(studentIds, notification);
+  return sendOptionalUpdateEmail({
+    actor, choice, groupId: submission.groupId, recipientIds: studentIds,
+    subject: notification.title, text: summary, link: notification.link,
   });
 }
 
-// ---------------------------------------------------------------------------
-// Endpoints
-// ---------------------------------------------------------------------------
-
-/**
- * GET /api/feedback?groupId=&limit=
- * Recent feedback (newest first) for one group, or for all the user's groups.
- */
+/* GET /api/feedback?groupId=&limit=
+ * Recent feedback (newest first) for one group, or for all the user's groups. */
 export async function listFeedback(req, res) {
   const limit = isBlank(req.query.limit) ? 10 : toInt(req.query.limit, 'Limit', { min: 1, max: 100 });
   const scope = await groupCondition(req.user, req.query.groupId, 's.GroupID');
@@ -189,26 +169,26 @@ export async function listFeedback(req, res) {
   res.json(rows.map(shapeFeedback));
 }
 
-/**
- * POST /api/feedback { submissionId, decision, strengths?, improvements?, comments }
- * UC13: the supervisor reviews a submission.
- */
+/* POST /api/feedback { submissionId, decision, strengths?, improvements?, comments }
+ * the supervisor reviews a submission. */
 export async function createFeedback(req, res) {
   requireFields(req.body, { submissionId: 'Submission' });
   const submission = await findSubmission(toInt(req.body.submissionId, 'Submission id'));
   await assertCanReview(req.user, submission.groupId);
-  await assertGroupNotArchived(req.user, submission.groupId); // FR-8
+  await assertGroupNotArchived(req.user, submission.groupId);
 
+  const choice = readEmailOptions(req);
   const decision = readDecision(req.body.decision);
   const comments = readComments(req.body.comments);
   const strengths = trimOrNull(req.body.strengths);
   const improvements = trimOrNull(req.body.improvements);
+  const studentIds = await getGroupUserIds(submission.groupId, { supervisor: false });
 
   const feedbackId = await withTransaction(async (conn) => {
     // Lock the submission so a double click cannot save two feedbacks at the same moment
     await conn.query('SELECT SubmissionID FROM submission WHERE SubmissionID = ? FOR UPDATE', [submission.id]);
 
-    // One feedback per reviewer per submission; UC13 lets them edit it instead
+    // One feedback per reviewer per submission; lets them edit it instead
     const [existing] = await conn.query(
       'SELECT 1 FROM feedback WHERE SubmissionID = ? AND GivenByUserID = ?',
       [submission.id, req.user.id]
@@ -226,15 +206,15 @@ export async function createFeedback(req, res) {
     return inserted.insertId;
   });
 
-  await notifyStudents(submission, { decision, comments, reviewerName: req.user.name, isUpdate: false });
-
-  res.status(201).json(shapeFeedback(await findFeedback(feedbackId)));
+  const feedback = shapeFeedback(await findFeedback(feedbackId));
+  const emailAnnouncement = await notifyStudents(submission, studentIds, {
+    decision, comments, actor: req.user, isUpdate: false, choice,
+  });
+  res.status(201).json(emailAnnouncement ? { ...feedback, emailAnnouncement } : feedback);
 }
 
-/**
- * PUT /api/feedback/:id { decision?, strengths?, improvements?, comments? }
- * UC13 alternative flow: the reviewer edits their earlier feedback.
- */
+/* PUT /api/feedback/:id { decision?, strengths?, improvements?, comments? }
+ * alternative flow: the reviewer edits their earlier feedback. */
 export async function updateFeedback(req, res) {
   const feedbackId = toInt(req.params.id, 'Feedback id');
   const current = await findFeedback(feedbackId);
@@ -242,10 +222,11 @@ export async function updateFeedback(req, res) {
   if (current.givenById !== req.user.id) {
     throw new HttpError(403, 'You can only edit your own feedback.');
   }
-  await assertGroupNotArchived(req.user, current.groupId); // FR-8
+  await assertGroupNotArchived(req.user, current.groupId);
 
   // Fields that were not sent keep their current value
   const body = req.body;
+  const choice = readEmailOptions(req);
   const decision = body.decision === undefined ? current.decision : readDecision(body.decision);
   const comments = body.comments === undefined ? current.comments : readComments(body.comments);
   const strengths = body.strengths === undefined ? current.strengths : trimOrNull(body.strengths);
@@ -257,6 +238,7 @@ export async function updateFeedback(req, res) {
     groupId: current.groupId,
     taskTitle: current.taskTitle,
   };
+  const studentIds = await getGroupUserIds(submission.groupId, { supervisor: false });
 
   await withTransaction(async (conn) => {
     await conn.query(
@@ -269,7 +251,9 @@ export async function updateFeedback(req, res) {
     }
   });
 
-  await notifyStudents(submission, { decision, comments, reviewerName: req.user.name, isUpdate: true });
-
-  res.json(shapeFeedback(await findFeedback(feedbackId)));
+  const feedback = shapeFeedback(await findFeedback(feedbackId));
+  const emailAnnouncement = await notifyStudents(submission, studentIds, {
+    decision, comments, actor: req.user, isUpdate: true, choice,
+  });
+  res.json(emailAnnouncement ? { ...feedback, emailAnnouncement } : feedback);
 }

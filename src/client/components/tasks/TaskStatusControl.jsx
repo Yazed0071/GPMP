@@ -1,11 +1,3 @@
-// TaskStatusControl: buttons to move a task to another status.
-// The backend decides which statuses this user may choose (task.permissions.allowedStatuses):
-//   students: To Do / In Progress      supervisor or admin: To Do / In Progress / Completed
-// 'Submitted' is never chosen by hand - it is set when work is submitted (UC5).
-//
-// Props:
-//   task       object    the task from GET /api/tasks/:id (with permissions)
-//   onChanged  function  called with the updated task
 import { useState } from 'react';
 import Icon from '../common/Icon.jsx';
 import { useToast } from '../../context/ToastContext.jsx';

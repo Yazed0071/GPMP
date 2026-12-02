@@ -20,7 +20,7 @@ export const loginLimiter = rateLimit({
   },
 });
 
-// UC2: every reset request counts (successful ones too), so nobody can flood a user's mailbox
+// every reset request counts (successful ones too), so nobody can flood a user's mailbox
 // with reset emails. 10 requests per 15 minutes per IP (the smoke test uses 2 per run).
 export const resetRequestLimiter = rateLimit({
   windowMs: FIFTEEN_MINUTES,

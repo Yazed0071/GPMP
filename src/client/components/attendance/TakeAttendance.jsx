@@ -1,11 +1,3 @@
-// TakeAttendance: mark each student of a meeting as Present, Absent, Late or Excused (UC14).
-// Changes stay on screen until "Save attendance" is clicked, so they can still be corrected
-// before saving (UC14 alternative flow). Clicking the chosen status again clears it.
-//
-// Props:
-//   sessionId  number    the meeting / presentation (important_date id)
-//   onBack     function  back to the list of sessions
-//   onSaved    function  called after attendance was saved (e.g. to refresh the list)
 import { useState } from 'react';
 import Card from '../common/Card.jsx';
 import Avatar from '../common/Avatar.jsx';
@@ -29,7 +21,7 @@ export default function TakeAttendance({ sessionId, onBack, onSaved }) {
 
   if (loading) return <Loading text="Loading the attendance list..." />;
   if (error) {
-    // UC14 exceptional flow: attendance cannot be recorded while the page fails to load
+    // exceptional flow: attendance cannot be recorded while the page fails to load
     return (
       <>
         <button type="button" className="link-button mb-2" onClick={onBack}>

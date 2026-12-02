@@ -1,8 +1,3 @@
-// Date helpers for the calendar (FR-13). Everything here works in the user's LOCAL time.
-// Weeks start on Sunday, like the university week.
-//
-// A calendar "item" comes from GET /api/events: a real event (source 'event', eventDate is an
-// ISO date-time) or a task due date (source 'task', eventDate is a plain 'YYYY-MM-DD').
 import { toDate, formatTime, todayISO, daysUntil } from '../../utils/format.js';
 
 export const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -35,10 +30,8 @@ export function monthTitle(month) {
   return month.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 }
 
-/**
- * Every day shown in the month grid: from the Sunday before the 1st
- * to the Saturday after the last day (5 or 6 full weeks).
- */
+/* Every day shown in the month grid: from the Sunday before the 1st
+ * to the Saturday after the last day (5 or 6 full weeks). */
 export function monthGridDays(month) {
   const first = startOfMonth(month);
   const last = new Date(month.getFullYear(), month.getMonth() + 1, 0);
@@ -77,7 +70,6 @@ export function itemDayKeys(item) {
   return keys;
 }
 
-// Builds { 'YYYY-MM-DD': [items of that day] } for the grid and the agenda
 export function groupItemsByDay(items) {
   const byDay = {};
   for (const item of items) {
@@ -139,15 +131,12 @@ export function relativeDayLabel(item) {
   return `In ${days} days`;
 }
 
-// True when the day ('YYYY-MM-DD') is before today
 export function isPastDay(key) {
   return key < todayISO();
 }
 
-/**
- * A sensible start time for a new event on a day: 9:00 AM,
- * or the next full hour when that day is today and 9:00 AM has passed.
- */
+/* A sensible start time for a new event on a day: 9:00 AM,
+ * or the next full hour when that day is today and 9:00 AM has passed. */
 export function defaultStartFor(key) {
   const [year, month, day] = key.split('-').map(Number);
   const start = new Date(year, month - 1, day, 9, 0);

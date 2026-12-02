@@ -1,12 +1,4 @@
-// ProtectedRoute: guards private pages (FR-1, FR-2, NFR-8).
-// - While the saved login is being checked, it shows a loading screen.
-// - Visitors who are not logged in go to /login. The page they wanted is remembered in
-//   location.state.from, so the login page can send them back there afterwards.
-// - Logged-in users whose role may not open the page go to /dashboard.
-//
-// Props:
-//   roles     string[]  roles allowed to open the page (leave out = any logged-in user)
-//   children  node      the page to show; when missing, the nested routes (<Outlet />) are shown
+// ProtectedRoute: guards private pages.
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import Loading from '../components/common/Loading.jsx';

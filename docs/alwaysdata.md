@@ -76,7 +76,7 @@ With the same database environment available in the remote shell, run:
 npm run db:init -- --demo
 ```
 
-This requires an empty database, creates all 26 tables, and generates fresh demo files. It refuses
+This requires an empty database, creates all 29 tables, and generates fresh demo files. It refuses
 to reset an existing database. For later deployments use `npm run db:migrate`, which preserves data.
 Never run `db:setup` to upgrade the hosted site.
 
@@ -87,14 +87,49 @@ smoke suite on a site holding real records; it is intended for disposable seeded
 The free account's disk quota covers code, dependencies, database and uploaded files. Monitor
 usage before large video uploads. Site processes stop after inactivity by default. If appropriate,
 set the site's Idle time to `0`; platform restarts can still interrupt background jobs. Notifications
-are queued durably, but reminders/retries are not guaranteed to execute while the web process is down.
+are stored in the app, but reminders cannot execute while the web process is down.
 
 ## Email after hosting
 
 Configure a real sender and recipient addresses before enabling SMTP. For Gmail this normally
 requires an eligible account with two-step verification and an app password. Verify SMTP login
-without sending mail first. Enable the delivery worker only after checking pending recipients;
-old preview records are not sent automatically. Send a test message only when the user requests it.
+without sending mail first. Automatic notification email delivery is disabled, including the legacy
+outbox worker. Only password resets and explicit per-action email selections send messages. Email
+choices start unchecked and are not saved in drafts. Send a test message only when the user requests it.
+
+## Latest release verification
+
+Owner protection, optional update emails, student-only chat, image paste/inline previews and private
+group events were uploaded on December 1, 2026 (Riyadh time). Migrations 007–009 are applied; the
+owner pointer and both protection triggers are present. Legacy group events whose creators were
+deleted are private as well. Code/database backups are kept in the account's private backups folder.
+
+The production build, focused owner/chat/email/privacy checks, 247 application smoke checks and
+database migration/parity checks passed using disposable local databases and stubbed email delivery.
+After the website restart, live checks confirmed the owner identity is protected and omitted from
+Users, a private event returns 404 for the administrator, and the new frontend and health endpoint
+are available. Refresh already-open browser pages on both phones and laptops.
+
+Phone-sized browser checks at 320, 390 and 430 pixels verified pasted PNG thumbnails, sent inline
+images, attachment-only DOCX messages, long file names, file-picker selection and downloads using
+the production components with isolated test data. Downloads matched their source SHA-256; images
+loaded without horizontal page overflow or browser errors. Email controls remained visible and
+unchecked. This verifies responsive browser behavior, not physical iPhone/Safari behavior.
+
+The subsequent chat update removes Supervisor & Examiner conversations. Students see Group chat
+and Students only; supervisors see Group chat; administrators and examiners have no chat channels.
+Retired staff messages and attachments remain stored but cannot be opened, previewed in
+notifications, summarized or received through sockets. Live checks after restart passed for all
+16 active accounts (8 students, 2 supervisors, 2 examiners and 4 administrators), including direct
+denials for student-only and retired staff channels. No records or emails were created by those checks.
+
+Explicit email announcements now include the sender once, including a one-student group. The
+three focused email integration suites passed with stubbed SMTP. After restart, the deployed helper
+matched the tested source checksum. An isolated process with intercepted delivery verified all 8
+grouped students: each sender receives one copy, Members only excludes staff, and unchecked options
+send nothing. Production recipient filtering was preserved. No real emails or database writes occurred
+during verification. Three empty groups, Test Group A, Test Group B and Test Group C, were then created
+through the administrator API at the user's request.
 
 References: [Node.js configuration](https://help.alwaysdata.com/en/docs/web-hosting/languages/nodejs/configuration/),
 [HTTP proxy headers](https://help.alwaysdata.com/en/docs/web-hosting/sites/http-stack/),

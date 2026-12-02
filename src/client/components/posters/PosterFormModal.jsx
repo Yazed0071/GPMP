@@ -1,11 +1,3 @@
-// PosterFormModal: a student posts or replaces their group's poster.
-// Title, a short public description (with an AI helper) and the poster image with a preview.
-//
-// Props:
-//   open        boolean
-//   onClose     function
-//   mine        object    from GET /api/posters/mine ({ projectTitle, poster })
-//   onSaved     function  called with the saved poster
 import { useEffect, useState } from 'react';
 import Modal from '../common/Modal.jsx';
 import FormField from '../common/FormField.jsx';
@@ -124,7 +116,7 @@ export default function PosterFormModal({ open, onClose, mine, onSaved }) {
     setSaving(true);
     try {
       const saved = await saveMyPoster({ title: title.trim(), summary: summary.trim(), image });
-      toast.success(existing ? 'Poster updated' : 'Poster posted — everyone can see it now');
+      toast.success(existing ? 'Poster updated' : 'Poster posted - everyone can see it now');
       onSaved(saved);
     } catch (err) {
       setFormError(err.message);

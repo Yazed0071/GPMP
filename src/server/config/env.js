@@ -1,6 +1,3 @@
-// Loads the settings from .env and exposes them as one "config" object.
-// Every other file imports settings from here instead of reading process.env directly.
-
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
@@ -10,7 +7,6 @@ const currentDir = path.dirname(fileURLToPath(import.meta.url));
 // This file is in src/server/config/, and .env is in the project folder (three levels up)
 dotenv.config({ path: path.join(currentDir, '../../../.env'), quiet: true });
 
-// Turns a text value into a number, or uses the fallback when it is empty/invalid
 function toNumber(value, fallback) {
   const number = Number(value);
   return value !== undefined && value !== '' && Number.isFinite(number) ? number : fallback;

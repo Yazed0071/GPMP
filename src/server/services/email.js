@@ -1,7 +1,3 @@
-// Sends emails (UC8 Email Notification) using the SMTP settings in .env.
-// If SMTP_HOST is empty (normal during development) the email is printed to the
-// terminal with the prefix "[email preview]" instead of being sent.
-
 import nodemailer from 'nodemailer';
 import { config } from '../config/env.js';
 
@@ -9,7 +5,6 @@ let transporter = null;
 
 const singleMailbox = /^[a-z\d!#$%&'*+\/=?^_`{|}~-]+(?:\.[a-z\d!#$%&'*+\/=?^_`{|}~-]+)*@[a-z\d](?:[a-z\d-]*[a-z\d])?(?:\.[a-z\d](?:[a-z\d-]*[a-z\d])?)*$/i;
 
-// Creates the SMTP connection once and reuses it (returns null when SMTP is not configured)
 function getTransporter() {
   if (!config.smtp.host) return null;
   if (!transporter) {
@@ -27,7 +22,6 @@ function getTransporter() {
   return transporter;
 }
 
-// True when real emails are sent (false = they are only printed to the console)
 export function isEmailConfigured() {
   return Boolean(config.smtp.host);
 }
@@ -41,11 +35,9 @@ export function escapeHtml(text) {
     .replace(/"/g, '&quot;');
 }
 
-/**
- * Sends one email. It NEVER throws, so a failed email never breaks the main action.
+/* Sends one email. It NEVER throws, so a failed email never breaks the main action.
  * Returns { sent: true } when SMTP accepts the message, { preview: true } when delivery is skipped,
- * or { sent: false, error } when sending failed (the error is logged).
- */
+ * or { sent: false, error } when sending failed (the error is logged). */
 export async function sendEmail({ to, subject, text, html }) {
   if (config.smtp.allowedRecipients.size) {
     const address = typeof to === 'string' ? to.trim() : '';

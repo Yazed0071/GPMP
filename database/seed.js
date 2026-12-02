@@ -15,10 +15,8 @@ import { makePdf, makeText, makeCsv } from './seed-files.js';
 
 export const DEMO_PASSWORD = 'Gpmp@2026';
 
-// ---------------------------------------------------------------------
 // Date helpers. The values saved are UTC, but "today" is the Riyadh calendar day,
 // so the demo is right even when db:setup runs after midnight.
-// ---------------------------------------------------------------------
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = new Date();
@@ -55,9 +53,7 @@ async function insert(conn, table, row) {
   return result.insertId;
 }
 
-// ---------------------------------------------------------------------
 // People
-// ---------------------------------------------------------------------
 
 const ADMIN = { key: 'admin', name: 'Nora Alsaleh', email: 'admin@gpmp.edu', department: 'Deanship of Academic Affairs' };
 
@@ -123,15 +119,19 @@ async function createStaff(ctx, passwordHash) {
 }
 
 async function createGroups(ctx) {
-  const { conn, people, groups } = ctx;
+  const { conn, people, groups, legacy } = ctx;
   for (const g of GROUPS) {
+    const examinerId = g.examiner ? people[g.examiner].examinerId : null;
     groups[g.key] = await insert(conn, 'project_group', {
       GroupName: g.name,
       SupervisorID: g.supervisor ? people[g.supervisor].supervisorId : null,
-      ExaminerID: g.examiner ? people[g.examiner].examinerId : null,
+      ExaminerID: examinerId,
       CreatedByAdminID: people.admin.adminId,
       CreatedAt: at(g.createdDays),
     });
+    if (examinerId && !legacy) {
+      await insert(conn, 'group_examiner', { GroupID: groups[g.key], ExaminerID: examinerId, AssignedAt: at(g.createdDays) });
+    }
   }
 }
 
@@ -148,9 +148,18 @@ async function createStudents(ctx, passwordHash) {
   }
 }
 
-// ---------------------------------------------------------------------
 // Projects and proposals
-// ---------------------------------------------------------------------
+
+async function createApprovedProposal({ conn, legacy }, examinerId, proposal) {
+  const proposalId = await insert(conn, 'proposal', proposal);
+  if (!legacy) {
+    await insert(conn, 'proposal_examiner_review', {
+      ProposalID: proposalId, ExaminerID: examinerId, Decision: 'approve',
+      Feedback: proposal.ExaminerFeedback, ReviewedAt: proposal.ExaminerReviewedAt,
+      ReviewerUserID: proposal.ExaminerReviewedByUserID,
+    });
+  }
+}
 
 async function createProjects(ctx) {
   const { conn, people, groups, projects } = ctx;
@@ -167,7 +176,7 @@ async function createProjects(ctx) {
     AcademicYear: year,
     CreatedAt: at(-48),
   });
-  await insert(conn, 'proposal', {
+  await createApprovedProposal(ctx, people.ex1.examinerId, {
     ProjectID: projects.alpha,
     ProposalDeadline: dateOnly(-44),
     ProposalTime: at(-46, 11, 20),
@@ -227,7 +236,7 @@ async function createProjects(ctx) {
     ArchivedAt: at(-470, 10),
     CreatedAt: at(-750),
   });
-  await insert(conn, 'proposal', {
+  await createApprovedProposal(ctx, people.ex1.examinerId, {
     ProjectID: projects.legacy,
     ProposalDeadline: dateOnly(-735),
     ProposalTime: at(-740, 12),
@@ -243,9 +252,7 @@ async function createProjects(ctx) {
   });
 }
 
-// ---------------------------------------------------------------------
 // Tasks and milestones
-// ---------------------------------------------------------------------
 
 // Team Alpha: 7 of 13 tasks completed (about 54% progress), every status is used
 const ALPHA_TASKS = [
@@ -318,9 +325,7 @@ async function createTasks(ctx) {
   await createTaskList(ctx, 'legacy', 'sup1', LEGACY_TASKS);
 }
 
-// ---------------------------------------------------------------------
 // Files (written to uploads/ so downloads work)
-// ---------------------------------------------------------------------
 
 const MIME_TYPES = { '.pdf': 'application/pdf', '.txt': 'text/plain', '.csv': 'text/csv' };
 
@@ -346,9 +351,7 @@ async function addFile(ctx, { group, fileName, content, uploadedBy, uploadDate, 
   });
 }
 
-// ---------------------------------------------------------------------
 // Submissions and feedback (Team Alpha)
-// ---------------------------------------------------------------------
 
 async function createSubmissions(ctx) {
   const { conn, people, groups, tasks } = ctx;
@@ -530,9 +533,7 @@ async function createSubmissions(ctx) {
   });
 }
 
-// ---------------------------------------------------------------------
 // Group documents
-// ---------------------------------------------------------------------
 
 async function createDocuments(ctx) {
   const proposalParagraphs = [
@@ -615,9 +616,7 @@ async function createDocuments(ctx) {
   });
 }
 
-// ---------------------------------------------------------------------
 // Calendars, events and attendance
-// ---------------------------------------------------------------------
 
 async function createCalendarsAndEvents(ctx) {
   const { conn, people, groups, events } = ctx;
@@ -736,9 +735,7 @@ async function createCalendarsAndEvents(ctx) {
   }
 }
 
-// ---------------------------------------------------------------------
 // Chat messages
-// ---------------------------------------------------------------------
 
 async function createChat(ctx) {
   const { conn, people, groups } = ctx;
@@ -801,9 +798,7 @@ async function createChat(ctx) {
   ]);
 }
 
-// ---------------------------------------------------------------------
 // Announcements
-// ---------------------------------------------------------------------
 
 async function createAnnouncements(ctx) {
   const { conn, people, groups } = ctx;
@@ -856,9 +851,7 @@ async function createAnnouncements(ctx) {
   });
 }
 
-// ---------------------------------------------------------------------
 // Notifications
-// ---------------------------------------------------------------------
 
 async function createNotifications(ctx) {
   const { conn, people, groups, tasks } = ctx;
@@ -896,9 +889,7 @@ async function createNotifications(ctx) {
   }
 }
 
-// ---------------------------------------------------------------------
-// Resources (FR-17)
-// ---------------------------------------------------------------------
+// Resources
 
 async function createResources(ctx) {
   const resources = [
@@ -929,17 +920,11 @@ async function createResources(ctx) {
   }
 }
 
-// ---------------------------------------------------------------------
 // Main
-// ---------------------------------------------------------------------
 
-/**
- * Inserts all demo data using the given mysql2 pool. Everything runs in one
- * transaction: if anything fails, nothing is saved.
- */
-// ---------------------------------------------------------------------
+/* Inserts all demo data using the given mysql2 pool. Everything runs in one
+ * transaction: if anything fails, nothing is saved. */
 // Project posters (public Posters page): Alpha and Legacy have one, Beta and Gamma not yet
-// ---------------------------------------------------------------------
 
 const DEMO_POSTER_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'demo-posters');
 
@@ -982,7 +967,7 @@ async function createPosters(ctx) {
   }
 }
 
-export async function seed(pool) {
+export async function seed(pool, { legacy = false } = {}) {
   // Hash the demo password once and reuse it for every account (hashing is slow on purpose)
   const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 10);
 
@@ -990,7 +975,7 @@ export async function seed(pool) {
   try {
     await conn.beginTransaction();
 
-    const ctx = { conn, people: {}, groups: {}, projects: {}, tasks: {}, events: {} };
+    const ctx = { conn, legacy, people: {}, groups: {}, projects: {}, tasks: {}, events: {} };
     await createStaff(ctx, passwordHash);
     await createGroups(ctx);
     await createStudents(ctx, passwordHash);

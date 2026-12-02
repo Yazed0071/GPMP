@@ -1,11 +1,3 @@
-// Real-time updates with Socket.IO (live chat messages and notifications).
-// Clients connect with io({ path: '/socket.io', auth: { token } }).
-// After the token is checked, each connection joins these "rooms":
-//   user:<userId>  -> events for this one user (e.g. 'notification:new')
-//   group:<gid>    -> group chat of every group where the user is a student member or the supervisor
-//   staff:<gid>    -> supervisor-examiner channel of every group where the user is the supervisor or examiner
-// Controllers send events with emitToUser / emitToRoom; they never talk to sockets directly.
-
 import { Server } from 'socket.io';
 import { config } from './config/env.js';
 import { query } from './config/db.js';
@@ -14,41 +6,27 @@ import { loadUserContext } from './services/access.js';
 
 let io = null;
 
-// Works out the chat rooms a user belongs to, e.g. ['group:1', 'staff:1']
+// Works out the chat rooms a user belongs to, e.g. ['group:1', 'students:1']
 async function getChatRooms(user) {
-  const groupRooms = new Set();
-  const staffRooms = new Set();
-
   if (user.role === 'Student' && user.groupId) {
-    groupRooms.add(`group:${user.groupId}`);
+    return [`group:${user.groupId}`, `students:${user.groupId}`];
   }
 
   if (user.role === 'Supervisor' && user.supervisorId) {
     const rows = await query('SELECT GroupID FROM project_group WHERE SupervisorID = ?', [user.supervisorId]);
-    rows.forEach((row) => {
-      groupRooms.add(`group:${row.GroupID}`);
-      staffRooms.add(`staff:${row.GroupID}`);
-    });
+    return rows.map((row) => `group:${row.GroupID}`);
   }
 
-  if (user.role === 'Examiner' && user.examinerId) {
-    const rows = await query('SELECT GroupID FROM project_group WHERE ExaminerID = ?', [user.examinerId]);
-    rows.forEach((row) => staffRooms.add(`staff:${row.GroupID}`));
-  }
-
-  return [...groupRooms, ...staffRooms];
+  return [];
 }
 
-/**
- * Starts Socket.IO on the same HTTP server as Express (called once in server.js).
- */
+/* Starts Socket.IO on the same HTTP server as Express (called once in server.js). */
 export function initSocket(httpServer) {
   io = new Server(httpServer, {
     path: '/socket.io',
     cors: { origin: config.clientUrl, credentials: true },
   });
 
-  // Runs before every connection: check the token and join the user's rooms
   io.use(async (socket, next) => {
     try {
       const payload = verifyToken(socket.handshake.auth?.token);
@@ -88,9 +66,19 @@ export function emitToUser(userId, event, data) {
 }
 
 // Sends an event to everyone in a room, e.g. emitToRoom(`group:${groupId}`, 'chat:message', message). Never throws.
-export function emitToRoom(room, event, data) {
+export function emitToRoom(room, event, data, memberIds) {
   try {
-    if (io) io.to(room).emit(event, data);
+    if (!io) return;
+    if (!memberIds) {
+      io.to(room).emit(event, data);
+      return;
+    }
+    const allowed = new Set(memberIds);
+    const namespace = io.of('/');
+    for (const id of namespace.adapter.rooms.get(room) ?? []) {
+      const socket = namespace.sockets.get(id);
+      if (allowed.has(socket?.data.user?.id)) socket.emit(event, data);
+    }
   } catch (err) {
     console.error('[socket] emitToRoom failed:', err.message);
   }
@@ -105,11 +93,9 @@ export function emitToAll(event, data) {
   }
 }
 
-/**
- * Closes the open connections of a user, e.g. after their password was changed or reset,
+/* Closes the open connections of a user, e.g. after their password was changed or reset,
  * so a stolen login token cannot keep receiving live messages. Never throws.
- * exceptToken: connections made with this token stay open (the tab that changed the password).
- */
+ * exceptToken: connections made with this token stay open (the tab that changed the password). */
 export async function disconnectUser(userId, { exceptToken = null } = {}) {
   try {
     if (!io) return;
@@ -123,11 +109,9 @@ export async function disconnectUser(userId, { exceptToken = null } = {}) {
   }
 }
 
-/**
- * Re-computes the chat rooms of a user's open connections.
+/* Re-computes the chat rooms of a user's open connections.
  * Call it after group membership changes (student moved, supervisor/examiner assigned or removed)
- * so live chat follows the new membership without logging out. Never throws.
- */
+ * so live chat follows the new membership without logging out. Never throws. */
 export async function refreshUserRooms(userId) {
   try {
     if (!io) return;
@@ -141,7 +125,8 @@ export async function refreshUserRooms(userId) {
       // Leave the old chat rooms, then join the current ones
       const currentRooms = Array.isArray(socket.rooms) ? [...socket.rooms] : [...(socket.rooms || [])];
       for (const room of currentRooms) {
-        if (room.startsWith('group:') || room.startsWith('staff:')) socket.leave(room);
+        // Include the retired room prefix so a refresh also clears stale membership.
+        if (/^(group|students|staff):/.test(room)) socket.leave(room);
       }
       if (user) {
         socket.join(newRooms);

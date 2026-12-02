@@ -1,4 +1,4 @@
-// Resource categories (FR-17). The values must match the CHECK constraint on resource.Category.
+// Resource categories. The values must match the CHECK constraint on resource.Category.
 export const RESOURCE_CATEGORIES = [
   { value: 'Tutorial', label: 'Tutorials', emoji: '🎓' },
   { value: 'Tool', label: 'Tools', emoji: '🛠️' },

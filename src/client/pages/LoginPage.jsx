@@ -1,7 +1,3 @@
-// LoginPage: UC1 Log In (UI fig 41). The user signs in with email and password.
-// Wrong details, locked accounts (after 5 failed attempts) and an unreachable server all show
-// a clear message. After signing in the user goes back to the page they wanted
-// (location.state.from, set by ProtectedRoute) or to the dashboard.
 import { useRef, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -27,7 +23,7 @@ function LoginError({ error, resetState }) {
       <Icon name={isLocked ? 'lock' : 'alert'} size={18} />
       <div>
         <strong>{error.message}</strong>
-        {/* Warn before the account gets locked (UC1 exceptional flow) */}
+        {/* Warn before the account gets locked */}
         {attemptsLeft !== undefined && attemptsLeft <= 2 && (
           <p className="auth-alert-note">
             {attemptsLeft === 1 ? '1 attempt' : `${attemptsLeft} attempts`} left before the account is

@@ -1,20 +1,7 @@
-// EventFormModal: the form to add or edit a calendar event (UC9 Manage Deadlines).
-// Before saving it asks the server for other events at the same time on the same calendar and
-// shows a warning (UC9 exceptional flow). The user can then change the time or "Save anyway".
-//
-// The page shows this component only while the form is open (so every opening starts fresh).
-//
-// Props:
-//   event          object    the event to edit, or null to add a new one
-//   initialStart   Date      start time suggested for a new event (e.g. the clicked day at 9:00)
-//   groups         array     the user's groups (useMyGroups)
-//   defaultGroupId number    group chosen in the page filter (pre-selected for new events)
-//   user           object    the logged-in user (useAuth)
-//   onClose        function  closes the form without saving
-//   onSaved        function  called with the saved event
 import { useState } from 'react';
 import Modal from '../common/Modal.jsx';
 import FormField from '../common/FormField.jsx';
+import EmailOptions from '../common/EmailOptions.jsx';
 import Icon from '../common/Icon.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import {
@@ -24,7 +11,8 @@ import {
   updateEvent,
   checkEventConflicts,
 } from '../../api/events.js';
-import { plural, toISO, toLocalInput } from '../../utils/format.js';
+import { toISO, toLocalInput } from '../../utils/format.js';
+import { emailPayload, emailResultMessage } from '../../utils/emailOptions.js';
 
 const SHARED = 'shared'; // value of the "shared academic calendar" option
 
@@ -59,7 +47,7 @@ function initialForm({ event, initialStart, groups, defaultGroupId, user }) {
     location: '',
     description: '',
     calendar,
-    sendEmailAnnouncement: false,
+    emailChoice: 'none',
   };
 }
 
@@ -77,16 +65,15 @@ export default function EventFormModal({ event, initialStart, groups, defaultGro
 
   const timesChanged = !isEdit || form.start !== original.start || form.end !== original.end;
   const calendarGroupId = form.calendar === SHARED || form.calendar === '' ? null : Number(form.calendar);
-  const canSendEmailAnnouncement = !isEdit && user.role === 'Supervisor' && calendarGroupId !== null && form.type !== 'Academic';
+  const canSendEmailAnnouncement = !isEdit && (isAdmin || (calendarGroupId !== null && form.type !== 'Academic'));
 
   function update(field, value) {
     const audienceChanged = field === 'calendar' || field === 'type';
-    setForm((old) => ({ ...old, ...(audienceChanged ? { sendEmailAnnouncement: false } : {}), [field]: value }));
+    setForm((old) => ({ ...old, ...(audienceChanged ? { emailChoice: 'none' } : {}), [field]: value }));
     // A different time or calendar needs a new conflict check
     if (field === 'start' || field === 'end' || field === 'calendar') setWarning('');
   }
 
-  // Returns the first problem with the form, or null when everything is fine
   function validate() {
     if (!form.title.trim()) return 'Please enter a title for the event.';
     if (!form.start) return 'Please choose when the event starts.';
@@ -112,8 +99,7 @@ export default function EventFormModal({ event, initialStart, groups, defaultGro
     if (!isEdit || form.start !== original.start) payload.eventDate = toISO(form.start);
     if (!isEdit || form.end !== original.end) payload.endDate = form.end ? toISO(form.end) : null;
     if (!isEdit) payload.groupId = calendarGroupId;
-    if (canSendEmailAnnouncement && form.sendEmailAnnouncement) payload.sendEmailAnnouncement = true;
-    return payload;
+    return canSendEmailAnnouncement ? { ...payload, ...emailPayload(form.emailChoice) } : payload;
   }
 
   async function handleSubmit(submitEvent) {
@@ -127,7 +113,7 @@ export default function EventFormModal({ event, initialStart, groups, defaultGro
     setError('');
     setSaving(true);
     try {
-      // UC9: warn once about other events at the same time; the second click saves anyway
+      // warn once about other events at the same time; the second click saves anyway
       if (timesChanged && !warning) {
         const result = await checkEventConflicts({
           eventDate: toISO(form.start),
@@ -142,16 +128,9 @@ export default function EventFormModal({ event, initialStart, groups, defaultGro
       }
 
       const saved = isEdit ? await updateEvent(event.id, buildPayload()) : await createEvent(buildPayload());
-      const summary = saved.emailAnnouncement;
-      if (!summary) {
-        toast.success(isEdit ? 'Event updated' : 'Event added to the calendar');
-      } else if (summary.failed + summary.skipped > 0) {
-        toast.info(`Event added. Email sent to ${plural(summary.sent, 'recipient')}. ${plural(summary.failed + summary.skipped, 'email')} could not be sent.`);
-      } else if (summary.sent > 0) {
-        toast.success(`Event added. Email sent to ${plural(summary.sent, 'recipient')}.`);
-      } else {
-        toast.info('Event added. There were no eligible recipients for the email announcement.');
-      }
+      toast.success(isEdit ? 'Event updated' : 'Event added to the calendar');
+      const delivery = emailResultMessage(saved.emailAnnouncement);
+      if (delivery) toast.info(delivery);
       onSaved(saved);
     } catch (err) {
       setError(err.message);
@@ -291,23 +270,16 @@ export default function EventFormModal({ event, initialStart, groups, defaultGro
         <p className="field-hint mb-0">The people on this calendar will receive an in-app notification.</p>
 
         {canSendEmailAnnouncement && (
-          <div className="stack-sm">
-            <label className="checkbox">
-              <input
-                type="checkbox"
-                checked={form.sendEmailAnnouncement}
-                onChange={(e) => update('sendEmailAnnouncement', e.target.checked)}
-                aria-describedby="event-email-announcement-hint"
-                disabled={saving}
-              />
-              Send email announcement
-            </label>
-            <p className="field-hint mb-0" id="event-email-announcement-hint">
-              {form.type === 'Presentation'
-                ? 'Emails active students in this group and its assigned examiner when you add the event.'
-                : 'Emails active students in this group when you add the event.'}
-            </p>
-          </div>
+          <EmailOptions
+            role={user.role}
+            value={form.emailChoice}
+            onChange={(value) => update('emailChoice', value)}
+            idPrefix="event"
+            disabled={saving}
+            staffHint={form.calendar === SHARED
+              ? 'All other active accounts will receive an email about this shared event.'
+              : 'Emails the active recipients of this group’s calendar notification.'}
+          />
         )}
 
         <div className="form-actions">

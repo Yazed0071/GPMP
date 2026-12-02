@@ -1,9 +1,7 @@
-/* ==========================================================================
-   Documents page styles (DocumentsPage, components/documents).
-   Every class starts with "doc-" so it never clashes with other pages.
-   Rules that change a shared class (e.g. .badge, .btn) repeat that class
-   (".badge.doc-version") so they win over global.css.
-   ========================================================================== */
+/* Documents page styles (DocumentsPage, components/documents).
+Every class starts with "doc-" so it never clashes with other pages.
+Rules that change a shared class (e.g. .badge, .btn) repeat that class
+(".badge.doc-version") so they win over global.css. */
 
 /* Group picker above the page (staff only) */
 .doc-group-bar {

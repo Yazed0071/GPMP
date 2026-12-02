@@ -1,13 +1,3 @@
-// ProgressBar: a horizontal bar that fills from 0% to 100%.
-//
-// Props:
-//   value      number   percentage 0-100 (values outside are clamped)
-//   label      string   optional text above the bar (e.g. "Project progress")
-//   showValue  boolean  true = show "67%" next to the label
-//   color      string   teal (default), green, blue, amber, red, purple
-//   size       string   "medium" (default) or "small" (thinner bar)
-//
-// Example: <ProgressBar value={67} label="Overall progress" showValue />
 export default function ProgressBar({
   value = 0,
   label,

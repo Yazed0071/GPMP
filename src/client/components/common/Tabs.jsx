@@ -1,17 +1,3 @@
-// Tabs: a row of pill buttons to switch between views (like "All Tasks | My Tasks | Team").
-// The page keeps the active tab in its own state and shows the matching content.
-//
-// Props:
-//   tabs      array     list of tabs. Each item is either a string ("All") or an object
-//                       { value, label, count?, icon? }  (count shows a small number bubble)
-//   active    string    the value of the selected tab (required)
-//   onChange  function  called with the new tab value (required)
-//   ariaLabel string    describes the tab list for screen readers (default "Views")
-//
-// Example:
-//   const [tab, setTab] = useState('all');
-//   <Tabs tabs={[{ value: 'all', label: 'All Tasks' }, { value: 'mine', label: 'My Tasks', count: 3 }]}
-//         active={tab} onChange={setTab} />
 import Icon from './Icon.jsx';
 
 export default function Tabs({ tabs = [], active, onChange, ariaLabel = 'Views' }) {

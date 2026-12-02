@@ -1,4 +1,3 @@
-// API functions for group documents and uploaded files (FR-16, UC4). Backend: /api/files
 import { api, downloadFile } from './client.js';
 
 // params: { groupId?, category? ('Document' | 'Submission' | 'Showcase'), search? }
@@ -12,8 +11,6 @@ export function uploadDocument(groupId, file) {
   return api.upload('/files', form);
 }
 
-// Saves a file on the user's computer with its original name.
-// file = any object with { id, fileName } (a document or a submission attachment)
 export const downloadGroupFile = (file) => downloadFile(`/files/${file.id}/download`, file.fileName);
 
 export const deleteFile = (id) => api.del(`/files/${id}`);

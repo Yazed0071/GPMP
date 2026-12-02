@@ -1,5 +1,3 @@
-// Routes for /api/groups: list and view groups; administrators create, edit and delete them (UC10).
-
 import { Router } from 'express';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import {

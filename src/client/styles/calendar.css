@@ -1,8 +1,6 @@
-/* ==========================================================================
-   Calendar (FR-13, UC9) - every class starts with "cal-".
-   Used by CalendarPage and the components in components/calendar/
-   (DateTile and UpcomingList are also used on the dashboard and attendance pages).
-   ========================================================================== */
+/* Calendar - every class starts with "cal-".
+Used by CalendarPage and the components in components/calendar/
+(DateTile and UpcomingList are also used on the dashboard and attendance pages). */
 
 /* ----- Page layout: calendar card + sidebar ----- */
 .cal-filters {

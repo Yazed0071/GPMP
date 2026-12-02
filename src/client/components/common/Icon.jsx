@@ -1,16 +1,3 @@
-// Icon: small line icons drawn with inline SVG (no icon library needed).
-//
-// Props:
-//   name         string  one of ICON_NAMES below, e.g. "calendar" (required)
-//   size         number  width and height in pixels (default 20)
-//   strokeWidth  number  line thickness (default 2)
-//   className    string  extra CSS classes
-//   title        string  text for screen readers; without it the icon is decorative
-//
-// Example: <Icon name="plus" size={16} />
-//
-// The icon uses the current text color (currentColor), so color it with CSS `color`.
-
 const ICONS = {
   dashboard: (
     <>

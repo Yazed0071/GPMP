@@ -1,9 +1,3 @@
-// ShowcaseEditor: lets the students of a completed project upload a showcase video and write
-// a description of the finished project (FR-18). Shown on the My Project page.
-//
-// Props:
-//   project    object    { id, title, showcaseDescription, academicYear, hasVideo }
-//   onSaved    function  called after a save or a removal (e.g. reload the page)
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import Card from '../common/Card.jsx';

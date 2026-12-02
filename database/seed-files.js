@@ -34,10 +34,6 @@ function wrap(text, maxChars = 88) {
   return lines;
 }
 
-/**
- * Builds a minimal, valid one-page PDF (A4) with a title and some paragraphs.
- * The byte offsets in the "xref" table are calculated so PDF readers open it without warnings.
- */
 export function makePdf(title, paragraphs = []) {
   const commands = [`BT /F2 18 Tf 56 780 Td (${escapePdfText(title)}) Tj ET`];
   let y = 745;

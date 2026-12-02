@@ -1,4 +1,3 @@
-// Small helpers for the chat page (FR-9, FR-10): channel names, times and day separators.
 import { useEffect, useState } from 'react';
 import { formatDate, formatTime, toDate } from '../../utils/format.js';
 
@@ -11,16 +10,9 @@ export function channelKey(groupId, channel) {
 
 // Short channel name shown under the team name in the list
 export function channelTitle(channel) {
-  return channel === 'Group' ? 'Group chat' : 'Supervisor & Examiner';
+  return channel === 'Students' ? 'Students only' : 'Group chat';
 }
 
-// The channel opened by a link like /chat?groupId=1 (without a channel):
-// examiners only have the Staff channel, everyone else starts in the group chat
-export function defaultChannelFor(role) {
-  return role === 'Examiner' ? 'Staff' : 'Group';
-}
-
-// true when two dates are on the same calendar day (local time)
 export function isSameDay(a, b) {
   const first = toDate(a);
   const second = toDate(b);

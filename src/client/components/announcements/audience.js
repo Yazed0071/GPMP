@@ -1,4 +1,3 @@
-// Who an announcement is for ("audience"), shown as a badge and used by the filter chips (FR-12).
 import { statusColor } from '../common/StatusBadge.jsx';
 
 // TargetRole values from the database -> readable names

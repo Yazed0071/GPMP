@@ -1,5 +1,3 @@
-// ProposalsPage: proposals of the groups a supervisor / examiner works with, or all proposals
-// for the administrator, with Approve / Reject and Edit feedback (FR-6, FR-7, UC16, UC17).
 import { useState } from 'react';
 import PageHeader from '../components/common/PageHeader.jsx';
 import Card from '../components/common/Card.jsx';

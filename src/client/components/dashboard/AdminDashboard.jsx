@@ -1,11 +1,3 @@
-// AdminDashboard: the dashboard of an administrator.
-// Platform counts (users, groups, projects, proposals), groups that still need a supervisor,
-// examiner or project, quick links to the admin pages, the shared academic calendar,
-// recent activity in all groups and the latest announcements.
-//
-// Props:
-//   data  object  the Administrator dashboard from GET /api/dashboard
-//   user  object  the logged-in user
 import { Link } from 'react-router-dom';
 import Card from '../common/Card.jsx';
 import StatCard from '../common/StatCard.jsx';
@@ -110,7 +102,7 @@ export default function AdminDashboard({ data, user }) {
 
           <Card title="Needs Attention" icon="alert" iconColor="red" flush>
             {attention.length === 0 && stats.studentsWithoutGroup === 0 ? (
-              <EmptyState compact icon="check" title="Everything is set up" message="Every group has a supervisor, an examiner and a project." />
+              <EmptyState compact icon="check" title="Everything is set up" message="Every group has a supervisor, at least one examiner and a project." />
             ) : (
               <ul className="list dash-attention">
                 {attention.map((group) => (

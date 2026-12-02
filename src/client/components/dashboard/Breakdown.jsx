@@ -1,9 +1,3 @@
-// Breakdown: a short list of labels with counts and bars, e.g. "Projects by status".
-// Used by the administrator's platform overview.
-//
-// Props:
-//   title  string  heading of the block
-//   items  array   [{ label, value, color }] - color: teal, blue, green, amber, red, purple, navy, gray
 export default function Breakdown({ title, items }) {
   const total = items.reduce((sum, item) => sum + item.value, 0);
 

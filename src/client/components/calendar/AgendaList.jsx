@@ -1,9 +1,3 @@
-// AgendaList: the list view of the calendar - every item of the month, grouped by day.
-//
-// Props:
-//   month        Date      first day of the month to show
-//   itemsByDay   object    { 'YYYY-MM-DD': [items] } from groupItemsByDay()
-//   onItemClick  function  called with an item when it is clicked
 import EmptyState from '../common/EmptyState.jsx';
 import ItemRow from './ItemRow.jsx';
 import { formatLongDate, todayISO } from '../../utils/format.js';

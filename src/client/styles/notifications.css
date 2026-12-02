@@ -1,5 +1,5 @@
-/* Notifications (FR-20): the navbar bell with its dropdown, and the notifications page.
-   Every class starts with "notif-". */
+/* Notifications: the navbar bell with its dropdown, and the notifications page.
+Every class starts with "notif-". */
 
 /* ----- Bell button in the navbar ----- */
 .notif-bell {

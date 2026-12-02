@@ -1,5 +1,3 @@
-// Routes for /api/notifications: the logged-in user's own notifications (FR-20).
-
 import { Router } from 'express';
 import { requireAuth } from '../middleware/auth.js';
 import {

@@ -1,9 +1,3 @@
-// The last middlewares in app.js:
-//   notFound     -> JSON 404 for unknown /api routes
-//   errorHandler -> turns ANY thrown error into { error: { message, details? } }
-// Known problems (validation, duplicates, bad uploads...) get a friendly message and
-// the right status. Unexpected errors return a generic 500 and are logged on the server only.
-
 import multer from 'multer';
 import { HttpError } from '../utils/HttpError.js';
 import { deleteStoredFile } from '../utils/paths.js';

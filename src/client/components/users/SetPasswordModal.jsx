@@ -1,10 +1,5 @@
 // SetPasswordModal: the administrator gives a user a new password, for example when the user
-// cannot receive the "Forgot password" email. Saving also unlocks a locked account (UC1).
-//
-// Props:
-//   user     object    the user whose password is changed (required)
-//   onClose  function  closes the modal
-//   onSaved  function  called with the server's success message
+// cannot receive the "Forgot password" email. Saving also unlocks a locked account.
 import { useState } from 'react';
 import Modal from '../common/Modal.jsx';
 import Avatar from '../common/Avatar.jsx';

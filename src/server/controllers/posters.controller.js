@@ -1,11 +1,3 @@
-// Project posters wall: every group can post one poster image of their project, and the
-// wall is public (visible to everyone, also without signing in).
-//   GET    /api/posters             public list (search, year)
-//   GET    /api/posters/:id/image   public poster image
-//   GET    /api/posters/mine        student: the poster of their group (+ what they may do)
-//   PUT    /api/posters/mine        student: post or replace their group's poster
-//   DELETE /api/posters/:id         the group's students, its supervisor or an administrator
-
 import fs from 'node:fs';
 import { query, likePattern } from '../config/db.js';
 import { HttpError } from '../utils/HttpError.js';
@@ -30,10 +22,6 @@ const POSTER_SELECT = `
     LEFT JOIN graduation_project p   ON p.GroupID = ps.GroupID
     LEFT JOIN supervisor sp          ON sp.SupervisorID = g.SupervisorID
     LEFT JOIN \`user\` su            ON su.UserID = sp.UserID`;
-
-// ---------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------
 
 // Student names per group: Map groupId -> ['Name', ...]
 async function getStudentNames(groupIds) {
@@ -80,9 +68,7 @@ async function findPoster(id) {
   return rows[0];
 }
 
-// ---------------------------------------------------------------------
 // Public endpoints
-// ---------------------------------------------------------------------
 
 // GET /api/posters?search=&year=  -> newest first
 export async function listPosters(req, res) {
@@ -130,9 +116,7 @@ export async function getPosterImage(req, res) {
   res.sendFile(getUploadPath(poster.FilePath));
 }
 
-// ---------------------------------------------------------------------
 // Signed-in endpoints
-// ---------------------------------------------------------------------
 
 // GET /api/posters/mine -> { canPost, reason?, groupName, projectTitle, poster }
 export async function getMyPoster(req, res) {
@@ -160,10 +144,8 @@ export async function getMyPoster(req, res) {
   });
 }
 
-/**
- * PUT /api/posters/mine (multipart: poster?, title, summary?)
- * Posts the group's poster, or replaces it. The image is optional when only the text changes.
- */
+/* PUT /api/posters/mine (multipart: poster?, title, summary?)
+ * Posts the group's poster, or replaces it. The image is optional when only the text changes. */
 export async function saveMyPoster(req, res) {
   if (req.user.role !== 'Student') throw new HttpError(403, 'Only students can post their group’s poster.');
   const groupId = req.user.groupId;
@@ -240,7 +222,6 @@ export async function saveMyPoster(req, res) {
   res.status(existing ? 200 : 201).json(poster);
 }
 
-// DELETE /api/posters/:id
 export async function deletePoster(req, res) {
   const poster = await findPoster(toInt(req.params.id, 'Poster id'));
   if (!(await canManagePoster(req.user, poster.GroupID))) {

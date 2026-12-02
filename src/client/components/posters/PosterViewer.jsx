@@ -1,11 +1,3 @@
-// PosterViewer: shows one poster large, with its details. The arrow keys (and the Previous /
-// Next buttons) move through the posters on the wall.
-//
-// Props:
-//   posters   array     the posters on the wall
-//   index     number    which one is open, or null when closed
-//   onChange  function  called with the new index (or null to close)
-//   onDelete  function  called with a poster the user may remove (button shown when canDelete)
 import { useEffect } from 'react';
 import Modal from '../common/Modal.jsx';
 import Icon from '../common/Icon.jsx';

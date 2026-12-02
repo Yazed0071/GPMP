@@ -1,4 +1,4 @@
--- Additive and repeatable: existing assignments are retained and requests start closed.
+-- Keeps existing assignments. Requests start closed.
 CREATE TABLE IF NOT EXISTS supervisor_allocation (
   AllocationID TINYINT PRIMARY KEY,
   SemesterName VARCHAR(80) NOT NULL,

@@ -1,12 +1,3 @@
-// DayItemsModal: every item of one day (opened with "+N more", or by tapping a day on a phone).
-//
-// Props:
-//   day          string    the day as 'YYYY-MM-DD' (the dialog is hidden when null)
-//   items        array     the items of that day
-//   canAdd       boolean   true = show an "Add event" button (only for today and later days)
-//   onClose      function  closes the dialog
-//   onItemClick  function  called with an item when it is clicked
-//   onAdd        function  called with the day when "Add event" is clicked
 import Modal from '../common/Modal.jsx';
 import Icon from '../common/Icon.jsx';
 import EmptyState from '../common/EmptyState.jsx';

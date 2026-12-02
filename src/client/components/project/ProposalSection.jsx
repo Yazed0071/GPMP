@@ -1,11 +1,3 @@
-// ProposalSection: the proposal part of a project page - where the proposal stands, a
-// "Submit proposal" button for students, and the history with the reviewers' feedback
-// (FR-6, FR-7, UC16, UC17: feedback is shown to the students).
-//
-// Props:
-//   group           object    the group detail from GET /api/groups/:id
-//   onChanged       function  reload the page after a change
-//   showReviewLink  boolean   staff: show a link to the Proposals page for this group
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import Card from '../common/Card.jsx';
@@ -15,6 +7,7 @@ import StatusBadge from '../common/StatusBadge.jsx';
 import ProposalTimeline from './ProposalTimeline.jsx';
 import ProposalSubmitModal from './ProposalSubmitModal.jsx';
 import { formatDate } from '../../utils/format.js';
+import { getExaminers } from '../../utils/examiners.js';
 
 // A short sentence explaining where the proposal stands: { type, text } or null
 function getProposalHint(group) {
@@ -34,11 +27,11 @@ function getProposalHint(group) {
     case 'Pending Supervisor':
       return { type: 'info', text: 'The proposal is waiting for the supervisor to review it.' };
     case 'Pending Examiner':
-      return group.examiner
-        ? { type: 'info', text: 'The supervisor approved the proposal. It is now waiting for the examiner.' }
+      return getExaminers(group).length
+        ? { type: 'info', text: 'The supervisor approved the proposal. It is waiting for the remaining examiner approvals.' }
         : {
             type: 'warning',
-            text: 'The supervisor approved the proposal. The administrator will assign an examiner to review it.',
+            text: 'The supervisor approved the proposal. The administrator will assign examiners to review it.',
           };
     case 'Approved':
       return { type: 'success', text: 'The proposal was approved. The project is in progress.' };
@@ -93,7 +86,7 @@ export default function ProposalSection({ group, onChanged, showReviewLink = fal
   );
 
   return (
-    <Card title="Proposal" subtitle="Review by the supervisor, then the examiner" icon="proposal" iconColor="purple" actions={actions}>
+    <Card title="Proposal" subtitle="Review by the supervisor, then the assigned examiners" icon="proposal" iconColor="purple" actions={actions}>
       <div className="stack">
         {hint && (
           <div className={`alert alert-${hint.type}`}>

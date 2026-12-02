@@ -18,7 +18,7 @@ explain how the code is organised and what every API endpoint does.
 | [api/groups-projects-proposals.md](api/groups-projects-proposals.md) | Groups, projects, proposal review, choosing a supervisor, examiners, showcase and archive | FR-3 – FR-8, FR-18, FR-19, UC10, UC11, UC16, UC17 |
 | [api/tasks-submissions-files.md](api/tasks-submissions-files.md) | Tasks and milestones, progress, submissions, structured feedback, documents | FR-4, FR-11, FR-14, FR-16, UC4, UC5, UC13, UC15 |
 | [api/calendar-attendance-dashboard.md](api/calendar-attendance-dashboard.md) | Calendar events, attendance, dashboards, reminders | FR-13, FR-15, FR-20, UC8, UC9, UC14 |
-| [api/communication.md](api/communication.md) | Group and staff chat, announcements, notifications, resources | FR-9, FR-10, FR-12, FR-17, FR-20, UC6, UC7, UC8, UC12 |
+| [api/communication.md](api/communication.md) | Group and students-only chat, announcements, notifications, resources | FR-9, FR-12, FR-17, FR-20, UC6, UC7, UC8 |
 
 ## Quick facts
 

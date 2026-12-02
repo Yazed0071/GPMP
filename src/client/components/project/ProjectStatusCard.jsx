@@ -1,11 +1,3 @@
-// ProjectStatusCard: lets the group's supervisor mark the project Completed or re-open it,
-// archive a completed project (FR-4, FR-8), and lets the administrator set any status.
-//
-// Props:
-//   project      object    { id, title, status, completedAt, archivedAt }
-//   permissions  object    { canChangeStatus, canArchive } from the group detail
-//   isAdmin      boolean
-//   onChanged    function  reload after a change
 import { useState } from 'react';
 import Card from '../common/Card.jsx';
 import ConfirmButton from '../common/ConfirmButton.jsx';

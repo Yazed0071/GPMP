@@ -1,4 +1,3 @@
-// API functions for "My profile" (every role).
 import { api } from './client.js';
 
 // The logged-in user plus the details of their role (group, department, ...)

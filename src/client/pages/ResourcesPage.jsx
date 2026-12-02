@@ -1,6 +1,3 @@
-// ResourcesPage: tutorials, guides and recommended tools for students (FR-17, UI fig 45).
-// Everyone can browse, filter by category and search. Supervisors and administrators add
-// resources; administrators can change any resource, supervisors the ones they added.
 import { useState } from 'react';
 import PageHeader from '../components/common/PageHeader.jsx';
 import Loading from '../components/common/Loading.jsx';

@@ -77,7 +77,7 @@ page's roles).
 | `/documents` | DocumentsPage | all |
 | `/calendar` | CalendarPage | all |
 | `/attendance` | AttendancePage | Student, Supervisor, Administrator |
-| `/chat` | ChatPage | Student, Supervisor, Examiner |
+| `/chat` | ChatPage | Student, Supervisor |
 | `/announcements` | AnnouncementsPage | all |
 | `/notifications` | NotificationsPage | all |
 | `/resources` | ResourcesPage | all |
@@ -156,9 +156,9 @@ export const deleteTask = (id) => api.del(`/tasks/${id}`);
 
 ### Error handling
 Every failed call throws an `ApiError` with:
-- `err.message` — the server's `error.message`, ready to show to the user
-- `err.status` — HTTP status (0 = server unreachable, e.g. "Cannot reach the server...")
-- `err.details` — optional extra data from the server
+- `err.message` - the server's `error.message`, ready to show to the user
+- `err.status` - HTTP status (0 = server unreachable, e.g. "Cannot reach the server...")
+- `err.details` - optional extra data from the server
 
 ```js
 try {
@@ -208,7 +208,7 @@ if (tasks.length === 0) return <EmptyState icon="tasks" title="No tasks yet" />;
 ### useMyGroups()
 ```js
 const { groups, loading, error, reload } = useMyGroups();
-// groups = [{ id, name, projectId, projectTitle, projectStatus, supervisorName, examinerName, memberCount }]
+// groups = [{ id, name, projectId, projectTitle, projectStatus, supervisorName, examiners, examinerName, memberCount }]
 ```
 Students get their own group (or `[]`), supervisors/examiners their assigned groups,
 administrators all groups. Call `reload()` after creating/joining a group.
@@ -250,7 +250,7 @@ const connected = useSocketStatus();   // true/false, e.g. to show "Offline"
 ```
 
 Events sent by the server (details in [server.md](server.md), section 6.9):
-`notification:new` (a new notification), `notification:updated` (a collapsed chat notification changed —
+`notification:new` (a new notification), `notification:updated` (a collapsed chat notification changed -
 do not add 1 to an unread count), `notification:sync` (`{ unreadCount }` after something was read or deleted),
 `chat:message` and `chat:deleted`. The Navbar bell, the Notifications page, the Chat page and the Sidebar's
 unread-chat badge all listen to them.
@@ -286,7 +286,7 @@ const { url, loading, error } = useBlobUrl(project.hasVideo ? `/showcase/${proje
 | `plural(n, word)` | `plural(3, 'task')` -> `"3 tasks"` |
 | `toDate(value)` | parses any of the above into a `Date` (or `null`) |
 
-Invalid/empty values return `"—"`.
+Invalid/empty values return `"-"`.
 
 Sending dates: DATE columns go as `'YYYY-MM-DD'` (the value of `<input type="date">` as-is);
 DATETIME columns go as ISO strings: `toISO(form.startLocal)`.
@@ -478,7 +478,7 @@ Put the styles of a feature in `src/client/styles/<feature>.css` and import it f
 
 Load order: `main.jsx` imports `global.css` BEFORE `App.jsx`, so every feature stylesheet comes later and
 wins when a feature rule and a global rule have the same specificity. Vite puts all CSS into one file,
-so feature rules apply on every page — that is why every feature class needs its prefix.
+so feature rules apply on every page - that is why every feature class needs its prefix.
 
 ### Responsive rules (NFR-13)
 - `> 1024px`: fixed sidebar. `<= 1024px`: the sidebar is a drawer opened by the menu button.

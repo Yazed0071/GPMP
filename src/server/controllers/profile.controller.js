@@ -1,3 +1,4 @@
+import { GROUP_EXAMINER_MEMBERSHIP, getGroupExaminers } from '../services/groupExaminers.js';
 // "My profile" for every role: view my account and role details, and edit my name plus
 // my major (students) or department (staff). The email address and the GPA can only be
 // changed by an administrator (see users.controller.js). Password changes use
@@ -16,20 +17,16 @@ const DEPARTMENT_COLUMNS = {
   Administrator: { table: 'admin', column: 'AdminDepartment' },
 };
 
-/**
- * GET /api/profile -> the logged-in user plus the details of their role:
- *   Student:       major, gpa, groupName, supervisorName, examinerName, projectTitle, projectStatus
- *   Supervisor:    department, numberOfGroups (maximum), isAvailable, groupCount, currentGroups
- *   Examiner:      department, groupCount, currentGroups
- *   Administrator: department
- */
+/* GET /api/profile -> the logged-in user plus the details of their role:
+ * Student:       major, gpa, groupName, supervisorName, examinerName, projectTitle, projectStatus
+ * Supervisor:    department, numberOfGroups (maximum), isAvailable, groupCount, currentGroups
+ * Examiner:      department, groupCount, currentGroups
+ * Administrator: department */
 export async function getProfile(req, res) {
   res.json(await buildProfile(req.user));
 }
 
-/**
- * PUT /api/profile  { name, major? (students), department? (staff) } -> the updated profile
- */
+/* PUT /api/profile  { name, major? (students), department? (staff) } -> the updated profile */
 export async function updateProfile(req, res) {
   const user = req.user;
 
@@ -76,10 +73,6 @@ export async function updateProfile(req, res) {
   res.json(await buildProfile(freshUser));
 }
 
-// ---------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------
-
 // Optional text of at most 100 characters; empty text is saved as NULL
 function readOptionalText(value, label) {
   const text = trimOrNull(value);
@@ -106,7 +99,7 @@ async function buildProfile(user) {
 // Major, GPA, group, supervisor, examiner and project of a student
 async function getStudentDetails(userId) {
   const rows = await query(
-    `SELECT s.StudentMajor AS major, s.GPA AS gpa, g.GroupName AS groupName,
+    `SELECT s.GroupID AS groupId, s.StudentMajor AS major, s.GPA AS gpa, g.GroupName AS groupName,
             su.Name AS supervisorName, eu.Name AS examinerName,
             p.ProjectTitle AS projectTitle, p.Status AS projectStatus
        FROM student s
@@ -120,12 +113,14 @@ async function getStudentDetails(userId) {
     [userId]
   );
   const row = rows[0] || {};
+  const examiners = row.groupId ? await getGroupExaminers(row.groupId) : [];
   return {
     major: row.major ?? null,
     gpa: row.gpa ?? null,
     groupName: row.groupName ?? null,
     supervisorName: row.supervisorName ?? null,
-    examinerName: row.examinerName ?? null,
+    examiners,
+    examinerName: examiners.map(e => e.name).join(', ') || null,
     projectTitle: row.projectTitle ?? null,
     projectStatus: row.projectStatus ?? null,
   };
@@ -158,7 +153,7 @@ async function getExaminerDetails(userId) {
     [userId]
   );
   const row = rows[0];
-  const currentGroups = row ? await getGroupsWhere('g.ExaminerID = ?', row.ExaminerID) : [];
+  const currentGroups = row ? await getGroupsWhere(`g.GroupID IN (SELECT ge.GroupID FROM ${GROUP_EXAMINER_MEMBERSHIP} ge WHERE ge.ExaminerID = ?)`, row.ExaminerID) : [];
 
   return {
     department: row?.department ?? null,

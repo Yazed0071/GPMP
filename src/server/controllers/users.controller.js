@@ -1,4 +1,5 @@
-// User management for administrators (FR-1, FR-2): list, view, create and edit accounts,
+import { GROUP_EXAMINER_MEMBERSHIP } from '../services/groupExaminers.js';
+// User management for administrators: list, view, create and edit accounts,
 // activate/deactivate them, set a new password and unlock locked accounts.
 // Every user has a row in `user` plus one row in the table of their role
 // (student, supervisor, examiner or admin) that holds the role's profile fields.
@@ -33,11 +34,10 @@ const ROLES = ['Student', 'Supervisor', 'Examiner', 'Administrator'];
 const DEFAULT_MAX_GROUPS = 3; // same default as supervisor.NumberOfGroups in schema.sql
 const DUPLICATE_EMAIL = 'A user with this email already exists.';
 
-// The query behind every endpoint that returns users. The role tables are joined, so each
-// user comes back with the profile fields of their own role (the other fields are null).
 const USER_SELECT = `
   SELECT u.UserID AS id, u.Name AS name, u.Email AS email, u.Role AS role,
          u.IsActive AS isActive, u.LockedUntil AS lockedUntil, u.CreatedAt AS createdAt,
+         EXISTS(SELECT 1 FROM app_owner owner WHERE owner.UserID = u.UserID) AS isOwner,
          CASE u.Role
            WHEN 'Administrator' THEN a.AdminDepartment
            WHEN 'Supervisor'    THEN sp.SupervisorDepartment
@@ -47,7 +47,7 @@ const USER_SELECT = `
          sp.NumberOfGroups AS numberOfGroups, sp.IsAvailable AS isAvailable,
          CASE u.Role
            WHEN 'Supervisor' THEN (SELECT COUNT(*) FROM project_group pg WHERE pg.SupervisorID = sp.SupervisorID)
-           WHEN 'Examiner'   THEN (SELECT COUNT(*) FROM project_group pg WHERE pg.ExaminerID = e.ExaminerID)
+           WHEN 'Examiner'   THEN (SELECT COUNT(*) FROM ${GROUP_EXAMINER_MEMBERSHIP} pg WHERE pg.ExaminerID = e.ExaminerID)
          END AS assignedGroups
     FROM \`user\` u
     LEFT JOIN admin a         ON a.UserID = u.UserID
@@ -59,16 +59,10 @@ const USER_SELECT = `
 // Administrators first, then supervisors, examiners and students; A-Z inside each role
 const USER_ORDER = "ORDER BY FIELD(u.Role, 'Administrator', 'Supervisor', 'Examiner', 'Student'), u.Name";
 
-// ---------------------------------------------------------------------
-// Endpoints (all of them are for Administrators only, see users.routes.js)
-// ---------------------------------------------------------------------
-
-/**
- * GET /api/users?role=&search=&active=
- * role = one of the four roles, search = part of a name or email, active = true | false
- */
+/* GET /api/users?role=&search=&active=
+ * role = one of the four roles, search = part of a name or email, active = true | false */
 export async function listUsers(req, res) {
-  const conditions = [];
+  const conditions = ['NOT EXISTS (SELECT 1 FROM app_owner owner WHERE owner.UserID = u.UserID)'];
   const params = [];
 
   if (!isBlank(req.query.role)) {
@@ -99,11 +93,10 @@ export async function getUser(req, res) {
   res.json(await findUserOrFail(id));
 }
 
-/**
- * POST /api/users  { name, email, password, role, department?, major?, gpa?, numberOfGroups?, isAvailable? }
- * Creates the login account AND the profile row of its role in one transaction.
- */
+/* POST /api/users  { name, email, password, role, department?, major?, gpa?, numberOfGroups?, isAvailable? }
+ * Creates the login account AND the profile row of its role in one transaction. */
 export async function createUser(req, res) {
+  assertOwnerFieldIsReadOnly(req.body);
   requireFields(req.body, { name: 'Name', email: 'Email', password: 'Password', role: 'Role' });
   const role = oneOf(req.body.role, ROLES, 'Role');
   const name = readName(req.body.name);
@@ -142,13 +135,13 @@ export async function createUser(req, res) {
   res.status(201).json(await findUserOrFail(newUserId));
 }
 
-/**
- * PUT /api/users/:id  { name, email, department?, major?, gpa?, numberOfGroups?, isAvailable? }
- * Updates the account and its role profile. Profile fields that are not sent keep their value.
- */
+/* PUT /api/users/:id  { name, email, department?, major?, gpa?, numberOfGroups?, isAvailable? }
+ * Updates the account and its role profile. Profile fields that are not sent keep their value. */
 export async function updateUser(req, res) {
+  assertOwnerFieldIsReadOnly(req.body);
   const id = toInt(req.params.id, 'User id');
   const existing = await findUserOrFail(id);
+  assertCanManageOwner(req.user, existing);
 
   // The role decides which profile table the user lives in, so it cannot be changed
   if (req.body.role !== undefined && req.body.role !== existing.role) {
@@ -165,7 +158,7 @@ export async function updateUser(req, res) {
   const profile = readProfileFields(req.body, existing.role, existing);
   await assertEmailIsFree(email, id);
 
-  // FR-5: a supervisor's maximum cannot be lower than the groups they already supervise
+  // a supervisor's maximum cannot be lower than the groups they already supervise
   if (existing.role === 'Supervisor' && profile.numberOfGroups < existing.assignedGroups) {
     throw new HttpError(
       400,
@@ -192,10 +185,8 @@ export async function updateUser(req, res) {
   res.json(await findUserOrFail(id));
 }
 
-/**
- * PATCH /api/users/:id/status  { isActive: true | false }
- * Deactivated users cannot log in; their open sessions stop working immediately.
- */
+/* PATCH /api/users/:id/status  { isActive: true | false }
+ * Deactivated users cannot log in; their open sessions stop working immediately. */
 export async function updateUserStatus(req, res) {
   const id = toInt(req.params.id, 'User id');
   if (typeof req.body.isActive !== 'boolean') {
@@ -208,7 +199,9 @@ export async function updateUserStatus(req, res) {
     throw new HttpError(400, 'You cannot deactivate your own account.');
   }
 
-  await findUserOrFail(id);
+  const user = await findUserOrFail(id);
+  assertCanManageOwner(req.user, user);
+  if (user.isOwner && !isActive) throw new HttpError(403, 'The owner account cannot be deactivated.');
   await query('UPDATE `user` SET IsActive = ? WHERE UserID = ?', [isActive ? 1 : 0, id]);
 
   // requireAuth already rejects the next request of a deactivated user;
@@ -218,7 +211,6 @@ export async function updateUserStatus(req, res) {
   res.json(await findUserOrFail(id));
 }
 
-// DELETE /api/users/:id. Shared work keeps its records with null author/assignee fields.
 export async function deleteUser(req, res) {
   const id = toInt(req.params.id, 'User id', { min: 1 });
   if (id === req.user.id) throw new HttpError(400, 'You cannot delete your own account.');
@@ -232,8 +224,11 @@ export async function deleteUser(req, res) {
     if (!admins.some((admin) => admin.UserID === req.user.id)) {
       throw new HttpError(403, 'Your administrator account is no longer active.');
     }
-    const [[user]] = await conn.query('SELECT UserID FROM `user` WHERE UserID = ? FOR UPDATE', [id]);
+    const [[user]] = await conn.query(
+      `SELECT u.UserID, EXISTS(SELECT 1 FROM app_owner owner WHERE owner.UserID=u.UserID) AS isOwner
+       FROM \`user\` u WHERE u.UserID = ? FOR UPDATE`, [id]);
     if (!user) throw new HttpError(404, 'User not found');
+    if (user.isOwner) throw new HttpError(403, 'The owner account cannot be deleted.');
 
     // Lock drafts before collecting their files so a simultaneous publish cannot move
     // a file into a shared submission and then have that file removed by this request.
@@ -253,15 +248,14 @@ export async function deleteUser(req, res) {
   res.json({ message: 'The user has been permanently deleted.' });
 }
 
-/**
- * POST /api/users/:id/reset-password  { password } -> { message, token? }
+/* POST /api/users/:id/reset-password  { password } -> { message, token? }
  * The administrator sets a new password for a user. This also unlocks the account and ends
  * the user's sessions. When admins change their OWN password this way, a new token is
- * returned so their current tab stays signed in.
- */
+ * returned so their current tab stays signed in. */
 export async function resetUserPassword(req, res) {
   const id = toInt(req.params.id, 'User id');
   const user = await findUserOrFail(id);
+  assertCanManageOwner(req.user, user);
 
   requireFields(req.body, { password: 'New password' });
   assertValidNewPassword(req.body.password);
@@ -283,29 +277,31 @@ export async function resetUserPassword(req, res) {
   res.json(response);
 }
 
-/**
- * POST /api/users/:id/unlock -> the user
- * Removes a login lock (UC1) without changing the password.
- */
+/* POST /api/users/:id/unlock -> the user
+ * Removes a login lock without changing the password. */
 export async function unlockUser(req, res) {
   const id = toInt(req.params.id, 'User id');
-  await findUserOrFail(id);
+  assertCanManageOwner(req.user, await findUserOrFail(id));
   await query('UPDATE `user` SET FailedLoginAttempts = 0, LockedUntil = NULL WHERE UserID = ?', [id]);
   res.json(await findUserOrFail(id));
 }
 
-// ---------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------
+function assertOwnerFieldIsReadOnly(body) {
+  if (Object.hasOwn(body, 'isOwner')) throw new HttpError(400, 'Account ownership cannot be changed through user management.');
+}
 
-// Loads one user in API shape, or throws 404
+function assertCanManageOwner(actor, target) {
+  if (target.isOwner && actor.id !== target.id) {
+    throw new HttpError(403, 'Only the owner can manage the owner account.');
+  }
+}
+
 async function findUserOrFail(id) {
   const rows = await query(`${USER_SELECT} WHERE u.UserID = ?`, [id]);
   if (rows.length === 0) throw new HttpError(404, 'User not found');
   return toUserResponse(rows[0]);
 }
 
-// Turns a database row into the JSON the API returns (flags become true/false)
 function toUserResponse(row) {
   const isStudent = row.role === 'Student';
   const isSupervisor = row.role === 'Supervisor';
@@ -317,6 +313,7 @@ function toUserResponse(row) {
     email: row.email,
     role: row.role,
     isActive: toBool(row.isActive),
+    isOwner: toBool(row.isOwner),
     isLocked: locked,
     lockedUntil: locked ? row.lockedUntil : null,
     createdAt: row.createdAt,
@@ -366,10 +363,8 @@ function readGpa(value) {
   return Math.round(gpa * 100) / 100;
 }
 
-/**
- * Reads the profile fields that belong to a role from the request body.
- * A field that is not in the body keeps its current value (when creating: the default).
- */
+/* Reads the profile fields that belong to a role from the request body.
+ * A field that is not in the body keeps its current value (when creating: the default). */
 function readProfileFields(body, role, current = {}) {
   const pick = (field) => (body[field] !== undefined ? body[field] : current[field]);
 
@@ -397,10 +392,6 @@ function readProfileFields(body, role, current = {}) {
   return { department }; // Examiner and Administrator
 }
 
-/**
- * Creates or updates the role profile row of a user (inside a transaction).
- * "ON DUPLICATE KEY UPDATE" updates the row when it already exists (UserID is UNIQUE).
- */
 async function saveRoleProfile(conn, userId, role, profile) {
   switch (role) {
     case 'Student':

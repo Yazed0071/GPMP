@@ -1,8 +1,3 @@
-// CalendarPage: meetings, deadlines, presentations, academic dates and task due dates (FR-13, UC9).
-// - Month grid (or agenda list) with colored items by type, "+N more" for busy days
-// - Sidebar with a countdown to the next deadline and the upcoming items
-// - Click a day to add an event (if allowed), click an item for its details
-// - Staff can filter by group; ?groupId= and ?date= in the address open a group / month directly
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import PageHeader from '../components/common/PageHeader.jsx';
@@ -76,7 +71,7 @@ export default function CalendarPage() {
 
   const role = user.role;
   const studentView = isStudent(role);
-  // The calendar of an archived project is kept as it is (FR-8): only admins may add to it
+  // The calendar of an archived project is kept as it is: only admins may add to it
   const editableGroups = role === 'Administrator' ? groups : groups.filter((g) => g.projectStatus !== 'Archived');
   const ownGroupArchived = groups.find((g) => g.id === user.groupId)?.projectStatus === 'Archived';
   // Who may add events: admins, supervisors with (not archived) groups, students in a group (meetings only)

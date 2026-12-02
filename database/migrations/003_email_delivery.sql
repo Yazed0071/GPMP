@@ -1,4 +1,4 @@
--- Adds durable delivery tracking for notification emails in an existing GPMP database.
+-- Tracks notification email delivery.
 CREATE TABLE IF NOT EXISTS notification_email_delivery (
   EmailDeliveryID BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   NotificationID  INT NULL UNIQUE,

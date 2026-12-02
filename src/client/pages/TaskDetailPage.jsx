@@ -1,9 +1,3 @@
-// TaskDetailPage: one task with everything around it (FR-11, FR-14, UC5, UC13).
-// - Task details, status and the allowed status changes
-// - Edit / delete buttons (only when the backend's permissions allow them)
-// - "Submit work" form for the group's students (UC5)
-// - Submission history with file downloads and structured feedback;
-//   the supervisor gives or edits feedback right under each submission (UC13)
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import PageHeader from '../components/common/PageHeader.jsx';
@@ -193,7 +187,7 @@ export default function TaskDetailPage() {
               </div>
               <div>
                 <dt>Created by</dt>
-                <dd>{task.createdBy?.name || '—'}</dd>
+                <dd>{task.createdBy?.name || '-'}</dd>
               </div>
               <div>
                 <dt>Created on</dt>

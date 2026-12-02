@@ -1,16 +1,10 @@
-// ProposalSubmitModal: the form a student uses to submit the group's proposal for review (FR-6).
-//
-// Props:
-//   open            boolean
-//   onClose         function
-//   project         object    { id, title }
-//   supervisorName  string    who will review it first
-//   onSubmitted     function  called after a successful submit (e.g. reload the page)
 import { useState } from 'react';
 import Modal from '../common/Modal.jsx';
 import FormField from '../common/FormField.jsx';
+import EmailOptions from '../common/EmailOptions.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { submitProposal } from '../../api/proposals.js';
+import { emailPayload, emailResultMessage } from '../../utils/emailOptions.js';
 
 export default function ProposalSubmitModal({ open, onClose, project, supervisorName, onSubmitted }) {
   const toast = useToast();
@@ -18,10 +12,12 @@ export default function ProposalSubmitModal({ open, onClose, project, supervisor
   const [deadline, setDeadline] = useState('');
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [email, setEmail] = useState('none');
 
   function handleClose() {
     if (saving) return;
     setFormError('');
+    setEmail('none');
     onClose();
   }
 
@@ -30,10 +26,15 @@ export default function ProposalSubmitModal({ open, onClose, project, supervisor
     setSaving(true);
     setFormError('');
     try {
-      await submitProposal({ projectId: project.id, comments: comments.trim(), deadline: deadline || undefined });
+      const saved = await submitProposal({
+        projectId: project.id, comments: comments.trim(), deadline: deadline || undefined, ...emailPayload(email),
+      });
       toast.success('Proposal submitted. Your supervisor has been notified.');
+      const emailResult = emailResultMessage(saved.emailAnnouncement);
+      if (emailResult) toast.info(emailResult);
       setComments('');
       setDeadline('');
+      setEmail('none');
       onClose();
       onSubmitted?.();
     } catch (err) {
@@ -50,7 +51,7 @@ export default function ProposalSubmitModal({ open, onClose, project, supervisor
         <div className="alert alert-info">
           <span>
             <strong>{project.title}</strong> will be sent to {supervisorName || 'your supervisor'} for review.
-            After the supervisor approves it, the examiner reviews it.
+            After the supervisor approves it, every assigned examiner must approve it.
           </span>
         </div>
 
@@ -72,6 +73,8 @@ export default function ProposalSubmitModal({ open, onClose, project, supervisor
           hint="Optional: the deadline announced for proposals."
           onChange={(event) => setDeadline(event.target.value)}
         />
+
+        <EmailOptions role="Student" value={email} onChange={setEmail} disabled={saving} idPrefix="proposal-submit-email" />
 
         <div className="form-actions">
           <button type="button" className="btn btn-secondary" onClick={handleClose} disabled={saving}>

@@ -1,15 +1,3 @@
-// ChatConversation: the right panel of the chat page - one open channel (UC6, UC12).
-// It shows the message history with day separators, loads older messages on request,
-// receives new messages live ('chat:message'), keeps the view scrolled to the newest message,
-// and marks the channel as read while the user is looking at it.
-//
-// Props:
-//   channel           object    the channel from GET /api/chat/channels
-//   user              object    the logged-in user
-//   onBack            function  back to the channel list (phones)
-//   onRead            function  called after the channel was marked as read
-//   onMessageSent     function  called with a message the user just sent
-//   onMessageDeleted  function  called after the user deleted a message
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Avatar from '../common/Avatar.jsx';
 import Icon from '../common/Icon.jsx';
@@ -25,12 +13,17 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { useSocketEvent, useSocketStatus } from '../../context/SocketContext.jsx';
 import { getMessages, sendMessage, editMessage, deleteMessage, markChannelRead, CHAT_PAGE_SIZE } from '../../api/chat.js';
 import { plural, toDate } from '../../utils/format.js';
+import { emailPayload, emailResultMessage } from '../../utils/emailOptions.js';
 import { channelTitle, dayLabel, isSameDay, mergeMessages } from './chatUtils.js';
 
 // Messages from the same person less than 5 minutes apart are shown as one "run"
 const RUN_GAP_MS = 5 * 60 * 1000;
 // Distance from the bottom (px) that still counts as "at the newest message"
 const NEAR_BOTTOM_PX = 120;
+const EMPTY_MESSAGES = {
+  Group: 'Say hello to your team and start the conversation.',
+  Students: 'Start a private conversation with the students in your group.',
+};
 
 export default function ChatConversation({ channel: info, user, onBack, onRead, onMessageSent, onMessageEdited, onMessageDeleted }) {
   const { groupId, channel } = info;
@@ -204,15 +197,17 @@ export default function ChatConversation({ channel: info, user, onBack, onRead, 
     }
   }
 
-  async function handleSend(text, files) {
+  async function handleSend(text, files, email) {
     try {
-      const saved = await sendMessage({ groupId, channel, text, files });
+      const saved = await sendMessage({ groupId, channel, text, files, email: emailPayload(email) });
       scrollPlan.current = 'bottom';
       setMessages((old) => mergeMessages(old, [saved]));
       setNewBelow(0);
       onMessageSent?.(saved);
+      const emailResult = emailResultMessage(saved.emailAnnouncement);
+      if (emailResult) toast.info(emailResult);
     } catch (err) {
-      // UC6 / UC12 exceptional flow: the connection was interrupted
+      // exceptional flow: the connection was interrupted
       toast.error(
         err.status === 0 ? 'Your message could not be sent. Please check your connection and try again.' : err
       );
@@ -220,11 +215,13 @@ export default function ChatConversation({ channel: info, user, onBack, onRead, 
     }
   }
 
-  async function handleEdit(message, text) {
+  async function handleEdit(message, text, email) {
     try {
-      const updated = await editMessage(message.id, text);
+      const updated = await editMessage(message.id, text, emailPayload(email));
       replaceMessage(updated);
       onMessageEdited?.(updated);
+      const emailResult = emailResultMessage(updated.emailAnnouncement);
+      if (emailResult) toast.info(emailResult);
     } catch (err) {
       toast.error(err);
       throw err;
@@ -277,7 +274,7 @@ export default function ChatConversation({ channel: info, user, onBack, onRead, 
           <Avatar name={info.groupName} />
         ) : (
           <span className="chat-staff-avatar" aria-hidden="true">
-            <Icon name="shield" size={18} />
+            <Icon name="lock" size={18} />
           </span>
         )}
         <div className="chat-conv-title">
@@ -323,11 +320,7 @@ export default function ChatConversation({ channel: info, user, onBack, onRead, 
           <EmptyState
             icon="chat"
             title="No messages yet"
-            message={
-              channel === 'Group'
-                ? 'Say hello to your team and start the conversation.'
-                : 'Start the private conversation between the supervisor and the examiner.'
-            }
+            message={EMPTY_MESSAGES[channel]}
           />
         ) : (
           <>
@@ -344,15 +337,19 @@ export default function ChatConversation({ channel: info, user, onBack, onRead, 
       </div>
 
       {newBelow > 0 && (
-        <button type="button" className="chat-new-below" onClick={scrollToBottom}>
-          {plural(newBelow, 'new message')} <Icon name="chevronDown" size={16} />
-        </button>
+        <div className="chat-new-below-position">
+          <button type="button" className="chat-new-below" onClick={scrollToBottom}>
+            {plural(newBelow, 'new message')} <Icon name="chevronDown" size={16} />
+          </button>
+        </div>
       )}
 
       <MessageComposer
         onSend={handleSend}
+        role={user.role}
+        channel={channel}
         disabled={loading || Boolean(error)}
-        placeholder={channel === 'Group' ? 'Type a message to the team...' : 'Type a message...'}
+        placeholder={channel === 'Students' ? 'Type a message to your fellow students...' : 'Type a message...'}
       />
     </div>
   );

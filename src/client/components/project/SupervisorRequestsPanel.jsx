@@ -138,7 +138,7 @@ function PendingRequests({ pending, supervisors, requestsOpen, onReview }) {
               <tr key={request.id}>
                 <td><Link to={`/groups/${request.groupId}`}>{request.groupName}</Link></td>
                 <td>{request.supervisorName}</td>
-                <td>{request.highestGpa == null ? '—' : `${Number(request.highestGpa).toFixed(2)} / 4`}</td>
+                <td>{request.highestGpa == null ? '-' : `${Number(request.highestGpa).toFixed(2)} / 4`}</td>
                 <td>
                   {request.missingGpaCount > 0
                     ? `${request.missingGpaCount} of ${request.memberCount} missing`

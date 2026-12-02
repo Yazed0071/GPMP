@@ -1,8 +1,5 @@
--- Adds the project posters table to an EXISTING GPMP database without touching other data.
--- Only needed if you set up GPMP before the Posters page existed and want to keep your data.
--- (A fresh "npm run db:setup" already creates this table.)
---
--- XAMPP / Git Bash, from the GPMP folder (MySQL must be running):
+-- Adds posters without changing existing data. Fresh setups already include this table.
+-- Run from the project folder with MySQL running:
 --   /c/xampp/mysql/bin/mysql.exe -u root gpmp < database/migrations/001_add_posters.sql
 
 CREATE TABLE IF NOT EXISTS poster (

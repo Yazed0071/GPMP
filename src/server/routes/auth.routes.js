@@ -1,4 +1,4 @@
-// Routes for /api/auth: log in, current user, forgot/reset password, change password (UC1, UC2).
+// Routes for /api/auth: log in, current user, forgot/reset password, change password.
 
 import { Router } from 'express';
 import { requireAuth } from '../middleware/auth.js';

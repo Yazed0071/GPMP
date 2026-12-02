@@ -1,6 +1,3 @@
-// Routes for /api/showcase: browse finished projects, upload the showcase video and
-// description, play the video and download the final documents (FR-8, FR-18, FR-19).
-
 import { Router } from 'express';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { uploadVideo } from '../middleware/upload.js';

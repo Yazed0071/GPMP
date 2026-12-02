@@ -1,6 +1,3 @@
-// Routes for /api/announcements (FR-12, UC7, UC8).
-// Everyone reads the announcements meant for them; supervisors and administrators publish.
-
 import { Router } from 'express';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import {

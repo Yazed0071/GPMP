@@ -1,13 +1,3 @@
-// ProgressRing: a circular progress indicator with the percentage in the middle
-// (like "Overall Progress 67%" in the UI prototype).
-//
-// Props:
-//   value   number  percentage 0-100
-//   size    number  diameter in pixels (default 140)
-//   stroke  number  ring thickness in pixels (default 12)
-//   label   string  small text under the percentage (e.g. "Project Completion")
-//
-// Example: <ProgressRing value={67} label="Project Completion" />
 export default function ProgressRing({ value = 0, size = 140, stroke = 12, label }) {
   const percent = Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
   const center = size / 2;

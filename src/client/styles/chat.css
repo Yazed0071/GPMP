@@ -1,5 +1,5 @@
-/* Chat page (FR-9, FR-10, UI fig 48): conversation list on the left, open conversation on the right.
-   Every class starts with "chat-". */
+/* Chat page: conversation list on the left, open conversation on the right.
+Every class starts with "chat-". */
 
 /* ----- Two-panel frame (fills the rest of the screen) ----- */
 .chat-layout {
@@ -300,6 +300,7 @@
 }
 .chat-bubble {
   min-width: 0;
+  max-width: 100%;
   padding: 0.6rem 0.9rem;
   border: 1px solid var(--color-border);
   border-radius: 4px 14px 14px 14px;
@@ -355,7 +356,7 @@
   min-width: 0;
   resize: vertical;
 }
-.chat-edit-form > div {
+.chat-edit-actions {
   display: flex;
   justify-content: flex-end;
   gap: 0.4rem;
@@ -368,6 +369,7 @@
 }
 .chat-attachments {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.35rem;
   margin: 0;
   padding: 0;
@@ -383,15 +385,13 @@
   border-radius: var(--radius-sm);
   white-space: normal;
 }
-.chat-attachment-actions,
 .chat-attachment-download {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 0.45rem;
-  min-width: 0;
-}
-.chat-attachment-download,
-.chat-attachment-preview {
+  width: 100%;
+  min-height: 44px;
   padding: 0.15rem;
   border: 0;
   background: none;
@@ -400,33 +400,49 @@
   text-align: left;
   cursor: pointer;
 }
-.chat-attachment-download:hover:not(:disabled),
-.chat-attachment-preview:hover {
+.chat-attachment-download:hover:not(:disabled) .chat-attachment-name {
   text-decoration: underline;
 }
-.chat-attachment-download svg,
-.chat-attachment-download small {
-  flex-shrink: 0;
+.chat-attachment-details {
+  display: grid;
+  min-width: 0;
 }
-.chat-attachment-preview {
-  font-size: 0.8rem;
-  text-decoration: underline;
+.chat-attachment-name {
+  overflow-wrap: anywhere;
 }
-.chat-attachment img {
-  display: block;
-  max-width: min(100%, 240px);
-  max-height: 240px;
-  margin-top: 0.4rem;
-  object-fit: contain;
+.chat-attachment-details small {
+  font-size: 0.75rem;
+  opacity: 0.8;
+}
+.chat-attachment-image {
+  display: grid;
+  place-items: center;
+  inline-size: min(16rem, 52vw);
+  max-inline-size: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
   border-radius: var(--radius-sm);
+  background: var(--color-surface-soft, var(--color-border));
+  color: var(--color-text);
+}
+.chat-attachment-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
 }
 
 /* "3 new messages" button when the user has scrolled up */
+.chat-new-below-position {
+  position: relative;
+  height: 0;
+  z-index: 2;
+}
 .chat-new-below {
   position: absolute;
-  bottom: 88px;
+  bottom: 0.65rem;
   left: 50%;
-  z-index: 2;
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
@@ -446,16 +462,24 @@
 /* Composer */
 .chat-composer {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   gap: 0.6rem;
   padding: 0.85rem 1.25rem;
   border-top: 1px solid var(--color-border);
   background: var(--color-surface);
 }
+.chat-composer-email {
+  flex: 0 0 100%;
+}
 .chat-composer-box {
   position: relative;
   flex: 1;
   min-width: 0;
+}
+.chat-compose-pickers {
+  display: flex;
+  flex-shrink: 0;
 }
 .chat-composer-files {
   display: flex;
@@ -468,11 +492,19 @@
 .chat-composer-files li {
   display: flex;
   align-items: center;
+  gap: 0.35rem;
   max-width: 100%;
   padding-left: 0.55rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   font-size: 0.82rem;
+}
+.chat-composer-thumbnail {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
 }
 .chat-composer-files li span {
   overflow: hidden;

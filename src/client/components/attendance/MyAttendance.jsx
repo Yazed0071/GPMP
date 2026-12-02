@@ -1,5 +1,3 @@
-// MyAttendance: a student's own attendance (FR-15): the attendance rate, the counts per status,
-// the next meeting and every past meeting / presentation of their group with their status.
 import { Link } from 'react-router-dom';
 import Card from '../common/Card.jsx';
 import StatCard from '../common/StatCard.jsx';
@@ -40,7 +38,7 @@ export default function MyAttendance() {
         <Card className="att-rate-card">
           {rate === null ? (
             <div className="att-rate-empty">
-              <strong>—</strong>
+              <strong>-</strong>
               <span>No attendance recorded yet</span>
             </div>
           ) : (

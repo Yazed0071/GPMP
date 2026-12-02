@@ -1,9 +1,3 @@
-// DemoAccounts: a small list of the demo account emails on the login page, shown ONLY in
-// development (the login page checks import.meta.env.DEV). Clicking an email fills it in.
-// Passwords are never shown here; the demo password is written in the README.
-//
-// Props:
-//   onPick  function  called with the chosen email address
 import Icon from '../common/Icon.jsx';
 import { IS_DEMO, DEMO_PASSWORD_HINT } from '../../config/demo.js';
 import '../../styles/auth.css';

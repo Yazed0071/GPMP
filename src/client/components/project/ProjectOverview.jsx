@@ -1,11 +1,3 @@
-// ProjectOverview: everything about one group's project on one page (FR-3, FR-4) - used by
-// My Project (students) and the group detail page (staff). It shows the project banner,
-// proposal, showcase, documents, team, supervision and upcoming events, and only the
-// buttons the current user may use (group.permissions comes from the backend).
-//
-// Props:
-//   group      object    the group detail from GET /api/groups/:id
-//   onChanged  function  reload the group after any change
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import Card from '../common/Card.jsx';
@@ -17,6 +9,7 @@ import ProjectForm from './ProjectForm.jsx';
 import ProposalSection from './ProposalSection.jsx';
 import ProjectStatusCard from './ProjectStatusCard.jsx';
 import SupervisionCard from './SupervisionCard.jsx';
+import { getExaminers } from '../../utils/examiners.js';
 import TeamCard from './TeamCard.jsx';
 import RecentDocumentsCard from './RecentDocumentsCard.jsx';
 import UpcomingEventsCard from './UpcomingEventsCard.jsx';
@@ -118,7 +111,7 @@ export default function ProjectOverview({ group, onChanged }) {
             />
           )}
 
-          {/* FR-18: the students add the showcase once the project is completed */}
+          {/* the students add the showcase once the project is completed */}
           {isFinished && permissions.canEditShowcase && (
             <ShowcaseEditor key={project.id} project={project} onSaved={onChanged} />
           )}
@@ -139,7 +132,7 @@ export default function ProjectOverview({ group, onChanged }) {
           )}
           <SupervisionCard
             supervisor={group.supervisor}
-            examiner={group.examiner}
+            examiners={getExaminers(group)}
             canChooseSupervisor={permissions.canChooseSupervisor}
           />
           <TeamCard members={group.members} />

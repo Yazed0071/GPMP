@@ -1,5 +1,3 @@
-// Routes for /api/feedback: structured feedback on submissions (FR-11, UC13).
-
 import { Router } from 'express';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { listFeedback, createFeedback, updateFeedback } from '../controllers/feedback.controller.js';

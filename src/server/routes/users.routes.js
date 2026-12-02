@@ -1,5 +1,3 @@
-// Routes for /api/users: account management. Only administrators may use them (FR-2).
-
 import { Router } from 'express';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import {

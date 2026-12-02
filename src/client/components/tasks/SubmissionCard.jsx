@@ -1,13 +1,3 @@
-// SubmissionCard: one submission in a task's history (UC5) - who submitted and when,
-// the notes, the link, the attached files (with download buttons) and the feedback (UC13).
-// The supervisor can give feedback here, and the author of feedback can edit it.
-//
-// Props:
-//   submission       object    from GET /api/tasks/:id (with files and feedback)
-//   isLatest         boolean   true for the newest submission (highlighted)
-//   canGiveFeedback  boolean   true for the group's supervisor or an admin
-//   currentUserId    number    the logged-in user's id (to find their own feedback)
-//   onChanged        function  called after feedback was saved (to reload the task)
 import { useState } from 'react';
 import Avatar from '../common/Avatar.jsx';
 import Icon from '../common/Icon.jsx';
@@ -101,7 +91,7 @@ export default function SubmissionCard({ submission, isLatest, canGiveFeedback, 
         </ul>
       )}
 
-      {/* Feedback on this submission (FR-11) */}
+      {/* Feedback on this submission */}
       {submission.feedback.map((item) =>
         editingId === item.id ? (
           <div key={item.id} className="task-feedback-editor">

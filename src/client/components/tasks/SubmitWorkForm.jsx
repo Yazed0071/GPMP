@@ -1,13 +1,7 @@
-// SubmitWorkForm: lets a student submit their work for a task (UC5 Submit Tasks).
-// The student attaches up to 5 files (drag and drop or browse) and/or a link, plus optional notes.
-// After submitting, the task becomes "Submitted" and the supervisor is notified.
-//
-// Props:
-//   task         object    the task being submitted (uses id and dueDate)
-//   onSubmitted  function  called after a successful submission (e.g. to reload the page)
 import { useState } from 'react';
 import FileDrop from '../common/FileDrop.jsx';
 import FormField from '../common/FormField.jsx';
+import EmailOptions from '../common/EmailOptions.jsx';
 import Icon from '../common/Icon.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { createSubmission } from '../../api/submissions.js';
@@ -16,6 +10,7 @@ import { isOverdue } from '../../utils/format.js';
 import { isWebLink } from '../../utils/validation.js';
 import { useSavedDraft } from '../../hooks/useSavedDraft.js';
 import { downloadDraftFile } from '../../api/drafts.js';
+import { emailPayload, emailResultMessage } from '../../utils/emailOptions.js';
 
 export default function SubmitWorkForm({ task, onSubmitted }) {
   const toast = useToast();
@@ -25,6 +20,7 @@ export default function SubmitWorkForm({ task, onSubmitted }) {
   const [error, setError] = useState('');
   const [sourceError, setSourceError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [emailChoice, setEmailChoice] = useState('none');
   const [savedFiles, setSavedFiles] = useState([]);
   const draft = useSavedDraft('submission', task.id, (data, saved) => {
     setSource(data?.source || '');
@@ -40,6 +36,7 @@ export default function SubmitWorkForm({ task, onSubmitted }) {
       const saved = await draft.save({ source, notes }, files, savedFiles.map((file) => file.id));
       setSavedFiles(saved.files || []);
       setFiles([]);
+      setEmailChoice('none');
       toast.success('Submission draft and attachments saved.');
     } catch (err) {
       setError(err.message);
@@ -56,6 +53,7 @@ export default function SubmitWorkForm({ task, onSubmitted }) {
       setSavedFiles([]);
       setSource('');
       setNotes('');
+      setEmailChoice('none');
       setError('');
     } catch (err) {
       setError(err.message);
@@ -82,7 +80,7 @@ export default function SubmitWorkForm({ task, onSubmitted }) {
     setError('');
     setSourceError('');
 
-    // Same checks as the backend (UC5)
+    // Same checks as the backend
     if (files.length + savedFiles.length === 0 && !source.trim()) {
       setError('Please attach a file or add a link.');
       return;
@@ -94,17 +92,20 @@ export default function SubmitWorkForm({ task, onSubmitted }) {
 
     setSaving(true);
     try {
-      await createSubmission({ taskId: task.id, files, source, notes, ...draft.publishFields,
-        retainFileIds: savedFiles.map((file) => file.id) });
+      const saved = await createSubmission({ taskId: task.id, files, source, notes, ...draft.publishFields,
+        retainFileIds: savedFiles.map((file) => file.id), ...emailPayload(emailChoice) });
       draft.published();
       setSavedFiles([]);
       toast.success('Your work was submitted. Your supervisor has been notified.');
       setFiles([]);
       setSource('');
       setNotes('');
+      setEmailChoice('none');
+      const emailMessage = emailResultMessage(saved.emailAnnouncement);
+      if (emailMessage) toast.info(emailMessage);
       onSubmitted?.();
     } catch (err) {
-      // A connection problem gives "Cannot reach the server... try again" (UC4 exceptional flow).
+      // A connection problem gives "Cannot reach the server... try again".
       // The chosen files stay in the form, so the student can simply press Submit again.
       setError(err.message);
     } finally {
@@ -179,6 +180,9 @@ export default function SubmitWorkForm({ task, onSubmitted }) {
         onChange={(e) => setNotes(e.target.value)}
         disabled={saving}
       />
+
+      <EmailOptions role="Student" value={emailChoice} onChange={setEmailChoice} disabled={saving}
+        idPrefix="submission-email" />
 
       <div className="form-actions">
         <button type="button" className="btn btn-secondary" onClick={saveForLater}>Save draft</button>

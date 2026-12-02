@@ -10,6 +10,7 @@ This part of GPMP covers how people get into GPMP and how their accounts are man
 | Log out | UC3 | – (the browser forgets the token) | user menu in the Navbar |
 | Role-based access | FR-2 | `requireRole(...)` on every route | `ProtectedRoute` + `config/roles.js` |
 | User management (Administrators) | FR-1, FR-2 | `/api/users` | `/users` (UsersPage) |
+| Protected owner account | Owner protection | Read-only `isOwner`, stored in singleton `app_owner` | Hidden from `/users`; manages their own account through Profile |
 | My profile + change password | FR-1, NFR-10 | `/api/profile`, `/api/auth/change-password` | `/profile` (ProfilePage) |
 
 Passwords are stored only as **bcrypt hashes** (cost 10, NFR-10). Reset links are stored only as a
@@ -48,6 +49,7 @@ All demo accounts use the password **Gpmp@2026** (see [server.md](../server.md),
 | --- | --- | --- |
 | Password changes and resets | `assertValidNewPassword` (backend), default `passwordPolicy.js` validation (frontend) | at least 8 characters, at least one letter and one number, at most 72 characters |
 | Initial password when an administrator adds a user | `createUser` and the Add User form | strength checks are bypassed; a nonblank string of at most 72 UTF-8 bytes is still required, with matching confirmation in the form |
+| Owner account | `app_owner`, user-management checks and database guards | retains Administrator access; omitted from all Users list responses and counts, including the owner's own view. Cannot be deactivated, demoted or deleted. Other admins cannot edit its details, reset its password or unlock it. The owner can manage their own profile and password; normal password recovery remains available. Ownership cannot be changed through the API. |
 | Account lock (UC1) | `auth.controller.js` | 5 wrong passwords in a row lock the account for 15 minutes; the counter starts again after the lock; a successful login, a password reset, an admin "set password" or "unlock" clears it |
 | Reset link (UC2) | `auth.controller.js` | random 32-byte token (64 hex characters), valid for 30 minutes, usable once |
 | Rate limit (NFR-8) | `loginLimiter` on `/login`, `/forgot-password`, `/reset-password` | 20 **failed** requests per 15 minutes per IP address → 429 |
@@ -228,7 +230,7 @@ The `req.user` fields + `createdAt` + the details of the role:
 
 | Role | Extra fields |
 | --- | --- |
-| Student | `major`, `gpa`, `groupName`, `supervisorName`, `examinerName`, `projectTitle`, `projectStatus` |
+| Student | `major`, `gpa`, `groupName`, `supervisorName`, `examiners`, `examinerName`, `projectTitle`, `projectStatus` |
 | Supervisor | `department`, `numberOfGroups` (maximum), `isAvailable`, `groupCount`, `currentGroups` |
 | Examiner | `department`, `groupCount`, `currentGroups` |
 | Administrator | `department` |
@@ -265,7 +267,7 @@ Password changes use `POST /api/auth/change-password`.
   (passwords are never shown; the page says to look in the README).
   The "Forgot password?" links pass the typed email to the next page (`location.state.email`).
 - **ForgotPasswordPage**: email → "Check your email" message. In development without SMTP (on the same
-  computer) the `devResetLink` is shown as a link. "I remember my password — back to sign in" covers the UC2 alternative flow.
+  computer) the `devResetLink` is shown as a link. "I remember my password - back to sign in" covers the UC2 alternative flow.
 - **ResetPasswordPage** (`/reset-password?token=`): new password + confirmation with the live rules.
   Success → toast + `/login`. A missing/expired link shows a "Request a new link" button.
 - **UsersPage** (`/users`, Administrator): 4 stat cards, role tabs with counts, search and status filter

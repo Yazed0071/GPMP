@@ -1,6 +1,4 @@
 // The default password rule, checked in the browser for instant feedback.
-// It is the same rule the backend enforces: at least 8 characters with at least one letter
-// and one number. (The backend checks again, so this is only for a friendlier form.)
 
 export const PASSWORD_RULE_MESSAGE =
   'Password must be at least 8 characters and contain at least one letter and one number.';
@@ -16,10 +14,8 @@ export function isStrongPassword(password) {
   return PASSWORD_CHECKS.every((check) => check.test(password || ''));
 }
 
-/**
- * Checks a "new password" + "confirm password" pair.
- * Returns an object of field errors, e.g. { confirm: 'The passwords do not match.' } ({} = all good).
- */
+/* Checks a "new password" + "confirm password" pair.
+ * Returns an object of field errors, e.g. { confirm: 'The passwords do not match.' } ({} = all good). */
 export function checkNewPassword(password, confirm, { requireStrength = true } = {}) {
   const errors = {};
   if (requireStrength) {
@@ -40,11 +36,9 @@ export function checkNewPassword(password, confirm, { requireStrength = true } =
 // Letters and digits that are easy to read aloud (no l/I/1 or O/0 look-alikes)
 const PASSWORD_ALPHABET = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
-/**
- * Creates a random password that follows the rule (used by administrators).
+/* Creates a random password that follows the rule (used by administrators).
  * crypto.getRandomValues gives secure random numbers; we try again in the rare case
- * that the result has no letter or no digit.
- */
+ * that the result has no letter or no digit. */
 export function generatePassword(length = 12) {
   let password = '';
   do {

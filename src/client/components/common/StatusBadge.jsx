@@ -1,17 +1,3 @@
-// StatusBadge: a small colored label for a status, e.g. "In Progress", "Approved", "High".
-// Every status value used in the database has a fixed color, so the same status always
-// looks the same on every page.
-//
-// Props:
-//   status     string  the status text, e.g. "Pending Supervisor" (required)
-//   children   node    optional label to show instead of the status text
-//   dot        boolean true = show a small colored dot before the text
-//   className  string  extra CSS classes
-//
-// Example: <StatusBadge status={task.status} />
-//
-// Also exported: statusColor(status) -> "green" | "amber" | ... (to color other things alike)
-
 const STATUS_COLORS = {
   // Project status
   Proposed: 'blue',

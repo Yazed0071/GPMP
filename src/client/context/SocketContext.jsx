@@ -1,10 +1,3 @@
-// SocketContext: keeps ONE real-time connection (Socket.IO) to the backend while the user is
-// logged in. The backend pushes events such as new chat messages and notifications.
-//
-// Usage:
-//   const socket = useSocket();                    // the socket, or null when not connected
-//   useSocketEvent('notification:new', (n) => { ... });   // listen to an event
-//   const connected = useSocketStatus();           // true / false (e.g. to show "offline")
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
 import { getToken } from '../api/client.js';
@@ -46,19 +39,14 @@ export function SocketProvider({ children }) {
   );
 }
 
-// Returns the Socket.IO socket, or null while logged out / not yet created
 export function useSocket() {
   return useContext(SocketContext).socket;
 }
 
-// Returns true while the real-time connection is up
 export function useSocketStatus() {
   return useContext(SocketContext).connected;
 }
 
-// Runs `handler(data)` every time the server sends `event`.
-// The listener is removed automatically when the component unmounts.
-// The handler always sees the latest props/state (no need to list dependencies).
 export function useSocketEvent(event, handler) {
   const socket = useSocket();
   const handlerRef = useRef(handler);

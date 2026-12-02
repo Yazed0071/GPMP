@@ -1,8 +1,3 @@
-// UpcomingEventsCard: the next events of the group's calendar and the academic calendar (FR-13).
-//
-// Props:
-//   events   array   [{ id, title, type, eventDate, location, isShared }]
-//   groupId  number  used for the link to the Calendar page
 import { Link } from 'react-router-dom';
 import Card from '../common/Card.jsx';
 import EmptyState from '../common/EmptyState.jsx';

@@ -1,7 +1,3 @@
-// AnnouncementsPage: important updates from supervisors and the administration (FR-12, UC7, UI fig 44).
-// Everyone sees the announcements meant for them, can search them and filter by audience.
-// Supervisors and administrators publish new ones (everyone in the audience is notified and
-// emailed - UC8); the publisher or an administrator can edit or delete them.
 import { useState } from 'react';
 import PageHeader from '../components/common/PageHeader.jsx';
 import Loading from '../components/common/Loading.jsx';

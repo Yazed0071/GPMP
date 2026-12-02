@@ -47,6 +47,8 @@ try {
   const supervisor = await insert('INSERT INTO supervisor (UserID) VALUES (?)', [supervisorUser]);
   const examinerUser = await user('examiner', 'Examiner');
   const examiner = await insert('INSERT INTO examiner (UserID) VALUES (?)', [examinerUser]);
+  const administratorUser = await user('administrator', 'Administrator');
+  await insert('INSERT INTO admin (UserID) VALUES (?)', [administratorUser]);
   const groupId = await insert(
     'INSERT INTO project_group (GroupName, SupervisorID, ExaminerID) VALUES (?, ?, ?)', ['Team A', supervisor, examiner]
   );
@@ -58,28 +60,39 @@ try {
   };
   const studentUser = await student('student', groupId);
   await student('reject', groupId);
-  await student('inactive', groupId, false);
-  await student('outsider', otherGroupId);
+  const inactiveUser = await student('inactive', groupId, false);
+  const outsiderUser = await student('outsider', otherGroupId);
 
   ({ pool } = await import('../src/server/config/db.js'));
   const { signToken } = await import('../src/server/middleware/auth.js');
   const { errorHandler } = await import('../src/server/middleware/errorHandler.js');
   const { default: routes } = await import('../src/server/routes/events.routes.js');
+  const { default: announcementRoutes } = await import('../src/server/routes/announcements.routes.js');
+  const { default: attendanceRoutes } = await import('../src/server/routes/attendance.routes.js');
+  const { default: dashboardRoutes } = await import('../src/server/routes/dashboard.routes.js');
+  const { default: groupRoutes } = await import('../src/server/routes/groups.routes.js');
+  const { readEmailOptions, sendOptionalUpdateEmail } = await import('../src/server/services/optionalUpdateEmail.js');
   const { runReminders } = await import('../src/server/services/reminders.js');
-  const app = express().use(express.json()).use('/api/events', routes).use(errorHandler);
+  const app = express().use(express.json())
+    .use('/api/events', routes).use('/api/announcements', announcementRoutes)
+    .use('/api/attendance', attendanceRoutes).use('/api/dashboard', dashboardRoutes)
+    .use('/api/groups', groupRoutes).use(errorHandler);
   server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
 
   const event = { title: 'Project milestone', type: 'Deadline', groupId, eventDate: new Date(Date.now() + 3600000).toISOString() };
-  async function request(userId, payload, status, id) {
-    const response = await fetch(`http://127.0.0.1:${server.address().port}/api/events${id ? `/${id}` : ''}`, {
-      method: id ? 'PUT' : 'POST',
+  async function call(userId, resource, status, method = 'GET', payload) {
+    const response = await fetch(`http://127.0.0.1:${server.address().port}/api/${resource}`, {
+      method,
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${signToken({ id: userId })}` },
       body: JSON.stringify(payload), signal: AbortSignal.timeout(10000),
     });
     const result = await response.json();
     assert.equal(response.status, status, JSON.stringify(result));
     return result;
+  }
+  function request(userId, payload, status, id, resource = 'events') {
+    return call(userId, id ? `${resource}/${id}` : resource, status, id ? 'PUT' : 'POST', payload);
   }
 
   const defaultEvent = await request(supervisorUser, event, 201);
@@ -88,7 +101,9 @@ try {
   await request(supervisorUser, { ...event, groupId: otherGroupId, sendEmailAnnouncement: true }, 403);
   await request(supervisorUser, { ...event, groupId: null, sendEmailAnnouncement: true }, 403);
   await request(supervisorUser, { ...event, type: 'Academic', sendEmailAnnouncement: true }, 400);
-  await request(studentUser, { ...event, type: 'Meeting', sendEmailAnnouncement: true }, 403);
+  await request(studentUser, { ...event, type: 'Meeting', sendEmailAnnouncement: true }, 400);
+  await request(studentUser, { ...event, type: 'Meeting', sendEmailAnnouncement: true, emailAudience: ['members', 'members-supervisor'] }, 400);
+  await request(studentUser, { ...event, sendEmailAnnouncement: true, emailAudience: 'members' }, 403);
   await request(examinerUser, { ...event, sendEmailAnnouncement: true }, 403);
   assert.deepEqual(deliveries, []);
   assert.equal((await sql('SELECT COUNT(*) AS count FROM important_date'))[0].count, 1);
@@ -97,8 +112,8 @@ try {
     ...event, title: 'Submit by Friday', location: 'Room 3', description: 'Bring the signed form.', sendEmailAnnouncement: true,
     recipient: 'spoofed@example.test',
   }, 201);
-  assert.deepEqual(deadline.emailAnnouncement, { sent: 1, failed: 1, skipped: 0 });
-  assert.deepEqual(deliveries.map((mail) => mail.to).sort(), ['reject@example.test', 'student@example.test']);
+  assert.deepEqual(deadline.emailAnnouncement, { sent: 2, failed: 1, skipped: 0 });
+  assert.deepEqual(deliveries.map((mail) => mail.to).sort(), ['reject@example.test', 'student@example.test', 'supervisor@example.test']);
   for (const mail of deliveries) {
     assert.match(mail.subject, /Submit by Friday/);
     assert.match(mail.text, /Team A[\s\S]*Room 3[\s\S]*Bring the signed form/);
@@ -109,15 +124,117 @@ try {
   await request(supervisorUser, { sendEmailAnnouncement: true }, 400, deadline.id);
   await request(supervisorUser, { eventDate: new Date(Date.now() + 7200000).toISOString() }, 200, deadline.id);
   await runReminders();
-  assert.equal(deliveries.length, 2);
+  assert.equal(deliveries.length, 3);
 
   deliveries.length = 0;
   const presentation = await request(supervisorUser, { ...event, type: 'Presentation', sendEmailAnnouncement: true }, 201);
-  assert.deepEqual(presentation.emailAnnouncement, { sent: 2, failed: 1, skipped: 0 });
-  assert.deepEqual(deliveries.map((mail) => mail.to).sort(), ['examiner@example.test', 'reject@example.test', 'student@example.test']);
+  assert.deepEqual(presentation.emailAnnouncement, { sent: 3, failed: 1, skipped: 0 });
+  assert.deepEqual(deliveries.map((mail) => mail.to).sort(), ['examiner@example.test', 'reject@example.test', 'student@example.test', 'supervisor@example.test']);
+
+  const meeting = { ...event, type: 'Meeting', sendEmailAnnouncement: true };
+  deliveries.length = 0;
+  const membersMeeting = await request(studentUser, { ...meeting, emailAudience: 'members', recipientIds: [examinerUser] }, 201);
+  assert.deepEqual(membersMeeting.emailAnnouncement, { sent: 1, failed: 1, skipped: 0 });
+  assert.deepEqual(deliveries.map((mail) => mail.to).sort(), ['reject@example.test', 'student@example.test']);
+  deliveries.length = 0;
+  const jointMeeting = await request(studentUser, { ...meeting, emailAudience: 'members-supervisor' }, 201);
+  assert.deepEqual(jointMeeting.emailAnnouncement, { sent: 2, failed: 1, skipped: 0 });
+  assert.deepEqual(deliveries.map((mail) => mail.to).sort(), ['reject@example.test', 'student@example.test', 'supervisor@example.test']);
+  await runReminders();
+  assert.equal(deliveries.length, 3);
+  assert.equal((await sql('SELECT COUNT(*) AS count FROM notification WHERE UserID = ?', [administratorUser]))[0].count, 0);
+
+  deliveries.length = 0;
+  const shared = await request(administratorUser, { ...event, groupId: null, type: 'Academic', sendEmailAnnouncement: true }, 201);
+  assert.deepEqual(shared.emailAnnouncement, { sent: 5, failed: 1, skipped: 0 });
+  assert.deepEqual(deliveries.map((mail) => mail.to).sort(), [
+    'administrator@example.test', 'examiner@example.test', 'outsider@example.test', 'reject@example.test', 'student@example.test', 'supervisor@example.test',
+  ]);
+
+  deliveries.length = 0;
+  const announcement = { title: 'Project update', content: 'Room changed', targetRole: 'Student', groupId };
+  const published = await request(supervisorUser, announcement, 201, null, 'announcements');
+  const edited = await request(supervisorUser, { ...announcement, title: 'No automatic email' }, 200, published.id, 'announcements');
+  assert.equal(edited.emailAnnouncement, undefined);
+  assert.deepEqual(deliveries, []);
+  const sentEdit = await request(supervisorUser, {
+    ...announcement, title: 'Email the selected audience', sendEmailAnnouncement: true,
+  }, 200, published.id, 'announcements');
+  assert.deepEqual(sentEdit.emailAnnouncement, { sent: 2, failed: 1, skipped: 0 });
+  assert.deepEqual(deliveries.map((mail) => mail.to).sort(), ['reject@example.test', 'student@example.test', 'supervisor@example.test']);
+  assert.match(deliveries[0].subject, /Updated announcement/);
+
+  const adminGroupEvent = await request(administratorUser, { ...event, title: 'Admin group deadline' }, 201);
+  const startedMeeting = { ...event, type: 'Meeting', eventDate: new Date(Date.now() - 10000).toISOString() };
+  const publicStarted = await request(administratorUser, { ...startedMeeting, title: 'Admin group meeting' }, 201);
+  const privateStarted = await request(studentUser, { ...startedMeeting, title: 'Group members meeting' }, 201);
+
+  const adminCalendar = await call(administratorUser, `events?groupId=${groupId}`, 200);
+  assert.deepEqual(adminCalendar.map(({ id }) => id).sort(), [adminGroupEvent.id, publicStarted.id, shared.id].sort());
+  const adminConflicts = await call(administratorUser, `events/conflicts?groupId=${groupId}&eventDate=${encodeURIComponent(event.eventDate)}`, 200);
+  assert.deepEqual(adminConflicts.conflicts.map(({ id }) => id), [adminGroupEvent.id]);
+  for (const privateEvent of [membersMeeting, presentation]) {
+    const path = `events/${privateEvent.id}`;
+    await call(administratorUser, path, 404);
+    await call(administratorUser, path, 404, 'PUT', { title: 'Hidden edit' });
+    await call(administratorUser, path, 404, 'DELETE');
+    await call(supervisorUser, path, 200);
+    await call(examinerUser, path, 200);
+    await call(outsiderUser, path, 403);
+  }
+  assert.equal((await call(administratorUser, `events/${adminGroupEvent.id}`, 200)).id, adminGroupEvent.id);
+  const adminDashboard = await call(administratorUser, 'dashboard', 200);
+  assert.ok(adminDashboard.upcoming.some(({ id }) => id === shared.id));
+  assert.ok(adminDashboard.upcoming.every(({ id }) => ![deadline.id, presentation.id, membersMeeting.id, jointMeeting.id].includes(id)));
+  assert.ok(adminDashboard.recentActivity.some(({ id }) => id === `event-${adminGroupEvent.id}`));
+  assert.ok(adminDashboard.recentActivity.every(({ id }) => ![deadline, presentation, membersMeeting, jointMeeting, privateStarted].some((item) => id === `event-${item.id}`)));
+  const adminGroup = await call(administratorUser, `groups/${groupId}`, 200);
+  assert.deepEqual(adminGroup.upcomingEvents.map(({ id }) => id).sort(), [adminGroupEvent.id, shared.id].sort());
+
+  const adminSessions = await call(administratorUser, `attendance/sessions?groupId=${groupId}`, 200);
+  assert.deepEqual(adminSessions.map(({ id }) => id), [publicStarted.id]);
+  const privateSessionPath = `attendance/sessions/${privateStarted.id}`;
+  await call(administratorUser, privateSessionPath, 404);
+  await call(administratorUser, privateSessionPath, 404, 'PUT', { records: [] });
+  const session = await call(supervisorUser, privateSessionPath, 200);
+  await call(supervisorUser, privateSessionPath, 200, 'PUT', {
+    records: [{ studentId: session.students.find(({ userId }) => userId === studentUser).studentId, status: 'Present' }],
+  });
+  const adminSummary = await call(administratorUser, `attendance/summary?groupId=${groupId}`, 200);
+  assert.ok(adminSummary.every(({ sessions, present }) => sessions === 1 && present === 0));
+  const supervisorSummary = await call(supervisorUser, `attendance/summary?groupId=${groupId}`, 200);
+  assert.ok(supervisorSummary.some(({ userId, sessions, present }) => userId === studentUser && sessions === 2 && present === 1));
+
+  await sql('DELETE FROM `user` WHERE UserID = ?', [studentUser]);
+  const [orphaned] = await sql('SELECT CreatedByUserID, IsGroupPrivate FROM important_date WHERE DeadlineID = ?', [membersMeeting.id]);
+  assert.deepEqual(orphaned, { CreatedByUserID: null, IsGroupPrivate: 1 });
+  await call(administratorUser, `events/${membersMeeting.id}`, 404);
+  await call(supervisorUser, `events/${membersMeeting.id}`, 200);
+
+  deliveries.length = 0;
+  const soloMeeting = await request(outsiderUser, { ...meeting, groupId: otherGroupId, emailAudience: 'members' }, 201);
+  assert.deepEqual(soloMeeting.emailAnnouncement, { sent: 1, failed: 0, skipped: 0 });
+  assert.deepEqual(deliveries.map((mail) => mail.to), ['outsider@example.test']);
+  deliveries.length = 0;
+  const staleMembership = await sendOptionalUpdateEmail({
+    actor: { id: studentUser, role: 'Student' }, choice: { enabled: true, audience: 'members' }, groupId,
+    recipientIds: [administratorUser], subject: 'Stale membership', text: 'No eligible audience.',
+  });
+  assert.deepEqual(staleMembership, { sent: 0, failed: 0, skipped: 0 });
+  assert.deepEqual(deliveries, []);
+  const senderCopy = await sendOptionalUpdateEmail({
+    actor: { id: administratorUser, role: 'Administrator' }, choice: { enabled: true },
+    recipientIds: [administratorUser, String(administratorUser), inactiveUser], subject: 'Sender copy', text: 'Send once.',
+  });
+  assert.deepEqual(senderCopy, { sent: 1, failed: 0, skipped: 1 });
+  assert.deepEqual(deliveries.map((mail) => mail.to), ['administrator@example.test']);
+
+  assert.deepEqual(readEmailOptions({
+    body: { sendEmailAnnouncement: 'true', emailAudience: 'members' }, user: { role: 'Student' }, is: () => true,
+  }), { enabled: true, audience: 'members' });
   assert.deepEqual(await sql('SELECT EmailDeliveryID FROM notification_email_delivery'), []);
   assert.ok((await sql('SELECT COUNT(*) AS count FROM notification'))[0].count > 0);
-  console.log('Calendar opt-in email, group audience, delivery failure and in-app reminders checks passed.');
+  console.log('Calendar privacy, attendance, opt-in email, and in-app reminders checks passed.');
 } finally {
   nodemailer.createTransport = originalTransport;
   if (server) {

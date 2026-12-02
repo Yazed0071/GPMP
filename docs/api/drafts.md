@@ -38,10 +38,9 @@ Drafts never enter the published task/submission lists, progress totals, feedbac
 
 ## Notification email delivery
 
-GPMP delivers project notifications in the app. Password resets and calendar announcements that
-supervisors explicitly send go directly through the configured SMTP service. The legacy
-`notification_email_delivery` table retains prior delivery records for reference. Current in-app
-notifications, password resets and calendar announcements create no outbox rows.
+GPMP delivers project notifications in the app. Password resets and explicitly requested update
+emails go directly through the configured SMTP service. The legacy `notification_email_delivery`
+table retains prior delivery records for reference. Current email paths create no outbox rows.
 
 ## Verification
 
@@ -55,7 +54,7 @@ draft permissions, conflicts, attachments and publishing, then runs the existing
 and legacy email entry points leave queued records untouched. The test makes no SMTP connections.
 
 With the same database setting, `node scripts/event-email-announcement-test.js` uses a stub transport
-to check supervisor opt-in, group recipients, partial failure, and in-app reminders.
+to check opt-in for Calendar and Announcements, authorized audiences, partial failure, and in-app reminders.
 
 `UPLOAD_DIR` optionally changes the upload location; normal installations continue using `uploads/`.
 Include that directory in backups when configured.

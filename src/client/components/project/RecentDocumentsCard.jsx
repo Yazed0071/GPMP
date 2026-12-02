@@ -1,8 +1,3 @@
-// RecentDocumentsCard: the 5 newest files of a group with a download button (FR-4, FR-16).
-//
-// Props:
-//   documents  array   [{ id, name, category, version, size, uploadedAt, uploadedBy }]
-//   groupId    number  used for the "View all" link to the Documents page
 import { Link } from 'react-router-dom';
 import Card from '../common/Card.jsx';
 import EmptyState from '../common/EmptyState.jsx';

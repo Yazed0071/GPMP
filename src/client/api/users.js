@@ -1,4 +1,3 @@
-// API functions for user management (Administrators only, FR-1, FR-2).
 import { api } from './client.js';
 
 // List users. Optional filters: { role, search, active: 'true' | 'false' }

@@ -1,8 +1,3 @@
-// Roles and permissions (FR-2): which role sees which sidebar link and can open which page.
-// Buttons inside pages mostly follow the `permissions` object (or canEdit / canDelete flags)
-// sent by the server; the small helpers at the bottom cover the simple role checks.
-// The backend checks every rule again, so these rules only decide what the interface shows.
-
 export const ROLES = {
   STUDENT: 'Student',
   SUPERVISOR: 'Supervisor',
@@ -24,7 +19,7 @@ export const NAV = [
       { to: '/dashboard', label: 'Dashboard', icon: 'dashboard', roles: ALL_ROLES },
       { to: '/project', label: 'My Project', icon: 'project', roles: [STUDENT] },
       { to: '/groups', label: 'Groups', icon: 'users', roles: STAFF_ROLES },
-      { to: '/chat', label: 'Chat', icon: 'chat', roles: [STUDENT, SUPERVISOR, EXAMINER] },
+      { to: '/chat', label: 'Chat', icon: 'chat', roles: [STUDENT, SUPERVISOR] },
       { to: '/calendar', label: 'Calendar', icon: 'calendar', roles: ALL_ROLES },
       { to: '/announcements', label: 'Announcements', icon: 'megaphone', roles: ALL_ROLES },
     ],
@@ -69,7 +64,7 @@ export const ROUTE_ROLES = {
   '/documents': ALL_ROLES,
   '/calendar': ALL_ROLES,
   '/attendance': [STUDENT, SUPERVISOR, ADMIN],
-  '/chat': [STUDENT, SUPERVISOR, EXAMINER],
+  '/chat': [STUDENT, SUPERVISOR],
   '/announcements': ALL_ROLES,
   '/notifications': ALL_ROLES,
   '/resources': ALL_ROLES,
@@ -107,11 +102,10 @@ export const isStudent = (role) => role === STUDENT;
 export const isExaminer = (role) => role === EXAMINER;
 export const isAdmin = (role) => role === ADMIN;
 
-// FR-12 / UC7: supervisors and administrators post announcements
+// supervisors and administrators post announcements
 export const canPostAnnouncements = (role) => role === SUPERVISOR || role === ADMIN;
 
-// FR-15 / UC14: supervisors record attendance (administrators may correct records)
+// supervisors record attendance (administrators may correct records)
 export const canTakeAttendance = (role) => role === SUPERVISOR || role === ADMIN;
 
-// FR-9 / FR-10: group chat (students + supervisor) and staff chat (supervisor + examiner)
-export const canUseChat = (role) => role === STUDENT || role === SUPERVISOR || role === EXAMINER;
+export const canUseChat = (role) => role === STUDENT || role === SUPERVISOR;

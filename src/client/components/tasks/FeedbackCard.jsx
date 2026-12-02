@@ -1,10 +1,3 @@
-// FeedbackCard: shows one piece of structured feedback (FR-11): the decision, strengths,
-// improvements and comments, who gave it and when. The author can switch it into edit mode.
-//
-// Props:
-//   feedback  object    { id, decision, strengths, improvements, comments, givenBy, createdAt, isEdited }
-//   canEdit   boolean   true = show the Edit button (only for the feedback's author)
-//   onEdit    function  called when Edit is clicked
 import Avatar from '../common/Avatar.jsx';
 import Icon from '../common/Icon.jsx';
 import StatusBadge from '../common/StatusBadge.jsx';

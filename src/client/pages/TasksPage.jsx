@@ -1,9 +1,3 @@
-// TasksPage: tasks, milestones and progress of a group (FR-14, UC15, UI fig 46 "Tasks & Progress").
-// - Students always see their own group; staff choose a group (kept in the URL as ?groupId=).
-// - Top: overall progress (ring + counts) and the milestone timeline.
-// - Below: filter tabs and a board with the columns To Do / In Progress / Submitted / Completed.
-// - Students, the group's supervisor and admins can add tasks ("New task"); examiners only view.
-// - An archived project (FR-8) is read-only: only an administrator can still add tasks.
 import { useState } from 'react';
 import PageHeader from '../components/common/PageHeader.jsx';
 import GroupSelect from '../components/common/GroupSelect.jsx';
@@ -34,7 +28,7 @@ export default function TasksPage() {
   const [paramGroupId, setGroupId] = useGroupParam();
   const groupId = student ? user.groupId : paramGroupId;
 
-  // An archived project is kept as it is (FR-8): only an administrator may still change it
+  // An archived project is kept as it is: only an administrator may still change it
   const { groups } = useMyGroups();
   const isArchived =
     !isAdmin(user.role) && groups.find((group) => group.id === groupId)?.projectStatus === 'Archived';
@@ -55,7 +49,7 @@ export default function TasksPage() {
     if (groupId && ['Task', 'Feedback'].includes(notification.type)) reloadAll();
   });
 
-  // Examiners only view tasks (UC15 is for supervisors; students may plan their own team's work)
+  // Examiners only view tasks
   const canAddTasks = Boolean(groupId) && !isExaminer(user.role) && !isArchived;
 
   const header = (

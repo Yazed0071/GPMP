@@ -1,6 +1,3 @@
-// GroupDetailPage: one group for supervisors, examiners and administrators (FR-4, UC10).
-// Shows the same project overview as My Project, quick links to the group's other pages,
-// the status / archive actions (supervisor, admin) and the admin's Edit / Delete buttons.
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import PageHeader from '../components/common/PageHeader.jsx';

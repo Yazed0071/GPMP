@@ -1,4 +1,3 @@
-// API functions for the public project posters wall. Backend: /api/posters
 import { api } from './client.js';
 
 // params: { search?, year? } -> { posters: [...], years: ['2026-2027', ...] } (works signed out too)

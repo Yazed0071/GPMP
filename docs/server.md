@@ -96,7 +96,7 @@ Route mount points (all in `app.js`):
   Every primary key is returned as `id`. Convert TINYINT flags with `toBool()` (or `!!value`).
 - Dates: the DB session runs in UTC. DATETIME columns come back as JS `Date` objects and are sent as
   ISO strings (`"2026-10-05T07:00:00.000Z"`). DATE columns (`DueDate`, `ProposalDeadline`,
-  `SubmissionDeadline`) come back as `'YYYY-MM-DD'` strings. Clients send DATETIMEs as ISO strings —
+  `SubmissionDeadline`) come back as `'YYYY-MM-DD'` strings. Clients send DATETIMEs as ISO strings -
   convert with `new Date(value)` before saving; DATEs as `'YYYY-MM-DD'`.
 - Always use `?` placeholders. Never concatenate user input into SQL.
 - DECIMAL values (GPA, `SUM()`) come back as numbers (`decimalNumbers: true`). `COUNT(*)` is a number.
@@ -106,7 +106,7 @@ Route mount points (all in `app.js`):
 ## 4. Login tokens (JWT)
 
 - Header: `Authorization: Bearer <token>`.
-- **Payload: `{ id, role, v }`** — `id` is the user's `UserID`, `v` is the user's `TokenVersion`.
+- **Payload: `{ id, role, v }`** - `id` is the user's `UserID`, `v` is the user's `TokenVersion`.
   Signed with `JWT_SECRET`, expires after `JWT_EXPIRES_IN` (default `1d`).
 - Create tokens with `signToken(user)` from `middleware/auth.js` (the login endpoint uses it), passing the
   object from `loadUserContext` (it carries `tokenVersion`):
@@ -129,7 +129,7 @@ res.json({ token, user: toPublicUser(user) }); // toPublicUser leaves out tokenV
 
 ## 5. How to add a route (example)
 
-`src/server/routes/tasks.routes.js` — only wiring:
+`src/server/routes/tasks.routes.js` - only wiring:
 
 ```js
 // Routes for /api/tasks: list, view, create, update and delete tasks.
@@ -149,7 +149,7 @@ router.delete('/:id', requireRole('Supervisor', 'Administrator'), deleteTask);
 export default router;
 ```
 
-`src/server/controllers/tasks.controller.js` — logic and SQL. Controllers are plain `async` functions.
+`src/server/controllers/tasks.controller.js` - logic and SQL. Controllers are plain `async` functions.
 **Throw** an `HttpError` for problems; Express 5 sends thrown errors to the error handler automatically
 (no `try/catch`, no `next(err)` needed).
 
@@ -231,7 +231,7 @@ import {
 
 | Function | Returns |
 | --- | --- |
-| `getAccessibleGroupIds(user)` | `null` = all groups (Administrator); Student → `[groupId]` or `[]`; Supervisor → groups where they are `SupervisorID`; Examiner → groups where they are `ExaminerID` |
+| `getAccessibleGroupIds(user)` | `null` = all groups (Administrator); Student → `[groupId]` or `[]`; Supervisor → groups where they are `SupervisorID`; Examiner → groups where they are assigned in `group_examiner` |
 | `canAccessGroup(user, groupId)` | `true/false` (accepts `'3'` or `3`) |
 | `assertGroupAccess(user, groupId)` | the group id as a **number**; throws 400 `Group is required` (missing), 404 `Group not found`, 403 `You do not have access to this group` |
 | `getGroupUserIds(groupId, { students = true, supervisor = true, examiner = false })` | array of `UserID`s of **active** users, e.g. to notify them |
@@ -269,14 +269,16 @@ await notify(userIds, {
 
 - One row per **distinct** user (duplicates, `null` and `0` are ignored; a single id is fine too).
 - Emits `'notification:new'` to room `user:<id>` with `{ id, type, title, message, link, isRead: false, createdAt }`.
-- Notifications are delivered in the app. Password resets and supervisor-initiated calendar announcements have separate email paths.
+- Notifications are delivered in the app. Password resets and explicitly requested update emails use separate paths.
 - **Never throws**; errors are logged. An unknown `type` is logged and saved as `'System'`.
 - Returns the created notifications (API shape). Usually you can ignore the return value.
 - Tip: do not notify the person who did the action (filter out `req.user.id`).
 
 ### 6.4 `services/email.js`
 
-GPMP uses this service for password resets and calendar announcements a supervisor explicitly sends when creating a group event.
+GPMP uses this service for password resets and explicitly requested update emails. Publishing
+endpoints that offer email use `services/optionalUpdateEmail.js` to validate the opt-in and resolve
+active recipients, including the sender. Email delivery outcomes are reported separately from the saved update.
 
 ```js
 import { sendEmail, isEmailConfigured, escapeHtml } from '../services/email.js';
@@ -290,7 +292,7 @@ const result = await sendEmail({ to: 'student1@gpmp.edu', subject: 'Reset your p
   `devResetLink` only when it is `false`, outside production, and to a request from the same computer).
 - Put user text into an `html` body only through `escapeHtml(text)` (escapes `& < > "`).
 
-### 6.5 Uploads — `middleware/upload.js` and `utils/paths.js`
+### 6.5 Uploads - `middleware/upload.js` and `utils/paths.js`
 
 | Middleware | Form field | Limit | Result |
 | --- | --- | --- | --- |
@@ -315,7 +317,7 @@ req.file = {
 ```
 
 Other form fields arrive as **strings** in `req.body` (e.g. `req.body.groupId === '3'`), so convert
-them with `toInt()`. `req.file` is `undefined` when no file was chosen — check it:
+them with `toInt()`. `req.file` is `undefined` when no file was chosen - check it:
 
 ```js
 router.post('/', requireAuth, uploadFile, uploadDocument);
@@ -390,7 +392,7 @@ throw new HttpError(400, 'Please enter your feedback', { field: 'comments' }); /
 
 Use the exact messages from the use cases where they exist (e.g. `"Please enter your feedback"`).
 
-### 6.8 Database — `config/db.js`
+### 6.8 Database - `config/db.js`
 
 ```js
 import { query, withTransaction, likePattern, pool } from '../config/db.js';
@@ -407,7 +409,7 @@ const submissionId = await withTransaction(async (conn) => {
 ```
 
 Notes: inside a transaction `conn.query` returns `[rows, fields]` (destructure the first item).
-`IN (?)` with an array works, but an **empty array produces invalid SQL** — return early instead.
+`IN (?)` with an array works, but an **empty array produces invalid SQL** - return early instead.
 Table names `user` and `file` are reserved-ish words: write them with backticks (`` `user` ``, `` `file` ``).
 For search boxes use `likePattern(text)` with `LIKE ?`: it wraps the text in `%...%` and escapes `%`, `_` and `\`
 (e.g. `query('SELECT ... WHERE Title LIKE ?', [likePattern(search)])`).
@@ -417,7 +419,7 @@ Database errors are translated automatically by the error handler: duplicate →
 CHECK constraint → 400 `"One of the values is not allowed."`, too long → 400, bad date format → 400.
 Still check the important cases yourself with the use-case message (e.g. duplicate group name).
 
-### 6.9 Socket.IO — `socket.js`
+### 6.9 Socket.IO - `socket.js`
 
 Rooms joined automatically when a client connects (`io({ path: '/socket.io', auth: { token } })`):
 
@@ -425,17 +427,16 @@ Rooms joined automatically when a client connects (`io({ path: '/socket.io', aut
 | --- | --- |
 | `user:<userId>` | every open tab of that user |
 | `group:<groupId>` | the group's students and its supervisor (group chat, FR-9) |
-| `staff:<groupId>` | the group's supervisor and examiner (staff channel, FR-10) |
+| `students:<groupId>` | the group's students (students-only chat) |
 
-Administrators only join their `user:` room.
+Administrators and examiners only join their `user:` room.
 
 ```js
 import { emitToUser, emitToRoom, refreshUserRooms, disconnectUser } from '../socket.js';
 
 emitToRoom(`group:${groupId}`, 'chat:message', message);   // everyone in the group chat
-emitToRoom(`staff:${groupId}`, 'chat:message', message);   // supervisor + examiner channel
 emitToUser(userId, 'notification:new', notification);      // notify() already does this for you
-await refreshUserRooms(userId); // after changing group membership / supervisor / examiner
+await refreshUserRooms(userId); // after changing group membership or the supervisor assignment
 await disconnectUser(userId);   // closes the user's live connections (savePassword does this)
 ```
 
@@ -446,14 +447,15 @@ Every event the server sends (all of them are sent AFTER the data was saved thro
 | `notification:new` | `user:<id>` | `{ id, type, title, message, link, isRead, createdAt }` | `notify()` created a notification |
 | `notification:updated` | `user:<id>` | the same notification object | an unread chat notification was collapsed ("3 new messages in ..."); do not add 1 to an unread count |
 | `notification:sync` | `user:<id>` | `{ unreadCount }` | notifications were read, read-all, deleted or a chat channel was opened (maybe in another tab) |
-| `chat:message` | `group:<gid>` or `staff:<gid>` | `{ id, groupId, channel, text, date, sender }` | a chat message was sent |
-| `chat:deleted` | `group:<gid>` or `staff:<gid>` | `{ id, groupId, channel }` | a sender deleted their message |
+| `chat:message` | `group:<gid>` or `students:<gid>` | `{ id, groupId, channel, text, date, sender, attachments }` | a chat message was sent |
+| `chat:updated` | `group:<gid>` or `students:<gid>` | the updated message | a sender edited their message |
+| `chat:deleted` | `group:<gid>` or `students:<gid>` | `{ id, groupId, channel }` | a sender deleted their message |
 
 - Emit helpers never throw and do nothing before the server starts.
 - Save data through REST endpoints first, then emit (the socket is only for live updates).
 - Connection errors are sent to the client as `err.message` (`"Please sign in to continue."`).
 
-### 6.10 Rate limiting — `middleware/rateLimit.js`
+### 6.10 Rate limiting - `middleware/rateLimit.js`
 
 ```js
 import { loginLimiter, resetRequestLimiter } from '../middleware/rateLimit.js';
@@ -474,7 +476,7 @@ Returns the groups the user can access (all for admins), ordered by name:
 ```json
 [{ "id": 1, "name": "Team Alpha", "projectId": 1, "projectTitle": "Smart Campus Navigation App",
    "projectStatus": "In Progress", "supervisorName": "Dr. Ahmed Alotaibi",
-   "examinerName": "Dr. Hessa Aldosari", "memberCount": 3 }]
+   "examiners": [], "examinerName": null, "memberCount": 3 }]
 ```
 
 A student without a group (student7) gets `[]`. Groups without a project have `projectId: null`.
@@ -525,15 +527,15 @@ curl -s -H "Authorization: Bearer $TOKEN" http://localhost:5000/api/meta/my-grou
 
 1. Express 5 route syntax: wildcards need a name (`/*splat`), optional parts use braces (`/files{/:id}`).
    `req.query` is read-only (do not assign to it).
-2. Form fields sent with a file upload are strings — convert numbers with `toInt()`.
+2. Form fields sent with a file upload are strings - convert numbers with `toInt()`.
 3. Check `if (!req.file)` yourself; multer does not require a file.
 4. Always `throw` errors (do not `res.status(400).json(...)` by hand) so the format stays the same
    and uploaded files are cleaned up.
-5. `IN (?)` with an empty array is a SQL error — handle `[]` first.
+5. `IN (?)` with an empty array is a SQL error - handle `[]` first.
 6. Send DATETIMEs to MySQL as JS `Date` objects (`new Date(req.body.eventDate)`); DATE columns as `'YYYY-MM-DD'`.
 7. The shared academic calendar is the `calendar` row with `GroupID IS NULL`. The UNIQUE key does not stop
    several NULL rows, so always pick `ORDER BY CalendarID LIMIT 1` (the seed creates exactly one).
-8. `notify()` and `sendEmail()` never throw — you do not need `try/catch` around them.
+8. `notify()` and `sendEmail()` never throw - you do not need `try/catch` around them.
 
 ---
 
@@ -575,7 +577,7 @@ Other seeded data:
 - **Calendars**: CalendarID 1 = shared academic calendar (GroupID NULL, 6 'Academic' events), 2 = Alpha,
   3 = Beta, 4 = Gamma, 5 = Legacy. Alpha has two past meetings with attendance (DeadlineID 7, 8), a
   meeting in 2 days (9) and the mid-term presentation in 12 days (10). Past events have `ReminderSent = 1`.
-- **Chat**: Alpha group chat (11 messages, the newest about an hour ago) and Alpha staff channel (4), Beta
+- **Chat**: Alpha group chat (11 messages, the newest about an hour ago), Beta
   group (4) and staff (1), Legacy group (2). Group messages have `ReceiverUserID = NULL`.
 - **Announcements**: admin → All, admin → Student (edited), admin → Supervisor, supervisor1 → Team Alpha (TargetRole 'All', GroupID 1).
 - **Notifications**: student1 has 5 unread, supervisor1 3 unread; a few for others.

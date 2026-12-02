@@ -1,10 +1,3 @@
-// ResourceCard: one learning resource (UI fig 45) - category icon, title, description,
-// category badge, website name and an "Open" link that opens in a new tab.
-//
-// Props:
-//   resource  object    from GET /api/resources
-//   onEdit    function  called with the resource (only shown when resource.canEdit)
-//   onDelete  async function(resource)
 import Icon from '../common/Icon.jsx';
 import StatusBadge, { statusColor } from '../common/StatusBadge.jsx';
 import ConfirmButton from '../common/ConfirmButton.jsx';

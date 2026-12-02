@@ -25,40 +25,40 @@ strings in UTC and DATE values are `'YYYY-MM-DD'`.
 | Only a **Completed** project can be archived (supervisor of the group or admin, FR-8) | `PATCH /projects/:id/archive` |
 | A proposal needs a supervisor → 400 `Please choose a supervisor before submitting a proposal.` | `POST /proposals` |
 | Only one open proposal (Pending Supervisor / Pending Examiner / Approved) per project → 409 | `POST /proposals` |
-| Review flow: `Pending Supervisor` →(supervisor approves)→ `Pending Examiner` →(examiner approves)→ `Approved` (project becomes **In Progress**). Anyone who may review can reject → `Rejected`. The admin approves directly at either pending stage (FR-6). | `PATCH /proposals/:id/review` |
+| Review flow: `Pending Supervisor` →(group supervisor or administrator approves)→ `Pending Examiner` →(every assigned examiner approves)→ `Approved` (project becomes **In Progress**). An eligible reviewer can reject → `Rejected`. Only assigned examiners review at `Pending Examiner` (FR-6). | `PATCH /proposals/:id/review` |
 | Every review decision (approve or reject) needs feedback → 400 `Please enter your feedback` (UC16/UC17 exceptional flow); feedback the reviewer saved earlier at that stage counts | review, feedback edits |
 | A reviewer may only edit the stage feedback **they** wrote (not a former supervisor's, not the administrator's) → 403 `You can only edit the feedback you wrote.` | feedback edits |
 | The documents, tasks, submissions, feedback and calendar of an **Archived** project can only be changed by the administrator → 409 `This project is archived. Only the administrator can change it.` (FR-8; the showcase stays editable) | tasks, files, submissions, feedback, events |
 | If the supervisor approves and the group has **no examiner**, every administrator is notified to assign one | review |
-| A student may change supervisor **until the supervisor approves** the proposal (no proposal at Pending Examiner / Approved) — UC11 "before final confirmation" | `POST /supervisors/choose` |
+| A student may change supervisor **until the supervisor approves** the proposal (no proposal at Pending Examiner / Approved) - UC11 "before final confirmation" | `POST /supervisors/choose` |
 | The showcase (video + description) can be edited by the **students of the group** once the project is **Completed or Archived** (FR-18) | `PUT /showcase/:projectId` |
 | Completed and Archived projects (with their final documents and video) are visible to **every logged-in user** (FR-19) | `/showcase` |
 
 ---
 
-## 2. Groups — `/api/groups` (UC10, FR-4)
+## 2. Groups - `/api/groups` (UC10, FR-4)
 
 ### Group summary shape
 ```json
 {
   "id": 1, "name": "Team Alpha", "createdAt": "2026-08-04T15:08:00.000Z",
   "supervisor": { "id": 1, "userId": 2, "name": "Dr. Ahmed Alotaibi", "email": "supervisor1@gpmp.edu", "department": "Software Engineering" },
-  "examiner":   { "id": 1, "userId": 5, "name": "Dr. Hessa Aldosari", "email": "examiner1@gpmp.edu", "department": "Software Engineering" },
+  "examiners": [{ "id": 1, "userId": 5, "name": "Dr. Hessa Aldosari", "email": "examiner1@gpmp.edu", "department": "Software Engineering", "isActive": true }],
   "members": [{ "studentId": 1, "userId": 7, "name": "Sara Alqahtani", "email": "student1@gpmp.edu", "major": "Software Engineering" }],
   "project": { "id": 1, "title": "Smart Campus Navigation App", "status": "In Progress" },
   "progress": { "total": 13, "completed": 7, "percent": 54 },
   "latestProposalStatus": "Approved"
 }
 ```
-`supervisor`, `examiner` and `project` are `null` when missing. `progress` comes from the task table.
+`supervisor` and `project` are `null` when missing. `examiners` is empty when no examiner is assigned. The legacy `examiner` field gives the first examiner or `null`. `progress` comes from the task table.
 
 | Method & path | Roles | Purpose |
 | --- | --- | --- |
 | `GET /groups` | all | Groups the user can access (admin: all), ordered by name → `[summary]` |
 | `GET /groups/available-students` | Administrator | Active students without a group → `[{ studentId, userId, name, email, major }]` |
 | `GET /groups/:id` | all (group access) | Full detail (below). 404 unknown, 403 no access |
-| `POST /groups` | Administrator | `{ name, supervisorId?, examinerId?, studentIds: [] }` → 201 summary |
-| `PUT /groups/:id` | Administrator | Same fields; **fields left out stay unchanged**; `studentIds` replaces the member list; `supervisorId: null` / `examinerId: null` removes them → summary |
+| `POST /groups` | Administrator | `{ name, supervisorId?, examinerIds?: [], studentIds: [] }` → 201 summary |
+| `PUT /groups/:id` | Administrator | Same fields; **fields left out stay unchanged**; `studentIds` replaces the member list. `examinerIds` replaces the examiner list. Use `examinerIds: []` to clear examiners and `supervisorId: null` to clear the supervisor → summary |
 | `DELETE /groups/:id` | Administrator | → `{ message: "Group deleted" }`. Students become group-less; project, tasks, files (also removed from disk), calendar and chat are deleted |
 
 ### `GET /groups/:id` detail
@@ -91,11 +91,11 @@ Students added / removed, a newly assigned or removed supervisor, and a newly as
 examiner are notified. A new examiner of a group whose proposal waits at `Pending Examiner` gets a
 `Proposal` notification linking to `/proposals`. `refreshUserRooms()` is called for every affected
 user so live chat rooms follow the new membership. Deleting a group notifies its students, supervisor
-and examiner.
+and examiners.
 
 ---
 
-## 3. Projects — `/api/projects` (FR-3, FR-4, FR-8)
+## 3. Projects - `/api/projects` (FR-3, FR-4, FR-8)
 
 The project object is the `project` of the group detail (`hasVideo` instead of the stored file name).
 
@@ -117,7 +117,7 @@ Status changes notify the group's students (and the supervisor when the admin ma
 
 ---
 
-## 4. Proposals — `/api/proposals` (FR-6, FR-7, UC16, UC17)
+## 4. Proposals - `/api/proposals` (FR-6, FR-7, UC16, UC17)
 
 ### Proposal shape
 ```json
@@ -131,17 +131,21 @@ Status changes notify the group's students (and the supervisor when the admin ma
   "project": { "id": 2, "title": "AI Plant Disease Detector", "description": "...", "status": "Proposed" },
   "group": { "id": 2, "name": "Team Beta" },
   "supervisorName": "Dr. Mona Alshehri", "examinerName": "Dr. Omar Alzahrani", "hasExaminer": true,
+  "examiners": [{ "id": 2, "name": "Dr. Omar Alzahrani", "userId": 6, "decision": null,
+                  "feedback": null, "reviewedAt": null, "reviewerName": null, "isAssigned": true }],
+  "examinerApprovalCount": 0, "examinerRequiredCount": 1, "ownExaminerFeedback": null,
   "canReview": false, "canEditFeedback": false, "feedbackStage": null
 }
 ```
-- `canReview`: the current user can approve/reject now (group supervisor at `Pending Supervisor`,
-  group examiner at `Pending Examiner`, admin at either).
-- `canEditFeedback` + `feedbackStage` (`'supervisor' | 'examiner'`): the reviewer already reviewed
-  and may edit their feedback (UC16/UC17 alternative flow). Only the person who reviewed that stage
-  gets it (a new supervisor after a switch, or the supervisor after the admin decided, does not).
-- `supervisorReviewerName` / `examinerReviewerName` (+ `...Role`): who actually wrote each stage's
-  feedback. The timeline shows this name (with "(administrator)" when the admin decided at that stage),
-  and falls back to the group's current supervisor / examiner while the stage is still open.
+- `canReview` is true for the group supervisor or an administrator at `Pending Supervisor`, or for
+  an assigned examiner who has yet to decide at `Pending Examiner`.
+- `canEditFeedback` and `feedbackStage` (`'supervisor' | 'examiner'`) identify the current user's
+  editable feedback. `ownExaminerFeedback` is the current examiner's feedback.
+- Each examiner has a separate decision (`null`, `'approve'` or `'reject'`), feedback, timestamp and
+  reviewer name. The approval counts track the assigned examiners. Historical reviews may include
+  examiners with `isAssigned: false`.
+- `supervisorReviewerName` and `supervisorReviewerRole` identify the person who performed the
+  supervisor-stage review.
 
 | Method & path | Roles | Purpose |
 | --- | --- | --- |
@@ -149,29 +153,29 @@ Status changes notify the group's students (and the supervisor when the admin ma
 | `GET /proposals/:id` | all (group access) | One proposal |
 | `POST /proposals` | Student of the project's group | `{ projectId, comments?, deadline? }` → 201 proposal (`Pending Supervisor`) |
 | `PATCH /proposals/:id/review` | Supervisor, Examiner, Administrator | `{ decision: 'approve' \| 'reject', feedback }` → proposal (feedback is required for both decisions) |
-| `PUT /proposals/:id/examiner-feedback` | Examiner of the group | `{ feedback }` → proposal (allowed at `Pending Examiner`, or after reviewing, for the examiner who reviewed) |
+| `PUT /proposals/:id/examiner-feedback` | Assigned examiner | `{ feedback }` → proposal (saves the examiner's own draft during `Pending Examiner` or edits their own recorded feedback) |
 | `PUT /proposals/:id/supervisor-feedback` | Supervisor of the group | `{ feedback }` → proposal (allowed at `Pending Supervisor`, or after reviewing, for the supervisor who reviewed) |
 
-Review details: the feedback is stored in `SupervisorFeedback` / `ExaminerFeedback` depending on the
-stage, the stage's `...ReviewedAt` and `...ReviewedByUserID` (the reviewer) are set, and
-`DecidedByUserID` is set on the final decision. The
-update uses `WHERE Status = <current>` so two reviewers cannot decide at the same time (409).
+Supervisor-stage feedback is stored on the proposal. Examiner decisions and feedback are stored
+per examiner in `proposal_examiner_review`. Review transactions serialize updates, and the
+final decision records the deciding user in `DecidedByUserID`.
 
 Errors: 400 `Please choose a supervisor before submitting a proposal.`,
 409 `Your group already has a proposal under review.` / `Your proposal has already been approved.`,
 403 `You can only submit a proposal for your own group's project.`, 400 `Please enter your feedback`,
-409 `This proposal has already been decided.`, 409 `You already reviewed this proposal. It is now waiting for the examiner.`,
+409 `This proposal has already been decided.`, 409 when an examiner attempts to submit a second decision,
 409 `The supervisor must approve this proposal before the examiner can review it.`,
 400 `Please choose a valid deadline date`.
 
-Notifications (type `Proposal`, emails for the important ones — UC8):
-submit → supervisor (+ email) and teammates; supervisor approves → students, examiner (+ email) or
-all admins when there is no examiner; final approve/reject → students (+ email) and the other
-reviewers; feedback edited → students (type `Feedback`).
+Submitting notifies the supervisor and teammates in the app. Supervisor-stage approval notifies the
+students and assigned examiners, or the students and administrators when no examiner is assigned.
+An individual examiner approval notifies students while reviews are still outstanding. The final decision
+notifies students and the other reviewers. Feedback edits notify students. Email is sent only when the
+sender opts in.
 
 ---
 
-## 5. Supervisors — `/api/supervisors` (FR-5, UC11) and examiners
+## 5. Supervisors - `/api/supervisors` (FR-5, UC11) and examiners
 
 Supervisor shape:
 ```json
@@ -210,7 +214,7 @@ notifications in the app. These notifications do not send emails.
 
 ---
 
-## 6. Showcase — `/api/showcase` (FR-8, FR-18, FR-19)
+## 6. Showcase - `/api/showcase` (FR-8, FR-18, FR-19)
 
 Showcase item: `{ id, projectId, title, description, showcaseDescription, academicYear, status,
 groupId, groupName, supervisorName, members: ['Name', ...], hasVideo, documentCount, completedAt, archivedAt }`
@@ -220,7 +224,7 @@ groupId, groupName, supervisorName, members: ['Name', ...], hasVideo, documentCo
 | --- | --- | --- |
 | `GET /showcase?year=&search=` | all | Completed + Archived projects; `search` looks in title, descriptions, group and supervisor name (`%`/`_` are literal) |
 | `GET /showcase/years` | all | `['2024-2025', ...]` newest first |
-| `GET /showcase/:projectId` | all (non-finished projects: group access) | Item + `memberDetails [{ name, major }]`, `examinerName`, `documents [{ id, name, version, size, uploadedAt }]` (newest version of each Document file), `canEdit` |
+| `GET /showcase/:projectId` | all (non-finished projects: group access) | Item + `memberDetails [{ name, major }]`, `examiners`, `examinerName`, `documents [{ id, name, version, size, uploadedAt }]` (newest version of each Document file), `canEdit` |
 | `PUT /showcase/:projectId` | Student of the group | multipart: `video` (optional, mp4/webm/mov, 200 MB), `showcaseDescription` (required), `academicYear?` → detail. A new video replaces the old one (row + file on disk) and is stored in the `file` table with Category `Showcase` |
 | `DELETE /showcase/:projectId/video` | Student of the group, Administrator | Removes the video → `{ message }` |
 | `GET /showcase/:projectId/video` | all (non-finished: group access) | Streams the video (`res.sendFile`, supports seeking) |

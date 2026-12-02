@@ -1,7 +1,3 @@
-// Student groups (UC10 Manage Groups, FR-4 view project information).
-// Everyone can list and open the groups they have access to; only the administrator
-// creates, edits and deletes groups.
-
 import { query, withTransaction } from '../config/db.js';
 import { HttpError } from '../utils/HttpError.js';
 import { requireFields, toInt, toOptionalInt, checkMaxLength } from '../utils/validate.js';
@@ -9,6 +5,7 @@ import { getAccessibleGroupIds, assertGroupAccess, getGroupUserIds } from '../se
 import { notify } from '../services/notify.js';
 import { getSubmissionDraftPaths } from '../services/drafts.js';
 import { lockAllocation, resolveGroupRequest } from '../services/supervisorAllocation.js';
+import { eventVisibilityFilter } from '../services/eventVisibility.js';
 import { refreshUserRooms } from '../socket.js';
 import { deleteStoredFile } from '../utils/paths.js';
 import {
@@ -17,7 +14,8 @@ import {
   toProject,
   findProjectByGroupId,
 } from './projects.controller.js';
-import { findProposals } from './proposals.controller.js';
+import { getExaminersByGroup, getGroupExaminers } from '../services/groupExaminers.js';
+import { finalizeUnanimousExaminerProposal, notifyReviewResult, findProposals } from './proposals.controller.js';
 import { lockGroupRow, removeStoredFiles } from './files.controller.js';
 
 // One row per group with its supervisor, examiner and project (if any)
@@ -35,9 +33,7 @@ const GROUP_SELECT = `
     LEFT JOIN \`user\` eu          ON eu.UserID = ex.UserID
     LEFT JOIN graduation_project p ON p.GroupID = g.GroupID`;
 
-// ---------------------------------------------------------------------
 // Loading group summaries
-// ---------------------------------------------------------------------
 
 // Members of the given groups: Map groupId -> [{ studentId, userId, name, email, major }]
 async function getMembersByGroup(groupIds) {
@@ -93,15 +89,10 @@ async function getLatestProposalStatus(projectIds) {
   return map;
 }
 
-// Builds the { id, userId, name, email, department } object of a supervisor or examiner
 function toPerson(id, userId, name, email, department) {
   return id ? { id, userId, name, email, department } : null;
 }
 
-/**
- * Loads the summary of several groups (null = all groups), ordered by name:
- * { id, name, createdAt, supervisor, examiner, members, project, progress, latestProposalStatus }
- */
 async function getGroupSummaries(groupIds) {
   if (Array.isArray(groupIds) && groupIds.length === 0) return [];
 
@@ -111,10 +102,11 @@ async function getGroupSummaries(groupIds) {
 
   const ids = rows.map((row) => row.id);
   const projectIds = rows.filter((row) => row.projectId).map((row) => row.projectId);
-  const [members, progress, proposalStatus] = await Promise.all([
+  const [members, progress, proposalStatus, examiners] = await Promise.all([
     getMembersByGroup(ids),
     getProgressByGroup(ids),
     getLatestProposalStatus(projectIds),
+    getExaminersByGroup(ids),
   ]);
 
   return rows.map((row) => ({
@@ -129,6 +121,7 @@ async function getGroupSummaries(groupIds) {
       row.supervisorDepartment
     ),
     examiner: toPerson(row.examinerId, row.examinerUserId, row.examinerName, row.examinerEmail, row.examinerDepartment),
+    examiners: examiners.get(row.id) || [],
     members: members.get(row.id) || [],
     project: row.projectId ? { id: row.projectId, title: row.projectTitle, status: row.projectStatus } : null,
     progress: progress.get(row.id) || { total: 0, completed: 0, percent: 0 },
@@ -150,7 +143,7 @@ async function getRecentDocuments(groupId) {
 }
 
 // The next 3 events of the group's calendar and the shared academic calendar
-async function getUpcomingEvents(groupId) {
+async function getUpcomingEvents(user, groupId) {
   const rows = await query(
     `SELECT d.DeadlineID AS id, d.Title AS title, d.DeadlineType AS type, d.DeadlinePriority AS priority,
             d.EventDate AS eventDate, d.EndDate AS endDate, d.Location AS location,
@@ -158,7 +151,7 @@ async function getUpcomingEvents(groupId) {
        FROM important_date d
        JOIN calendar c ON c.CalendarID = d.CalendarID
       WHERE (c.GroupID = ? OR c.GroupID IS NULL)
-        AND COALESCE(d.EndDate, d.EventDate) >= NOW()
+        AND COALESCE(d.EndDate, d.EventDate) >= NOW() ${eventVisibilityFilter(user)}
       ORDER BY d.EventDate
       LIMIT 3`,
     [groupId]
@@ -166,10 +159,8 @@ async function getUpcomingEvents(groupId) {
   return rows.map((row) => ({ ...row, isShared: Boolean(row.isShared) }));
 }
 
-/**
- * What the current user may do on the group page. The frontend uses these flags to show
- * only the buttons that will work; the endpoints still check every rule again.
- */
+/* What the current user may do on the group page. The frontend uses these flags to show
+ * only the buttons that will work; the endpoints still check every rule again. */
 function getGroupPermissions(user, group, project, proposals) {
   const isAdmin = user.role === 'Administrator';
   const isMember = user.role === 'Student' && user.groupId === group.id;
@@ -193,11 +184,9 @@ function getGroupPermissions(user, group, project, proposals) {
   };
 }
 
-// ---------------------------------------------------------------------
-// Checking the create / edit form (UC10)
-// ---------------------------------------------------------------------
+// Checking the create / edit form
 
-// UC10 exceptional flow: two groups cannot have the same name
+// exceptional flow: two groups cannot have the same name
 async function assertUniqueName(name, groupId = null) {
   const rows = await query('SELECT GroupID FROM project_group WHERE GroupName = ? AND GroupID <> ?', [
     name,
@@ -206,7 +195,7 @@ async function assertUniqueName(name, groupId = null) {
   if (rows.length > 0) throw new HttpError(409, 'A group with this name already exists');
 }
 
-// The chosen supervisor must exist, be active and still have a free place (FR-5 capacity)
+// The chosen supervisor must exist, be active and still have a free place
 async function assertSupervisorHasRoom(supervisorId, groupId = null, conn = null) {
   const run = conn ? async (sql, params) => (await conn.query(sql, params))[0] : query;
   const rows = await run(
@@ -227,9 +216,17 @@ async function assertSupervisorHasRoom(supervisorId, groupId = null, conn = null
   }
 }
 
-async function assertExaminerExists(examinerId) {
-  const rows = await query('SELECT ExaminerID FROM examiner WHERE ExaminerID = ?', [examinerId]);
-  if (rows.length === 0) throw new HttpError(400, 'The selected examiner was not found.');
+async function assertExaminersExist(conn, examinerIds) {
+  if (examinerIds.length) {
+    const [rows] = await conn.query('SELECT ExaminerID FROM examiner WHERE ExaminerID IN (?) LOCK IN SHARE MODE', [examinerIds]);
+    if (rows.length !== examinerIds.length) throw new HttpError(400, 'A selected examiner was not found.');
+  }
+}
+
+async function saveExaminers(conn, groupId, examinerIds) {
+  if (examinerIds.length) await conn.query('DELETE FROM group_examiner WHERE GroupID = ? AND ExaminerID NOT IN (?)', [groupId, examinerIds]);
+  else await conn.query('DELETE FROM group_examiner WHERE GroupID = ?', [groupId]);
+  for (const id of examinerIds) await conn.query('INSERT IGNORE INTO group_examiner (GroupID, ExaminerID) VALUES (?, ?)', [groupId, id]);
 }
 
 // Every chosen student must exist and must not already be in ANOTHER group
@@ -252,11 +249,9 @@ async function assertStudentsAreFree(studentIds, groupId = null) {
   }
 }
 
-/**
- * Reads and checks { name, supervisorId, examinerId, studentIds } from the request body.
+/* Reads and checks { name, supervisorId, examinerId, studentIds } from the request body.
  * For an edit (current = the existing group), fields that were not sent keep their value;
- * studentIds is null then, meaning "keep the current members".
- */
+ * studentIds is null then, meaning "keep the current members". */
 async function readGroupForm(body, current = null) {
   const groupId = current ? current.id : null;
 
@@ -277,11 +272,18 @@ async function readGroupForm(body, current = null) {
     }
   }
 
-  let examinerId = current ? current.examinerId : null;
-  if (body.examinerId !== undefined) {
-    examinerId = toOptionalInt(body.examinerId, 'Examiner');
-    if (examinerId !== null) await assertExaminerExists(examinerId);
+  if (body.examinerIds !== undefined && body.examinerId !== undefined) {
+    throw new HttpError(400, 'Send examinerIds only, not both examiner fields.');
   }
+  let examinerIds = current ? current.examinerIds : [];
+  if (body.examinerIds !== undefined) {
+    if (!Array.isArray(body.examinerIds)) throw new HttpError(400, 'Examiners must be a list');
+    examinerIds = [...new Set(body.examinerIds.map(id => toInt(id, 'Examiner id')))];
+  } else if (body.examinerId !== undefined) {
+    const id = toOptionalInt(body.examinerId, 'Examiner');
+    examinerIds = id === null ? [] : [id];
+  }
+  const examinerId = examinerIds[0] ?? null;
 
   let studentIds = current ? null : [];
   if (body.studentIds !== undefined) {
@@ -290,13 +292,11 @@ async function readGroupForm(body, current = null) {
     await assertStudentsAreFree(studentIds, groupId);
   }
 
-  return { name, supervisorId, examinerId, studentIds };
+  return { name, supervisorId, examinerId, examinerIds, studentIds };
 }
 
-/**
- * Makes the group's members exactly `studentIds` (inside a transaction).
- * Students removed from the list become group-less.
- */
+/* Makes the group's members exactly `studentIds` (inside a transaction).
+ * Students removed from the list become group-less. */
 async function saveMembers(conn, groupId, studentIds) {
   if (studentIds.length === 0) {
     await conn.query('UPDATE student SET GroupID = NULL WHERE GroupID = ?', [groupId]);
@@ -322,7 +322,6 @@ async function saveMembers(conn, groupId, studentIds) {
   }
 }
 
-// The group row as stored (ids only), or a 404
 async function findGroupRow(groupIdParam) {
   const groupId = toInt(groupIdParam, 'Group id');
   const rows = await query(
@@ -330,7 +329,7 @@ async function findGroupRow(groupIdParam) {
     [groupId]
   );
   if (rows.length === 0) throw new HttpError(404, 'Group not found');
-  return rows[0];
+  return { ...rows[0], examinerIds: (await getGroupExaminers(groupId)).map(e => e.id) };
 }
 
 // StudentID -> UserID for the given students
@@ -352,7 +351,6 @@ async function getExaminerUserId(examinerId) {
   return rows[0]?.UserID || null;
 }
 
-// True when the group's proposal waits for an examiner (so a new examiner has work to do)
 async function hasProposalWaitingForExaminer(groupId) {
   const rows = await query(
     `SELECT 1 FROM proposal pr JOIN graduation_project p ON p.ProjectID = pr.ProjectID
@@ -362,10 +360,6 @@ async function hasProposalWaitingForExaminer(groupId) {
   return rows.length > 0;
 }
 
-/**
- * Sends the notifications after a group was created or edited, and moves the affected
- * users into the right live-chat rooms. `before` is null for a new group.
- */
 async function announceGroupChanges(groupId, name, before, after) {
   const oldStudents = before ? before.studentIds : [];
   const newStudents = after.studentIds ?? oldStudents;
@@ -409,10 +403,13 @@ async function announceGroupChanges(groupId, name, before, after) {
   }
 
   // A new or changed examiner
-  const oldExaminerId = before ? before.examinerId : null;
-  if (after.examinerId !== oldExaminerId) {
-    const newUserId = await getExaminerUserId(after.examinerId);
-    const oldUserId = await getExaminerUserId(oldExaminerId);
+  const oldExaminerIds = before?.examinerIds || [];
+  const newExaminerIds = after.examinerIds || [];
+  const addedExaminers = newExaminerIds.filter(id => !oldExaminerIds.includes(id));
+  const removedExaminers = oldExaminerIds.filter(id => !newExaminerIds.includes(id));
+  for (const examinerId of [...addedExaminers, ...removedExaminers]) {
+    const newUserId = addedExaminers.includes(examinerId) ? await getExaminerUserId(examinerId) : null;
+    const oldUserId = removedExaminers.includes(examinerId) ? await getExaminerUserId(examinerId) : null;
     const waiting = await hasProposalWaitingForExaminer(groupId);
     await notify(newUserId, {
       type: waiting ? 'Proposal' : 'System',
@@ -434,24 +431,16 @@ async function announceGroupChanges(groupId, name, before, after) {
   }
 }
 
-// ---------------------------------------------------------------------
-// Endpoints
-// ---------------------------------------------------------------------
-
-/**
- * GET /api/groups
+/* GET /api/groups
  * The groups the user can access (all groups for administrators), with members,
- * supervisor, examiner, project and task progress.
- */
+ * supervisor, examiner, project and task progress. */
 export async function listGroups(req, res) {
   const groupIds = await getAccessibleGroupIds(req.user);
   res.json(await getGroupSummaries(groupIds));
 }
 
-/**
- * GET /api/groups/available-students   (Administrator)
- * Active students who are not in any group yet (for the create / edit group form).
- */
+/* GET /api/groups/available-students   (Administrator)
+ * Active students who are not in any group yet (for the create / edit group form). */
 export async function listAvailableStudents(req, res) {
   const rows = await query(
     `SELECT s.StudentID AS studentId, s.UserID AS userId, u.Name AS name, u.Email AS email,
@@ -463,11 +452,9 @@ export async function listAvailableStudents(req, res) {
   res.json(rows);
 }
 
-/**
- * GET /api/groups/:id
- * FR-4: everything about one group - members, supervisor, examiner, the full project,
- * its proposals with feedback, recent documents, upcoming events and the user's permissions.
- */
+/* GET /api/groups/:id
+ * everything about one group - members, supervisor, examiner, the full project,
+ * its proposals with feedback, recent documents, upcoming events and the user's permissions. */
 export async function getGroup(req, res) {
   const groupId = await assertGroupAccess(req.user, req.params.id);
   const [group] = await getGroupSummaries([groupId]);
@@ -477,7 +464,7 @@ export async function getGroup(req, res) {
   const proposals = project ? await findProposals(req.user, { projectId: project.id }) : [];
   const [recentDocuments, upcomingEvents] = await Promise.all([
     getRecentDocuments(groupId),
-    getUpcomingEvents(groupId),
+    getUpcomingEvents(req.user, groupId),
   ]);
 
   res.json({
@@ -490,24 +477,24 @@ export async function getGroup(req, res) {
   });
 }
 
-/**
- * POST /api/groups  { name, supervisorId?, examinerId?, studentIds: [] }   (Administrator)
- * UC10: creates a group, puts the chosen students in it and creates its calendar.
- */
+/* POST /api/groups  { name, supervisorId?, examinerId?, studentIds: [] }   (Administrator)
+ * creates a group, puts the chosen students in it and creates its calendar. */
 export async function createGroup(req, res) {
   const form = await readGroupForm(req.body);
 
   const groupId = await withTransaction(async (conn) => {
     await lockAllocation(conn);
     if (form.supervisorId) await assertSupervisorHasRoom(form.supervisorId, null, conn);
+    await assertExaminersExist(conn, form.examinerIds);
     const [result] = await conn.query(
       'INSERT INTO project_group (GroupName, SupervisorID, ExaminerID, CreatedByAdminID) VALUES (?, ?, ?, ?)',
       [form.name, form.supervisorId, form.examinerId, req.user.adminId]
     );
     const newGroupId = result.insertId;
 
+    await saveExaminers(conn, newGroupId, form.examinerIds);
     await saveMembers(conn, newGroupId, form.studentIds);
-    // Every group has its own calendar for meetings and deadlines (FR-13)
+    // Every group has its own calendar for meetings and deadlines
     await conn.query('INSERT INTO calendar (GroupID) VALUES (?)', [newGroupId]);
     return newGroupId;
   });
@@ -518,17 +505,16 @@ export async function createGroup(req, res) {
   res.status(201).json(group);
 }
 
-/**
- * PUT /api/groups/:id  { name?, supervisorId?, examinerId?, studentIds? }   (Administrator)
- * UC10 alternative flow: edits the group. Fields that are not sent stay the same;
- * studentIds replaces the whole member list; supervisorId / examinerId null removes them.
- */
+/* PUT /api/groups/:id  { name?, supervisorId?, examinerId?, studentIds? }   (Administrator)
+ * alternative flow: edits the group. Fields that are not sent stay the same;
+ * studentIds replaces the whole member list; supervisorId / examinerId null removes them. */
 export async function updateGroup(req, res) {
   const current = await findGroupRow(req.params.id);
   const memberRows = await query('SELECT StudentID FROM student WHERE GroupID = ?', [current.id]);
   const before = { ...current, studentIds: memberRows.map((row) => row.StudentID) };
 
   const form = await readGroupForm(req.body, current);
+  let finalizedProposal = null;
 
   await withTransaction(async (conn) => {
     await lockAllocation(conn);
@@ -536,28 +522,36 @@ export async function updateGroup(req, res) {
     if (!locked) throw new HttpError(404, 'Group not found');
     // Preserve an assignment approved while an unrelated edit was being prepared.
     if (req.body.supervisorId === undefined) form.supervisorId = locked.SupervisorID;
-    if (req.body.examinerId === undefined) form.examinerId = locked.ExaminerID;
+    before.examinerIds = (await getGroupExaminers(current.id, conn)).map(e => e.id);
+    if (req.body.examinerIds === undefined && req.body.examinerId === undefined) {
+      form.examinerIds = before.examinerIds;
+      form.examinerId = locked.ExaminerID;
+    }
     if (form.supervisorId && form.supervisorId !== locked.SupervisorID) await assertSupervisorHasRoom(form.supervisorId, current.id, conn);
+    await assertExaminersExist(conn, form.examinerIds);
     await conn.query(
       'UPDATE project_group SET GroupName = ?, SupervisorID = ?, ExaminerID = ? WHERE GroupID = ?',
       [form.name, form.supervisorId, form.examinerId, current.id]
     );
+    if (req.body.examinerIds !== undefined || req.body.examinerId !== undefined) {
+      await saveExaminers(conn, current.id, form.examinerIds);
+      finalizedProposal = await finalizeUnanimousExaminerProposal(conn, current.id, req.user.id);
+    }
     if (form.studentIds !== null) await saveMembers(conn, current.id, form.studentIds);
     await resolveGroupRequest(conn, current.id, form.supervisorId, req.user.id);
   });
 
   await announceGroupChanges(current.id, form.name, before, form);
+  if (finalizedProposal) await notifyReviewResult(req.user, finalizedProposal, 'Approved');
 
   const [group] = await getGroupSummaries([current.id]);
   res.json(group);
 }
 
-/**
- * DELETE /api/groups/:id   (Administrator)
- * UC10: deletes a group. Its students become group-less; its project, tasks, files,
+/* DELETE /api/groups/:id   (Administrator)
+ * deletes a group. Its students become group-less; its project, tasks, files,
  * calendar and chat are deleted with it. Groups with a completed or archived project are
- * kept, because the archive must be preserved (FR-8, FR-19).
- */
+ * kept, because the archive must be preserved. */
 export async function deleteGroup(req, res) {
   const group = await findGroupRow(req.params.id);
 

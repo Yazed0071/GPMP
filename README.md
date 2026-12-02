@@ -29,14 +29,14 @@ Socket.IO) and **MySQL/MariaDB** (XAMPP).
 - **Accounts and roles** - four roles (Student, Supervisor, Examiner, Administrator), secure sign-in
   with an account lock after wrong passwords, password reset by email and user management.
 - **Groups and projects** - groups choose an available supervisor, create their project and submit
-  a proposal that is reviewed by the supervisor and then the examiner.
+  a proposal that is reviewed by the supervisor and then approved by every assigned examiner.
 - **Tasks and milestones** - plan tasks, follow the progress, submit work (files or a link) and
   receive structured feedback.
 - **Documents** - upload group documents with versions; files are private and can only be
   downloaded by the people who are allowed to see them.
 - **Calendar and attendance** - meetings, deadlines, presentations and academic dates with conflict
   warnings and reminders, and attendance for every meeting.
-- **Communication** - live group chat, a private supervisor–examiner channel, announcements and
+- **Communication** - live group chat, a students-only channel, announcements and
   notifications (in the app and by email).
 - **Archive and showcase** - finished projects are archived (read-only) and shown in a projects
   showcase with a description and a video.
@@ -309,7 +309,7 @@ Every demo account uses the same password: **`Gpmp@2026`**
 | supervisor1@gpmp.edu | Supervisor | Dr. Ahmed Alotaibi | Supervises Team Alpha and Team Legacy: feedback, attendance, chat |
 | supervisor2@gpmp.edu | Supervisor | Dr. Mona Alshehri | Supervises Team Beta, whose proposal waits for review |
 | supervisor3@gpmp.edu | Supervisor | Dr. Faisal Alghamdi | Marked **not available** (students cannot choose him) |
-| examiner1@gpmp.edu | Examiner | Dr. Hessa Aldosari | Examines Team Alpha and Team Legacy, staff chat |
+| examiner1@gpmp.edu | Examiner | Dr. Hessa Aldosari | Examines Team Alpha and Team Legacy |
 | examiner2@gpmp.edu | Examiner | Dr. Omar Alzahrani | Examines Team Beta |
 | student1@gpmp.edu, student2@gpmp.edu, student3@gpmp.edu | Student | Sara, Abdullah, Reem | **Team Alpha** - "Smart Campus Navigation App", In Progress, tasks in every status, chat, documents |
 | student4@gpmp.edu, student5@gpmp.edu, student6@gpmp.edu | Student | Yousef, Lama, Turki | **Team Beta** - "AI Plant Disease Detector", proposal pending |
@@ -368,8 +368,7 @@ Where each functional requirement of the report is implemented
 | **FR-6** Supervisor/admin approve or reject proposals | `controllers/proposals.controller.js` | `ProposalsPage`, proposal section of `MyProjectPage` |
 | **FR-7** Examiner reviews proposals | `controllers/proposals.controller.js` (second review stage, editable examiner feedback) | `ProposalsPage` |
 | **FR-8** Archive completed projects | `controllers/projects.controller.js` (status + archive), `controllers/showcase.controller.js` (final documents); an archived project's documents, tasks, submissions, feedback and calendar are read-only for everyone except the administrator (`assertGroupNotArchived` in `services/access.js`) | `GroupDetailPage` (status card), `ShowcasePage` |
-| **FR-9** Group chat | `controllers/chat.controller.js` (Group channel), `socket.js` | `ChatPage` |
-| **FR-10** Supervisor–examiner channel | `controllers/chat.controller.js` (Staff channel) | `ChatPage` |
+| **FR-9** Group and students-only chat | `controllers/chat.controller.js`, `socket.js` | `ChatPage` |
 | **FR-11** Structured feedback | `controllers/feedback.controller.js` | `TaskDetailPage` (`components/tasks/FeedbackForm.jsx`) |
 | **FR-12** Announcements | `controllers/announcements.controller.js` | `AnnouncementsPage` |
 | **FR-13** Calendar | `controllers/events.controller.js` | `CalendarPage` |
@@ -415,6 +414,8 @@ marks every addition with the comment `-- added` and the requirement it supports
 | `poster` | One public poster image per group for the Posters page, with title, short description and image size |
 | `draft`, `draft_file` | Private task, submission and announcement drafts; submission attachments; version checks for concurrent editing |
 | `notification_email_delivery` | Durable email queue, attempt count, SMTP acceptance ID, error and retry timestamps |
+| `group_examiner` | Examiner assignments for each group |
+| `proposal_examiner_review` | Individual examiner decisions, feedback and review timestamps |
 
 **Added or changed columns**
 
@@ -424,13 +425,13 @@ marks every addition with the comment `-- added` and the requirement it supports
 | `supervisor` | `IsAvailable` | The administrator manages the list of available supervisors (FR-5); `NumberOfGroups` is used as the maximum number of groups |
 | `project_group` | `CreatedAt` | Record keeping |
 | `graduation_project` | `Status`, `AcademicYear`, `ShowcaseDescription`, `ShowcaseVideoPath`, `CompletedAt`, `ArchivedAt`, `CreatedAt` | Project status (FR-4), archive and showcase (FR-8, FR-18, FR-19) |
-| `proposal` | `SupervisorFeedback`, `ExaminerFeedback`, `SupervisorReviewedAt`, `ExaminerReviewedAt`, `SupervisorReviewedByUserID`, `ExaminerReviewedByUserID`, `DecidedByUserID` | Two-stage review by the supervisor and the examiner (FR-6, FR-7, UC16, UC17); the `...ReviewedByUserID` columns keep who wrote each stage's feedback, so only that person can edit it |
+| `proposal` | `SupervisorFeedback`, `ExaminerFeedback`, `SupervisorReviewedAt`, `ExaminerReviewedAt`, `SupervisorReviewedByUserID`, `ExaminerReviewedByUserID`, `DecidedByUserID` | Supervisor-stage review and final decision tracking (FR-6, FR-7, UC16, UC17). Legacy examiner fields are retained for existing data |
 | `task` | `Description`, `IsMilestone`, `AssignedToStudentID`, `CreatedByUserID`, `CreatedAt`, `UpdatedAt`, `ReminderSentFor` | Milestones and task assignment (FR-14, UC15); `ReminderSentFor` = the due date a "due tomorrow" reminder was already sent for (FR-20) |
 | `submission` | `Notes` | The student's message with the submitted work (UC5) |
 | `file` | `GroupID`, `FileSize`, `MimeType`, `Category`, `Version` | Group documents with versions (FR-16, UC4), submission attachments and showcase videos in one table |
 | `calendar` | `CalendarCountdown` removed; `GroupID` may be NULL | The countdown is calculated from the events when the page loads; the calendar with no group is the shared academic calendar |
 | `important_date` | `Title`, `Description`, `EventDate`, `EndDate`, `Location`, `CreatedByUserID`, `ReminderSent` | Real calendar events (FR-13, UC9) and reminders sent only once (FR-20) |
-| `chat_message` | `MsgDate` is DATETIME instead of DATE; `MsgType` is `Group` or `Staff` | Messages need the time; one table holds both the group chat (FR-9) and the supervisor–examiner channel (FR-10) |
+| `chat_message` | `MsgDate` stores dates and times. `MsgType` supports `Group`, `Students` and the retired `Staff` value | The API serves Group and Students channels. Historical Staff rows remain stored. |
 | `announcement` | `PublishedByAdminID` became `PublishedByUserID`; added `TargetRole`, `GroupID` | Supervisors can post too (FR-12); an announcement can target a role or a single group |
 
 Other changes: every table uses `utf8mb4` (Arabic names and emoji), CHECK constraints limit

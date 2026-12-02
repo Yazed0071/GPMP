@@ -1,4 +1,3 @@
-// SupervisorsPage (FR-5, UC11): students request a supervisor and administrators assign one.
 import { Link } from 'react-router-dom';
 import PageHeader from '../components/common/PageHeader.jsx';
 import Card from '../components/common/Card.jsx';

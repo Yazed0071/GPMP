@@ -1,21 +1,3 @@
-// GroupSelect: a drop-down list of the groups the user can open (from useMyGroups).
-// Used by group-scoped pages (tasks, documents, calendar, attendance, chat...).
-//
-// Props:
-//   value       number|null  the selected group id (null = none / "all")
-//   onChange    function     called with the new group id (a number) or null for "all"
-//   label       string       label text (default "Group")
-//   id          string       id of the <select> (default "group-select")
-//   includeAll  boolean      true = add an "All groups" option at the top (value null)
-//   allLabel    string       text of that option (default "All groups")
-//   autoSelect  boolean      true (default) = when nothing is selected, pick the first group
-//                            automatically (ignored when includeAll is true)
-//   hideLabel   boolean      true = label is only read by screen readers
-//   disabled    boolean
-//
-// Example (keeps the choice in the URL as ?groupId=3):
-//   const [groupId, setGroupId] = useGroupParam();
-//   <GroupSelect value={groupId} onChange={setGroupId} />
 import { useEffect } from 'react';
 import { useMyGroups } from '../../hooks/useMyGroups.js';
 
@@ -66,7 +48,7 @@ export default function GroupSelect({
         {!placeholder && !includeAll && !hasValue && <option value="">Select a group</option>}
         {groups.map((group) => (
           <option key={group.id} value={String(group.id)}>
-            {group.projectTitle ? `${group.name} — ${group.projectTitle}` : group.name}
+            {group.projectTitle ? `${group.name} - ${group.projectTitle}` : group.name}
           </option>
         ))}
       </select>

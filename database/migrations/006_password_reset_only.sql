@@ -1,5 +1,4 @@
--- Block legacy automatic notification emails, including code still awaiting restart.
--- Password resets and explicitly requested calendar emails use their own direct mail paths.
+-- Block legacy automatic emails. Password resets and requested calendar emails use separate paths.
 DROP TRIGGER IF EXISTS suppress_notification_emails;
 CREATE TRIGGER suppress_notification_emails BEFORE INSERT ON notification_email_delivery
 FOR EACH ROW SET NEW.Status='preview', NEW.NextAttemptAt=NULL,

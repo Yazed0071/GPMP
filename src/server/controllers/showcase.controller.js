@@ -1,5 +1,6 @@
-// Projects showcase and archive (FR-18 showcase video + description, FR-19 access to archived
-// and showcased projects, FR-8 final documentation kept with the archived project).
+import { getGroupExaminers } from '../services/groupExaminers.js';
+// Projects showcase and archive (showcase video + description, access to archived
+// and showcased projects, final documentation kept with the archived project).
 // Completed and Archived projects are visible to every logged-in user.
 
 import { query, withTransaction, likePattern } from '../config/db.js';
@@ -24,10 +25,6 @@ const SHOWCASE_SELECT = `
     JOIN project_group g    ON g.GroupID = p.GroupID
     LEFT JOIN supervisor sp ON sp.SupervisorID = g.SupervisorID
     LEFT JOIN \`user\` su   ON su.UserID = sp.UserID`;
-
-// ---------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------
 
 // Member names of the given groups: Map groupId -> ['Name', ...]
 async function getMemberNames(groupIds) {
@@ -72,10 +69,6 @@ function toShowcaseItem(row, memberNames, documentCounts) {
   };
 }
 
-/**
- * Loads a project for the showcase endpoints. Finished projects are public to every
- * logged-in user; other projects only to the users of that group.
- */
 async function getShowcaseProject(user, idParam) {
   const projectId = toInt(idParam, 'Project id');
   const project = await findProjectById(projectId);
@@ -101,7 +94,6 @@ async function getFinalDocuments(groupId) {
   );
 }
 
-// Builds the full showcase detail of one project for this user
 async function buildShowcaseDetail(user, projectId) {
   const rows = await query(`${SHOWCASE_SELECT} WHERE p.ProjectID = ?`, [projectId]);
   const row = rows[0];
@@ -115,13 +107,7 @@ async function buildShowcaseDetail(user, projectId) {
         WHERE s.GroupID = ? ORDER BY u.Name`,
       [row.groupId]
     ),
-    query(
-      `SELECT u.Name AS name FROM project_group g
-         JOIN examiner ex ON ex.ExaminerID = g.ExaminerID
-         JOIN \`user\` u ON u.UserID = ex.UserID
-        WHERE g.GroupID = ?`,
-      [row.groupId]
-    ),
+    getGroupExaminers(row.groupId),
     getFinalDocuments(row.groupId),
   ]);
 
@@ -129,14 +115,14 @@ async function buildShowcaseDetail(user, projectId) {
   return {
     ...toShowcaseItem(row, memberNames, documentCounts),
     memberDetails: memberRows,
-    examinerName: examinerRows[0]?.name || null,
+    examiners: examinerRows,
+    examinerName: examinerRows.map(e => e.name).join(', ') || null,
     documents,
-    // FR-18: the students of the group edit their showcase once the project is finished
+    // the students of the group edit their showcase once the project is finished
     canEdit: user.role === 'Student' && user.groupId === row.groupId && isFinished,
   };
 }
 
-// Deletes the group's showcase video rows (inside a transaction) and returns their stored names
 async function removeShowcaseFiles(conn, groupId) {
   const [rows] = await conn.query("SELECT FilePath FROM `file` WHERE GroupID = ? AND Category = 'Showcase'", [
     groupId,
@@ -145,15 +131,9 @@ async function removeShowcaseFiles(conn, groupId) {
   return rows.map((row) => row.FilePath);
 }
 
-// ---------------------------------------------------------------------
-// Endpoints
-// ---------------------------------------------------------------------
-
-/**
- * GET /api/showcase?year=2024-2025&search=library
- * FR-19: completed and archived projects, newest academic year first.
- * search looks in the title, descriptions, group name and supervisor name.
- */
+/* GET /api/showcase?year=2024-2025&search=library
+ * completed and archived projects, newest academic year first.
+ * search looks in the title, descriptions, group name and supervisor name. */
 export async function listShowcase(req, res) {
   const conditions = ['p.Status IN (?)'];
   const params = [FINISHED_STATUSES];
@@ -189,10 +169,8 @@ export async function listShowcase(req, res) {
   res.json(rows.map((row) => toShowcaseItem(row, memberNames, documentCounts)));
 }
 
-/**
- * GET /api/showcase/years
- * The academic years that have showcased projects, newest first (for the year filter).
- */
+/* GET /api/showcase/years
+ * The academic years that have showcased projects, newest first (for the year filter). */
 export async function listShowcaseYears(req, res) {
   const rows = await query(
     `SELECT DISTINCT AcademicYear AS year FROM graduation_project
@@ -203,20 +181,16 @@ export async function listShowcaseYears(req, res) {
   res.json(rows.map((row) => row.year));
 }
 
-/**
- * GET /api/showcase/:projectId
- * One project with its members, supervisor, examiner, final documents and video flag.
- */
+/* GET /api/showcase/:projectId
+ * One project with its members, supervisor, examiner, final documents and video flag. */
 export async function getShowcaseItem(req, res) {
   const project = await getShowcaseProject(req.user, req.params.projectId);
   res.json(await buildShowcaseDetail(req.user, project.id));
 }
 
-/**
- * PUT /api/showcase/:projectId   multipart: video? (field "video"), showcaseDescription, academicYear?
- * FR-18: a student of the group adds or replaces the showcase video and description
- * once the project is Completed (or Archived). A new video replaces the old one.
- */
+/* PUT /api/showcase/:projectId   multipart: video? (field "video"), showcaseDescription, academicYear?
+ * a student of the group adds or replaces the showcase video and description
+ * once the project is Completed (or Archived). A new video replaces the old one. */
 export async function updateShowcase(req, res) {
   const projectId = toInt(req.params.projectId, 'Project id');
   const project = await findProjectById(projectId);
@@ -279,10 +253,6 @@ export async function updateShowcase(req, res) {
   res.json(await buildShowcaseDetail(req.user, project.id));
 }
 
-/**
- * DELETE /api/showcase/:projectId/video   (Student of the group, Administrator)
- * Removes the showcase video (the description stays).
- */
 export async function removeShowcaseVideo(req, res) {
   const projectId = toInt(req.params.projectId, 'Project id');
   const project = await findProjectById(projectId);
@@ -302,11 +272,9 @@ export async function removeShowcaseVideo(req, res) {
   res.json({ message: 'Showcase video removed' });
 }
 
-/**
- * GET /api/showcase/:projectId/video
+/* GET /api/showcase/:projectId/video
  * Streams the showcase video. The page fetches it with the login token and plays it
- * from a blob: URL; sendFile supports seeking (range requests).
- */
+ * from a blob: URL; sendFile supports seeking (range requests). */
 export async function streamShowcaseVideo(req, res) {
   const project = await getShowcaseProject(req.user, req.params.projectId);
   if (!project.showcaseVideoPath || !storedFileExists(project.showcaseVideoPath)) {
@@ -315,11 +283,9 @@ export async function streamShowcaseVideo(req, res) {
   res.sendFile(getUploadPath(project.showcaseVideoPath));
 }
 
-/**
- * GET /api/showcase/:projectId/documents/:fileId/download
- * FR-8 / FR-19: anyone can download the final documents (the newest version of each file)
- * of a finished project (for reference and comparison), even without access to that group.
- */
+/* GET /api/showcase/:projectId/documents/:fileId/download
+ * anyone can download the final documents (the newest version of each file)
+ * of a finished project (for reference and comparison), even without access to that group. */
 export async function downloadShowcaseDocument(req, res) {
   const project = await getShowcaseProject(req.user, req.params.projectId);
   const fileId = toInt(req.params.fileId, 'File id');

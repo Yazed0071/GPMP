@@ -1,20 +1,5 @@
-// Calendar events (FR-13, UC9 Manage Deadlines).
-//
-// Every group has its own calendar; the calendar with GroupID = NULL is the shared academic
-// calendar that everybody sees. Events (deadlines, meetings, presentations, academic dates)
-// are rows of the important_date table. Task due dates (FR-14) are shown on the calendar too,
-// as read-only items with ids like 'task-5'.
-//
-// Who may ADD an event:
-//   shared academic calendar -> administrators only
-//   a group calendar         -> the group's supervisor or an administrator;
-//                               students of the group may add meetings only
-// Who may CHANGE or DELETE an event: the group's supervisor or an administrator, and the
-// student who created a meeting, but only until it starts (after that its attendance belongs
-// to the supervisor, FR-15). Once attendance was recorded, the event's date and type stay fixed.
-// The calendar of an archived project (FR-8) can only be changed by an administrator.
-
 import { query } from '../config/db.js';
+import { config } from '../config/env.js';
 import { HttpError } from '../utils/HttpError.js';
 import {
   isBlank,
@@ -34,7 +19,8 @@ import {
   assertGroupNotArchived,
 } from '../services/access.js';
 import { notify } from '../services/notify.js';
-import { sendEventEmailAnnouncement } from '../services/eventEmailAnnouncement.js';
+import { readEmailOptions, sendOptionalUpdateEmail } from '../services/optionalUpdateEmail.js';
+import { eventVisibilityFilter } from '../services/eventVisibility.js';
 import {
   formatEventTime,
   notificationTypeFor,
@@ -53,7 +39,7 @@ const EVENT_SELECT = `
   SELECT d.DeadlineID AS id, d.Title AS title, d.Description AS description,
          d.DeadlineType AS type, d.DeadlinePriority AS priority,
          d.EventDate AS eventDate, d.EndDate AS endDate, d.Location AS location,
-         d.ReminderSent AS reminderSent,
+         d.ReminderSent AS reminderSent, d.IsGroupPrivate AS isGroupPrivate,
          d.DeadlineSetDate AS createdAt, d.DeadlineUpdateDate AS updatedAt,
          c.GroupID AS groupId, g.GroupName AS groupName,
          d.CreatedByUserID AS createdById, u.Name AS createdByName
@@ -62,40 +48,30 @@ const EVENT_SELECT = `
     LEFT JOIN project_group g ON g.GroupID = c.GroupID
     LEFT JOIN \`user\` u ON u.UserID = d.CreatedByUserID`;
 
-// ---------------------------------------------------------------------
 // Permission helpers
-// ---------------------------------------------------------------------
 
-/**
- * Loads what we need to decide permissions for many events at once: the user, the groups
- * they can access (null = all groups, for administrators) and which of them are archived.
- * `groupIds` can be passed when the caller already knows them (the dashboard does).
- */
 export async function getPermissionContext(user, groupIds) {
   const accessible = groupIds === undefined ? await getAccessibleGroupIds(user) : groupIds;
   return { user, groupIds: accessible, archivedGroupIds: await getArchivedGroupIds(accessible) };
 }
 
-// True when the user may change or delete this event (see the rules at the top of the file)
 function canEditEvent(context, event) {
   const { user, groupIds, archivedGroupIds = [] } = context;
   if (user.role === 'Administrator') return true;
   if (event.groupId === null) return false; // the shared academic calendar belongs to the admins
   if (!groupIds.includes(event.groupId)) return false; // not one of the user's groups
-  if (archivedGroupIds.includes(event.groupId)) return false; // FR-8: archived projects stay as they are
+  if (archivedGroupIds.includes(event.groupId)) return false; // archived projects stay as they are
   if (user.role === 'Supervisor') return true; // supervisors manage their groups' calendars
 
   // Everyone else (students): only the events they created, and only until they start.
-  // Once a meeting has started, its attendance belongs to the supervisor (FR-15, UC14),
+  // Once a meeting has started, its attendance belongs to the supervisor,
   // so a student can no longer move or delete it.
   if (event.createdById !== user.id) return false;
   return new Date(event.eventDate).getTime() > Date.now();
 }
 
-/**
- * Checks that the user may ADD an event of this type to the calendar of groupIdValue.
- * Returns the group id (a number), or null for the shared academic calendar.
- */
+/* Checks that the user may ADD an event of this type to the calendar of groupIdValue.
+ * Returns the group id (a number), or null for the shared academic calendar. */
 async function checkCanAddEvent(user, groupIdValue, type) {
   if (isBlank(groupIdValue)) {
     if (user.role !== 'Administrator') {
@@ -108,16 +84,14 @@ async function checkCanAddEvent(user, groupIdValue, type) {
   if (user.role === 'Examiner') {
     throw new HttpError(403, 'Examiners cannot add events to a group calendar.');
   }
-  await assertGroupNotArchived(user, groupId); // FR-8
+  await assertGroupNotArchived(user, groupId);
   if (user.role === 'Student' && type !== 'Meeting') {
     throw new HttpError(403, 'Students can only schedule meetings.');
   }
   return groupId;
 }
 
-// ---------------------------------------------------------------------
 // Converting database rows into API objects
-// ---------------------------------------------------------------------
 
 function toEvent(row, context) {
   return {
@@ -174,20 +148,16 @@ function sortTime(item) {
   return new Date(item.eventDate).getTime();
 }
 
-// ---------------------------------------------------------------------
 // Reading calendar items (also used by dashboard.controller.js)
-// ---------------------------------------------------------------------
 
-/**
- * Returns the events and task due dates of some calendars, sorted by date.
- *   groupIds       array of group ids to include, or null for ALL groups (already access-checked!)
- *   includeShared  true = also include the shared academic calendar
- *   from, to       optional Date range; an event is included when it overlaps the range
- *   fromDay        optional 'YYYY-MM-DD'; tasks due before this day are left out
- *                  (default: the UTC day of `from`)
- *   includeTasks   false = only events
- *   skipCompleted  true = leave out tasks that are already Completed
- */
+/* Returns the events and task due dates of some calendars, sorted by date.
+ * groupIds       array of group ids to include, or null for ALL groups (already access-checked!)
+ * includeShared  true = also include the shared academic calendar
+ * from, to       optional Date range; an event is included when it overlaps the range
+ * fromDay        optional 'YYYY-MM-DD'; tasks due before this day are left out
+ * (default: the UTC day of `from`)
+ * includeTasks   false = only events
+ * skipCompleted  true = leave out tasks that are already Completed */
 export async function fetchCalendarItems(
   context,
   { groupIds, includeShared = true, from = null, to = null, fromDay = null, includeTasks = true, skipCompleted = false }
@@ -207,7 +177,7 @@ export async function fetchCalendarItems(
   }
 
   if (calendarParts.length > 0) {
-    let sql = `${EVENT_SELECT} WHERE (${calendarParts.join(' OR ')})`;
+    let sql = `${EVENT_SELECT} WHERE (${calendarParts.join(' OR ')}) ${eventVisibilityFilter(context.user)}`;
     // An event overlaps the range when it starts before the range ends
     // and ends (or starts, when it has no end) after the range starts
     if (to) {
@@ -254,14 +224,11 @@ export async function fetchCalendarItems(
   return items.sort((a, b) => sortTime(a) - sortTime(b));
 }
 
-// ---------------------------------------------------------------------
 // Small helpers for the handlers
-// ---------------------------------------------------------------------
 
-// Loads one event (raw row) or throws 404
-async function findEvent(idValue) {
+async function findEvent(user, idValue) {
   const id = toInt(idValue, 'Event id', { min: 1 });
-  const rows = await query(`${EVENT_SELECT} WHERE d.DeadlineID = ?`, [id]);
+  const rows = await query(`${EVENT_SELECT} WHERE d.DeadlineID = ? ${eventVisibilityFilter(user)}`, [id]);
   if (rows.length === 0) throw new HttpError(404, 'Event not found');
   return rows[0];
 }
@@ -273,7 +240,6 @@ async function assertCanViewEvent(user, event) {
   }
 }
 
-// Returns the CalendarID of a group (null = the shared calendar), creating the calendar if it is missing
 async function getCalendarId(groupId) {
   const rows =
     groupId === null
@@ -297,10 +263,8 @@ function isInPast(date) {
   return date.getTime() < Date.now() - 60 * 1000;
 }
 
-/**
- * Reads and checks the event fields from the request body.
- * For an update, `existing` is the current event: fields that are not sent keep their value.
- */
+/* Reads and checks the event fields from the request body.
+ * For an update, `existing` is the current event: fields that are not sent keep their value. */
 function readEventInput(body, existing = null) {
   const pick = (name, current) => (body[name] === undefined ? current : body[name]);
 
@@ -341,13 +305,7 @@ function parseRangeValue(value, edge) {
   throw new HttpError(400, 'Please choose a valid date range.');
 }
 
-/**
- * UC9 exceptional flow: "If the selected date conflicts with another event, the system displays
- * a warning message." Two events conflict when their times overlap on the same calendar, or,
- * for a supervisor, on the calendar of another group they supervise (so they are warned about
- * double-booking themselves). Only calendars the user can already see are checked, so no other
- * group's events are revealed. An event without an end time counts as one hour long.
- */
+/* exceptional flow: "If the selected date conflicts with another event, the system displays a warning message." Two events conflict when their times overlap on the same calendar, or, for a supervisor, on the calendar of another group they supervise (so they are warned about double-booking themselves). */
 async function findConflicts(user, groupId, start, end, excludeId = null) {
   const newEnd = end || new Date(start.getTime() + HOUR_MS);
   const params = [];
@@ -368,7 +326,8 @@ async function findConflicts(user, groupId, start, end, excludeId = null) {
     sql += 'c.GroupID IN (?)';
     params.push([...new Set(groupIds)]);
   }
-  sql += ` AND d.DeadlineID <> ?
+  sql += ` ${eventVisibilityFilter(user)}
+           AND d.DeadlineID <> ?
            AND d.EventDate < ?
            AND COALESCE(d.EndDate, d.EventDate + INTERVAL 1 HOUR) > ?
          ORDER BY d.EventDate`;
@@ -386,12 +345,10 @@ function conflictWarning(conflicts) {
   return `This time conflicts with "${first.title}" (${formatEventTime(first.eventDate)}) on ${calendar}${others}.`;
 }
 
-/**
- * Tells the people involved about a new, moved or cancelled event (FR-20).
- * The person who made the change is not notified.
- */
+/* Tells the people involved about a new, moved or cancelled event.
+ * The person who made the change is not notified. */
 async function notifyAboutEvent(event, action, actorUserId) {
-  const audience = await getEventAudience(event.groupId, event.type);
+  const audience = await getEventAudience(event.groupId, event.type, event.isGroupPrivate);
   const userIds = audience.filter((id) => id !== actorUserId);
 
   const label = event.type === 'Academic' ? 'Academic date' : event.type; // e.g. "Meeting"
@@ -417,15 +374,11 @@ async function notifyAboutEvent(event, action, actorUserId) {
   return userIds;
 }
 
-// ---------------------------------------------------------------------
 // Route handlers
-// ---------------------------------------------------------------------
 
-/**
- * GET /api/events?from=&to=&groupId=
+/* GET /api/events?from=&to=&groupId=
  * Events of the shared academic calendar + the calendars of the user's groups
- * (or only the ?groupId group), plus task due dates, overlapping the date range.
- */
+ * (or only the ?groupId group), plus task due dates, overlapping the date range. */
 export async function listEvents(req, res) {
   const from = parseRangeValue(req.query.from, 'start');
   const to = parseRangeValue(req.query.to, 'end');
@@ -442,10 +395,8 @@ export async function listEvents(req, res) {
   res.json(items);
 }
 
-/**
- * GET /api/events/conflicts?eventDate=&endDate=&groupId=&excludeId=
- * UC9: lets the form warn about overlapping events BEFORE the user saves.
- */
+/* GET /api/events/conflicts?eventDate=&endDate=&groupId=&excludeId=
+ * lets the form warn about overlapping events BEFORE the user saves. */
 export async function checkConflicts(req, res) {
   if (isBlank(req.query.eventDate)) throw new HttpError(400, 'Event date is required', { field: 'eventDate' });
   const start = parseDateTime(req.query.eventDate, 'Please choose a valid date and time for the event.', 'eventDate');
@@ -461,38 +412,30 @@ export async function checkConflicts(req, res) {
 
 // GET /api/events/:id -> one event
 export async function getEvent(req, res) {
-  const event = await findEvent(req.params.id);
+  const event = await findEvent(req.user, req.params.id);
   await assertCanViewEvent(req.user, event);
   res.json(toEvent(event, await getPermissionContext(req.user)));
 }
 
-/**
- * POST /api/events { title, description?, type, priority?, eventDate, endDate?, location?, groupId?, sendEmailAnnouncement? }
- * UC9: validates and stores the event, then notifies the related users.
- * The answer is the new event plus `conflicts` and a `warning` text when it overlaps other events.
- */
+/* POST /api/events { title, description?, type, priority?, eventDate, endDate?, location?, groupId?, sendEmailAnnouncement?, emailAudience? }
+ * validates and stores the event, then notifies the related users.
+ * The answer is the new event plus `conflicts` and a `warning` text when it overlaps other events. */
 export async function createEvent(req, res) {
   const input = readEventInput(req.body);
   if (isInPast(input.eventDate)) {
     throw new HttpError(400, 'The event date cannot be in the past.', { field: 'eventDate' });
   }
   const groupId = await checkCanAddEvent(req.user, req.body.groupId, input.type);
-  const { sendEmailAnnouncement } = req.body;
-  if (sendEmailAnnouncement !== undefined && typeof sendEmailAnnouncement !== 'boolean') {
-    throw new HttpError(400, 'Send email announcement must be a boolean.', { field: 'sendEmailAnnouncement' });
-  }
-  if (sendEmailAnnouncement && (req.user.role !== 'Supervisor' || !groupId)) {
-    throw new HttpError(403, 'Only a group’s supervisor can send its calendar email announcement.');
-  }
-  if (sendEmailAnnouncement && input.type === 'Academic') {
+  const emailChoice = readEmailOptions(req);
+  if (emailChoice.enabled && req.user.role === 'Supervisor' && input.type === 'Academic') {
     throw new HttpError(400, 'Email announcements are available for group deadlines, meetings, and presentations.');
   }
   const calendarId = await getCalendarId(groupId);
 
   const result = await query(
     `INSERT INTO important_date
-       (CalendarID, DeadlineType, DeadlinePriority, Title, Description, EventDate, EndDate, Location, CreatedByUserID)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (CalendarID, DeadlineType, DeadlinePriority, Title, Description, EventDate, EndDate, Location, CreatedByUserID, IsGroupPrivate)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       calendarId,
       input.type,
@@ -503,32 +446,48 @@ export async function createEvent(req, res) {
       input.endDate,
       input.location,
       req.user.id,
+      req.user.role !== 'Administrator' && groupId !== null ? 1 : 0,
     ]
   );
 
-  const event = await findEvent(result.insertId);
+  const event = await findEvent(req.user, result.insertId);
   const conflicts = await findConflicts(req.user, groupId, input.eventDate, input.endDate, event.id);
   const recipients = await notifyAboutEvent(event, 'created', req.user.id);
   const context = await getPermissionContext(req.user);
   const response = { ...toEvent(event, context), conflicts, warning: conflictWarning(conflicts) };
-  if (sendEmailAnnouncement) response.emailAnnouncement = await sendEventEmailAnnouncement(event, recipients);
+  if (emailChoice.enabled) {
+    response.emailAnnouncement = await sendOptionalUpdateEmail({
+      actor: req.user,
+      choice: emailChoice,
+      groupId,
+      recipientIds: recipients,
+      subject: `GPMP: New ${event.type === 'Academic' ? 'academic date' : event.type.toLowerCase()} · ${event.title}`,
+      text: [
+        event.title,
+        event.groupName ? `Group: ${event.groupName}` : 'Shared academic calendar',
+        `Starts: ${formatEventTime(event.eventDate)} (${config.timeZone})`,
+        event.endDate && `Ends: ${formatEventTime(event.endDate)} (${config.timeZone})`,
+        event.location && `Location: ${event.location}`,
+        event.description && `\n${event.description}`,
+      ].filter(Boolean).join('\n'),
+      link: response.link,
+    });
+  }
   res.status(201).json(response);
 }
 
-/**
- * PUT /api/events/:id  (the group's supervisor, an administrator, or the student who created
+/* PUT /api/events/:id  (the group's supervisor, an administrator, or the student who created
  * the meeting before it starts - see canEditEvent)
  * Fields that are not sent keep their value. The calendar (group) of an event cannot be changed.
  * When the date changes, a new reminder will be sent and the related users are notified.
- * Once attendance was recorded, the date and type cannot be changed any more (409).
- */
+ * Once attendance was recorded, the date and type cannot be changed any more (409). */
 export async function updateEvent(req, res) {
-  const existing = await findEvent(req.params.id);
+  const existing = await findEvent(req.user, req.params.id);
   const context = await getPermissionContext(req.user);
   if (!canEditEvent(context, existing)) {
     throw new HttpError(403, 'You do not have permission to change this event.');
   }
-  if (req.body.sendEmailAnnouncement !== undefined && req.body.sendEmailAnnouncement !== false) {
+  if (req.body.emailAudience !== undefined || (req.body.sendEmailAnnouncement !== undefined && req.body.sendEmailAnnouncement !== false)) {
     throw new HttpError(400, 'Email announcements can only be sent when creating an event.');
   }
 
@@ -544,7 +503,7 @@ export async function updateEvent(req, res) {
     throw new HttpError(400, 'The event date cannot be in the past.', { field: 'eventDate' });
   }
 
-  // Recorded attendance must stay with the session it was taken for (FR-15)
+  // Recorded attendance must stay with the session it was taken for
   if (startChanged || input.type !== existing.type) {
     const recorded = await query('SELECT 1 FROM attendance WHERE DeadlineID = ? LIMIT 1', [existing.id]);
     if (recorded.length > 0) {
@@ -568,12 +527,12 @@ export async function updateEvent(req, res) {
       input.eventDate,
       input.endDate,
       input.location,
-      startChanged ? 0 : existing.reminderSent, // a moved event gets a new reminder (FR-20)
+      startChanged ? 0 : existing.reminderSent, // a moved event gets a new reminder
       existing.id,
     ]
   );
 
-  const event = await findEvent(existing.id);
+  const event = await findEvent(req.user, existing.id);
   if (startChanged || endChanged) {
     await notifyAboutEvent(event, 'rescheduled', req.user.id);
   }
@@ -581,14 +540,12 @@ export async function updateEvent(req, res) {
   res.json({ ...toEvent(event, context), conflicts, warning: conflictWarning(conflicts) });
 }
 
-/**
- * DELETE /api/events/:id  (the group's supervisor, an administrator, or the student who created
+/* DELETE /api/events/:id  (the group's supervisor, an administrator, or the student who created
  * the meeting before it starts - see canEditEvent)
  * Attendance recorded for the event is deleted with it (ON DELETE CASCADE). Students can never
- * delete a started meeting, so only the supervisor or an administrator can remove attendance.
- */
+ * delete a started meeting, so only the supervisor or an administrator can remove attendance. */
 export async function deleteEvent(req, res) {
-  const event = await findEvent(req.params.id);
+  const event = await findEvent(req.user, req.params.id);
   const context = await getPermissionContext(req.user);
   if (!canEditEvent(context, event)) {
     throw new HttpError(403, 'You do not have permission to delete this event.');

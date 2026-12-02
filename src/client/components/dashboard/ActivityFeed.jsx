@@ -1,9 +1,3 @@
-// ActivityFeed: "Recent Activity" - the latest feedback, submissions, document uploads and
-// newly scheduled events of the user's group(s), shown as "<actor> <text> <target>".
-//
-// Props:
-//   items      array    recentActivity from GET /api/dashboard
-//   showGroup  boolean  true = also show the group name (staff follow several groups)
 import { Link } from 'react-router-dom';
 import EmptyState from '../common/EmptyState.jsx';
 import { timeAgo, formatDateTime } from '../../utils/format.js';
@@ -36,7 +30,7 @@ export default function ActivityFeed({ items, showGroup = false }) {
           <div className="dash-activity-body">
             <p className="dash-activity-text">
               <strong>{item.actor}</strong> {item.text} <Link to={item.link}>{item.target}</Link>
-              {item.eventDate && <span className="muted"> — {formatDateTime(item.eventDate)}</span>}
+              {item.eventDate && <span className="muted"> - {formatDateTime(item.eventDate)}</span>}
             </p>
             <span className="meta">
               <span>{timeAgo(item.date)}</span>

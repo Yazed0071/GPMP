@@ -1,11 +1,3 @@
-// GroupFormModal: the administrator's form to create or edit a group (UC10): the group name,
-// its supervisor and examiner, and its student members.
-//
-// Props:
-//   open     boolean
-//   onClose  function
-//   group    object|null  the group to edit ({ id, name, supervisor, examiner, members }), or null for a new one
-//   onSaved  function     called with the saved group after a successful save
 import { useMemo, useState } from 'react';
 import Modal from '../common/Modal.jsx';
 import FormField from '../common/FormField.jsx';
@@ -17,14 +9,14 @@ import { useApi } from '../../hooks/useApi.js';
 import { useToast } from '../../context/ToastContext.jsx';
 import { createGroup, getAvailableStudents, updateGroup } from '../../api/groups.js';
 import { getSupervisors } from '../../api/supervisors.js';
-import { getExaminers } from '../../api/examiners.js';
+import { getExaminers as listExaminers } from '../../api/examiners.js';
+import { getExaminers } from '../../utils/examiners.js';
 import { plural } from '../../utils/format.js';
 
-// Loads the drop-down options: supervisors, examiners and students without a group
 async function loadOptions() {
   const [supervisors, examiners, students] = await Promise.all([
     getSupervisors(),
-    getExaminers(),
+    listExaminers(),
     getAvailableStudents(),
   ]);
   return { supervisors, examiners, students };
@@ -44,7 +36,8 @@ function GroupForm({ group, onCancel, onSaved }) {
 
   const [name, setName] = useState(group?.name || '');
   const [supervisorId, setSupervisorId] = useState(group?.supervisor ? String(group.supervisor.id) : '');
-  const [examinerId, setExaminerId] = useState(group?.examiner ? String(group.examiner.id) : '');
+  const assignedExaminers = getExaminers(group);
+  const [examinerIds, setExaminerIds] = useState(() => assignedExaminers.map(({ id }) => id));
   const [selectedIds, setSelectedIds] = useState(() => (group?.members || []).map((m) => m.studentId));
   const [search, setSearch] = useState('');
   const [nameError, setNameError] = useState('');
@@ -63,9 +56,21 @@ function GroupForm({ group, onCancel, onSaved }) {
     (supervisor) => supervisor.isActive || supervisor.id === group?.supervisor?.id
   );
 
+  const availableExaminers = (options?.examiners || []).filter((examiner) => examiner.isActive !== false);
+  const examinerOptions = [
+    ...availableExaminers,
+    ...assignedExaminers.filter((examiner) => !availableExaminers.some(({ id }) => id === examiner.id)),
+  ];
+
   const visibleCandidates = candidates.filter((student) =>
     `${student.name} ${student.email}`.toLowerCase().includes(search.trim().toLowerCase())
   );
+
+  function toggleExaminer(examinerId) {
+    setExaminerIds((ids) => ids.includes(examinerId)
+      ? ids.filter((id) => id !== examinerId)
+      : [...ids, examinerId]);
+  }
 
   function toggleStudent(studentId) {
     setSelectedIds((ids) => (ids.includes(studentId) ? ids.filter((id) => id !== studentId) : [...ids, studentId]));
@@ -84,7 +89,7 @@ function GroupForm({ group, onCancel, onSaved }) {
     const data = {
       name: name.trim(),
       supervisorId: supervisorId ? Number(supervisorId) : null,
-      examinerId: examinerId ? Number(examinerId) : null,
+      examinerIds,
       studentIds: selectedIds,
     };
     try {
@@ -118,35 +123,54 @@ function GroupForm({ group, onCancel, onSaved }) {
         onChange={(event) => setName(event.target.value)}
       />
 
-      <div className="form-row">
-        <FormField id="group-supervisor" label="Supervisor" hint="Leave unassigned if the group should request a supervisor during the semester request period.">
-          <select id="group-supervisor" value={supervisorId} onChange={(event) => setSupervisorId(event.target.value)}>
-            <option value="">No supervisor yet</option>
-            {supervisorOptions.map((supervisor) => {
-              const isCurrent = group?.supervisor?.id === supervisor.id;
-              return (
-                <option
-                  key={supervisor.id}
-                  value={String(supervisor.id)}
-                  disabled={!supervisor.hasCapacity && !isCurrent}
-                >
-                  {supervisorLabel(supervisor, isCurrent)}
-                </option>
-              );
-            })}
-          </select>
-        </FormField>
-        <FormField id="group-examiner" label="Examiner" hint="Reviews the proposal after the supervisor.">
-          <select id="group-examiner" value={examinerId} onChange={(event) => setExaminerId(event.target.value)}>
-            <option value="">No examiner yet</option>
-            {options.examiners.map((examiner) => (
-              <option key={examiner.id} value={String(examiner.id)}>
-                {examiner.name} ({plural(examiner.groupCount, 'group')})
+      <FormField id="group-supervisor" label="Supervisor" hint="Leave unassigned if the group should request a supervisor during the semester request period.">
+        <select id="group-supervisor" value={supervisorId} onChange={(event) => setSupervisorId(event.target.value)}>
+          <option value="">No supervisor yet</option>
+          {supervisorOptions.map((supervisor) => {
+            const isCurrent = group?.supervisor?.id === supervisor.id;
+            return (
+              <option
+                key={supervisor.id}
+                value={String(supervisor.id)}
+                disabled={!supervisor.hasCapacity && !isCurrent}
+              >
+                {supervisorLabel(supervisor, isCurrent)}
               </option>
-            ))}
-          </select>
-        </FormField>
-      </div>
+            );
+          })}
+        </select>
+      </FormField>
+
+      <fieldset className="form-field proj-fieldset" aria-describedby="group-examiner-hint">
+        <legend className="label mb-1">Examiners</legend>
+        <p id="group-examiner-hint" className="field-hint">
+          Every assigned examiner must approve the proposal after the supervisor.
+        </p>
+        <div className="proj-member-picker">
+          {examinerOptions.length === 0 ? (
+            <p className="muted small text-center mt-1 mb-1">No examiners are available.</p>
+          ) : (
+            examinerOptions.map((examiner) => (
+              <label key={examiner.id} className="proj-member-option">
+                <input
+                  type="checkbox"
+                  checked={examinerIds.includes(examiner.id)}
+                  onChange={() => toggleExaminer(examiner.id)}
+                />
+                <Avatar name={examiner.name} size="small" />
+                <span className="proj-person">
+                  <strong>{examiner.name}</strong>
+                  <span className="meta">
+                    {examiner.department && <span>{examiner.department}</span>}
+                    {examiner.groupCount != null && <span>{plural(examiner.groupCount, 'group')}</span>}
+                    {examiner.isActive === false && <span>Inactive</span>}
+                  </span>
+                </span>
+              </label>
+            ))
+          )}
+        </div>
+      </fieldset>
 
       <div className="form-field">
         <div className="row row-between">

@@ -1,6 +1,4 @@
 // ChangePasswordForm: lets a logged-in user change their own password (shown on the profile page).
-// The user types the current password once and the new password twice.
-// The change signs the user out everywhere else; this tab receives a new login token.
 import { useState } from 'react';
 import Icon from '../common/Icon.jsx';
 import PasswordInput from './PasswordInput.jsx';

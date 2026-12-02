@@ -1,6 +1,3 @@
-// Routes for /api/posters: the public project posters wall.
-// Listing and viewing are public (no sign-in needed); posting and removing need an account.
-
 import { Router } from 'express';
 import { requireAuth, optionalAuth, requireRole } from '../middleware/auth.js';
 import { uploadPoster } from '../middleware/upload.js';

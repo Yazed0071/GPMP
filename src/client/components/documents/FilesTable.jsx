@@ -1,10 +1,3 @@
-// FilesTable: the list of a group's files with name, version, category, uploader, date and size,
-// plus download and delete buttons (FR-16). On phones the extra columns are hidden and their
-// details are shown under the file name instead.
-//
-// Props:
-//   files      array     files from GET /api/files (each has canDelete from the backend)
-//   onDeleted  function  called with the file id after it was deleted
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import ConfirmButton from '../common/ConfirmButton.jsx';

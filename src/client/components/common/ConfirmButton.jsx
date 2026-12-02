@@ -1,23 +1,3 @@
-// ConfirmButton: a button that asks "Are you sure?" before doing something destructive
-// (delete, reject, archive...). The action runs only after the user confirms.
-//
-// Props:
-//   onConfirm     function  async function that does the action (required).
-//                           If it throws, the error message is shown as a toast.
-//   children      node      button content (default "Delete")
-//   title         string    dialog heading (default "Please confirm")
-//   message       string|node  dialog text (default "Are you sure? This cannot be undone.")
-//   confirmLabel  string    text of the confirm button (default "Delete")
-//   cancelLabel   string    text of the cancel button (default "Cancel")
-//   danger        boolean   true (default) = red confirm button; false = primary (teal)
-//   className     string    classes of the trigger button (default "btn btn-danger")
-//   disabled      boolean   disables the trigger button
-//   ariaLabel     string    accessible name, needed when the button shows only an icon
-//
-// Example:
-//   <ConfirmButton onConfirm={() => deleteTask(task.id)} message="Delete this task?">
-//     <Icon name="trash" size={16} /> Delete
-//   </ConfirmButton>
 import { useState } from 'react';
 import Modal from './Modal.jsx';
 import { useToast } from '../../context/ToastContext.jsx';

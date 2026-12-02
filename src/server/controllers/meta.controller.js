@@ -1,13 +1,12 @@
+import { withGroupExaminers } from '../services/groupExaminers.js';
 // Small shared lookups that many pages need.
 
 import { query } from '../config/db.js';
 import { getAccessibleGroupIds } from '../services/access.js';
 
-/**
- * GET /api/meta/my-groups
+/* GET /api/meta/my-groups
  * The groups the logged-in user can access (all groups for administrators), ordered by name.
- * Used by the frontend group picker (GroupSelect / useMyGroups).
- */
+ * Used by the frontend group picker (GroupSelect / useMyGroups). */
 export async function getMyGroups(req, res) {
   const groupIds = await getAccessibleGroupIds(req.user);
 
@@ -34,5 +33,5 @@ export async function getMyGroups(req, res) {
     groupIds === null ? [] : [groupIds]
   );
 
-  res.json(rows);
+  res.json(await withGroupExaminers(rows));
 }

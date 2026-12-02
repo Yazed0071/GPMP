@@ -1,6 +1,3 @@
-// Routes for /api/proposals: submit, list and review proposals, and edit review feedback
-// (FR-6, FR-7, UC16, UC17).
-
 import { Router } from 'express';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import {

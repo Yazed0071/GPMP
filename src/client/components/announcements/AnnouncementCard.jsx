@@ -1,10 +1,3 @@
-// AnnouncementCard: one announcement (UI fig 44) - date tile, title, audience badge, text,
-// publisher with role, date and an "edited" marker. The publisher and admins see edit/delete.
-//
-// Props:
-//   announcement  object    from GET /api/announcements
-//   onEdit        function  called with the announcement
-//   onDelete      async function(announcement)  deletes it (errors are shown by ConfirmButton)
 import { useState } from 'react';
 import Avatar from '../common/Avatar.jsx';
 import Icon from '../common/Icon.jsx';

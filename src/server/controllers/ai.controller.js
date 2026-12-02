@@ -1,11 +1,3 @@
-// AI helpers (see services/ai.js). Each endpoint checks access with the SAME rules as the
-// normal feature, so the AI can never show a user data they could not open themselves.
-//   GET  /api/ai/status          -> { enabled, model }
-//   POST /api/ai/chat-summary    -> "Catch me up": summary of a chat channel
-//   POST /api/ai/feedback-draft  -> supervisor: a first draft of feedback on a submission
-//   POST /api/ai/poster-summary  -> student: a short public description for the group's poster
-// Every answer has source: 'ai' (Claude wrote it) or 'basic' (built-in rules, no AI key set).
-
 import fs from 'node:fs';
 import path from 'node:path';
 import { query } from '../config/db.js';
@@ -28,9 +20,7 @@ function shortDate(value) {
   });
 }
 
-// ---------------------------------------------------------------------
 // Chat: "Catch me up"
-// ---------------------------------------------------------------------
 
 const ACTION_WORDS = /\b(will|need to|needs to|have to|please|todo|to do|deadline|due|by (?:mon|tue|wed|thu|fri|sat|sun|tomorrow|tonight|next)|should|must|let'?s)\b/i;
 
@@ -62,12 +52,7 @@ function basicChatSummary(messages, unread) {
   };
 }
 
-/**
- * POST /api/ai/chat-summary { groupId, channel }
- * (body may also have `unread`: how many messages were unread when the user opened the channel)
- * Summarises the unread messages (with a little earlier context), or the recent conversation
- * when nothing is unread.
- */
+/* POST /api/ai/chat-summary { groupId, channel } (body may also have `unread`: how many messages were unread when the user opened the channel) Summarises the unread messages (with a little earlier context), or the recent conversation when nothing is unread. */
 export async function summarizeChat(req, res) {
   const { groupId, groupName, channel } = await assertChannelMember(req.user, req.body.groupId, req.body.channel);
   // Opening a channel marks it as read, so the page sends how many messages were unread when the
@@ -78,7 +63,7 @@ export async function summarizeChat(req, res) {
   const limit = Math.min(Math.max(unread + 10, 40), 120);
 
   const rows = await query(
-    `SELECT m.ChatID AS id, m.MessageText AS text, m.MsgDate AS date,
+    `SELECT m.ChatID AS id, COALESCE(NULLIF(m.MessageText, ''), 'Attachment shared') AS text, m.MsgDate AS date,
             COALESCE(u.Name, 'Former user') AS senderName, u.Role AS senderRole
        FROM chat_message m LEFT JOIN \`user\` u ON u.UserID = m.SenderUserID
       WHERE m.GroupID = ? AND m.MsgType = ?
@@ -125,9 +110,7 @@ export async function summarizeChat(req, res) {
   });
 }
 
-// ---------------------------------------------------------------------
 // Feedback draft for supervisors
-// ---------------------------------------------------------------------
 
 const MAX_EXCERPT = 6000;
 const READABLE = new Set(['.txt', '.csv', '.md', '.pdf']);
@@ -207,11 +190,9 @@ function basicFeedbackDraft(ctx) {
   };
 }
 
-/**
- * POST /api/ai/feedback-draft { submissionId }
+/* POST /api/ai/feedback-draft { submissionId }
  * Returns { decision, strengths, improvements, comments, filesRead, filesTotal, source }.
- * Nothing is saved: the supervisor reviews and edits the draft in the feedback form.
- */
+ * Nothing is saved: the supervisor reviews and edits the draft in the feedback form. */
 export async function draftFeedback(req, res) {
   const submission = await findSubmission(toInt(req.body.submissionId, 'Submission id'));
   await assertCanReview(req.user, submission.groupId);
@@ -222,14 +203,14 @@ export async function draftFeedback(req, res) {
   if (!aiEnabled()) return res.json({ source: 'basic', ...base, ...basicFeedbackDraft(ctx) });
 
   const data = [
-    `Project: ${ctx.projectTitle || '(no title)'} — group ${ctx.groupName}`,
+    `Project: ${ctx.projectTitle || '(no title)'} - group ${ctx.groupName}`,
     `Task: ${ctx.taskTitle}${ctx.isMilestone ? ' (milestone)' : ''}`,
     `Task description: ${ctx.taskDescription || '(none)'}`,
     `Due: ${ctx.dueDate ? new Date(ctx.dueDate).toISOString().slice(0, 10) : 'no due date'}; submitted ${shortDate(ctx.submittedAt)}${ctx.late ? ' (LATE)' : ' (on time)'} by ${ctx.submittedBy || 'a student'}`,
     `Student note: ${ctx.notes || '(none)'}`,
     `Link: ${ctx.link || '(none)'}`,
     ...ctx.files.map((f) =>
-      f.excerpt ? `File "${f.name}" — text excerpt:\n${f.excerpt}` : `File "${f.name}" — content not readable, only the name is known`
+      f.excerpt ? `File "${f.name}" - text excerpt:\n${f.excerpt}` : `File "${f.name}" - content not readable, only the name is known`
     ),
     ...ctx.earlier.map((e) => `Earlier feedback on this task (${e.decision}): ${e.comments}${e.improvements ? ` | To improve: ${e.improvements}` : ''}`),
   ].join('\n\n');
@@ -256,9 +237,7 @@ export async function draftFeedback(req, res) {
   });
 }
 
-// ---------------------------------------------------------------------
 // Poster summary for students
-// ---------------------------------------------------------------------
 
 const POSTER_SUMMARY_MAX = 400;
 
@@ -273,10 +252,8 @@ function firstSentences(text, max) {
   return (result || String(text || '').slice(0, max)).trim();
 }
 
-/**
- * POST /api/ai/poster-summary { title? } -> { summary, source }
- * A short, public-friendly description of the student's project for the Posters page.
- */
+/* POST /api/ai/poster-summary { title? } -> { summary, source }
+ * A short, public-friendly description of the student's project for the Posters page. */
 export async function draftPosterSummary(req, res) {
   if (!req.user.groupId) throw new HttpError(400, 'Join a group first to post your project poster.');
   const [project] = await query(

@@ -1,4 +1,4 @@
--- Adds private drafts to an existing GPMP database without changing published records.
+-- Adds drafts without changing published records.
 
 CREATE TABLE IF NOT EXISTS draft (
   DraftID    INT AUTO_INCREMENT PRIMARY KEY,

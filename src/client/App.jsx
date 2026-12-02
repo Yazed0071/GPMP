@@ -1,6 +1,3 @@
-// App: decides which page to show for each web address (URL).
-// Public pages are shown on their own; private pages are shown inside MainLayout
-// (sidebar + top bar) and only to logged-in users whose role is allowed (config/roles.js).
 import { Routes, Route } from 'react-router-dom';
 
 import MainLayout from './layouts/MainLayout.jsx';

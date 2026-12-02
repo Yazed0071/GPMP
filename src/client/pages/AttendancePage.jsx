@@ -1,8 +1,3 @@
-// AttendancePage: attendance for group meetings and presentations (FR-15, UC14 Take Attendance).
-// - Supervisors and administrators: choose a group, see its sessions with counts, open one to mark
-//   every student Present / Absent / Late / Excused, and see a summary with attendance rates.
-// - Students: their own attendance records and rate.
-// The address keeps the choices, e.g. /attendance?groupId=1&session=8 (the calendar links here).
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import PageHeader from '../components/common/PageHeader.jsx';
@@ -108,7 +103,7 @@ function StaffAttendance() {
         (sessionsData.loading ? (
           <Loading text="Loading sessions..." />
         ) : sessionsData.error ? (
-          // UC14 exceptional flow: attendance cannot be recorded until the list loads
+          // exceptional flow: attendance cannot be recorded until the list loads
           <ErrorMessage error={sessionsData.error} onRetry={sessionsData.reload} title="The attendance page could not be loaded" />
         ) : (
           <SessionList sessions={sessionsData.data} groupId={groupId} onOpen={openSession} />

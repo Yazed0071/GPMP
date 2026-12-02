@@ -1,11 +1,3 @@
-// ChannelList: the left panel of the chat page. Lists the user's chat channels grouped by team,
-// with the last message, its time and an unread badge (UI fig 48).
-//
-// Props:
-//   channels     array     from GET /api/chat/channels
-//   selectedKey  string    channelKey() of the open channel, or null
-//   onSelect     function  called with the clicked channel
-//   userId       number    the logged-in user's id (to show "You:" before own messages)
 import { useState } from 'react';
 import Avatar from '../common/Avatar.jsx';
 import Icon from '../common/Icon.jsx';
@@ -77,7 +69,7 @@ export default function ChannelList({ channels, selectedKey, onSelect, userId })
                       <Avatar name={c.groupName} />
                     ) : (
                       <span className="chat-staff-avatar" aria-hidden="true">
-                        <Icon name="shield" size={18} />
+                        <Icon name="lock" size={18} />
                       </span>
                     )}
                     <span className="chat-channel-text">

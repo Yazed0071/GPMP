@@ -1,10 +1,3 @@
-// UploadDocumentCard: upload one project document to a group (FR-16, UC4 Upload Files).
-// The file type and size are checked before uploading (same rules as the backend).
-// Uploading a file with the same name again creates a new version (v2, v3, ...).
-//
-// Props:
-//   groupId     number    the group to upload to
-//   onUploaded  function  called with the uploaded file (to refresh the list)
 import { useState } from 'react';
 import Card from '../common/Card.jsx';
 import FileDrop from '../common/FileDrop.jsx';
@@ -37,7 +30,7 @@ export default function UploadDocumentCard({ groupId, onUploaded }) {
       setFiles([]);
       onUploaded?.(uploaded);
     } catch (err) {
-      // UC4 exceptional flows: unsupported type or a failed upload -> show the message, keep the
+      // exceptional flows: unsupported type or a failed upload -> show the message, keep the
       // chosen file so the user can simply press Upload again
       setError(err.message);
     } finally {

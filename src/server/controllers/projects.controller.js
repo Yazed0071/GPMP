@@ -1,17 +1,12 @@
-// Graduation projects (FR-3 create and manage projects, FR-4 project status, FR-8 archive).
-// Also exports small project helpers that the groups, proposals and showcase controllers
-// reuse, so the project rules are written in one place only.
-
 import { query } from '../config/db.js';
 import { HttpError } from '../utils/HttpError.js';
 import { requireFields, toInt, oneOf, isBlank, checkMaxLength, trimOrNull } from '../utils/validate.js';
 import { assertGroupAccess, getGroupUserIds } from '../services/access.js';
 import { notify } from '../services/notify.js';
 
-// The values allowed by the CHECK constraint on graduation_project.Status
 export const PROJECT_STATUSES = ['Proposed', 'In Progress', 'Completed', 'Archived'];
 
-// Projects in these statuses are finished and appear in the showcase (FR-18, FR-19)
+// Projects in these statuses are finished and appear in the showcase
 export const FINISHED_STATUSES = ['Completed', 'Archived'];
 
 // While a proposal has one of these statuses, the group may not submit another one
@@ -33,36 +28,24 @@ const PROJECT_SELECT = `
     FROM graduation_project p
     JOIN project_group g ON g.GroupID = p.GroupID`;
 
-// ---------------------------------------------------------------------
-// Helpers (the exported ones are also used by other controllers)
-// ---------------------------------------------------------------------
-
-/**
- * Turns a project row into the API shape. The stored video file name is never sent;
- * the client only needs to know whether a video exists (hasVideo).
- */
+/* Turns a project row into the API shape. The stored video file name is never sent;
+ * the client only needs to know whether a video exists (hasVideo). */
 export function toProject(row) {
   if (!row) return null;
   const { showcaseVideoPath, ...project } = row;
   return { ...project, hasVideo: Boolean(showcaseVideoPath) };
 }
 
-// Returns the project row (including showcaseVideoPath) or null
 export async function findProjectById(projectId) {
   const rows = await query(`${PROJECT_SELECT} WHERE p.ProjectID = ?`, [projectId]);
   return rows[0] || null;
 }
 
-// Returns the project row of a group (a group has at most one project) or null
 export async function findProjectByGroupId(groupId) {
   const rows = await query(`${PROJECT_SELECT} WHERE p.GroupID = ?`, [groupId]);
   return rows[0] || null;
 }
 
-/**
- * Loads a project by the id in the URL and checks the user may access its group.
- * Throws 404 when it does not exist and 403 when the user is not allowed.
- */
 async function getProjectForUser(user, idParam) {
   const projectId = toInt(idParam, 'Project id');
   const project = await findProjectById(projectId);
@@ -71,7 +54,6 @@ async function getProjectForUser(user, idParam) {
   return project;
 }
 
-// Returns the newest proposal of the project that is still under review or approved, or null
 async function getOpenProposal(projectId) {
   const rows = await query(
     `SELECT ProposalID AS id, Status AS status FROM proposal
@@ -88,10 +70,8 @@ function currentAcademicYear(date = new Date()) {
   return date.getUTCMonth() >= 7 ? `${year}-${year + 1}` : `${year - 1}-${year}`;
 }
 
-/**
- * Checks an academic year such as "2026-2027" (the second year must follow the first).
- * Returns the trimmed value or throws 400.
- */
+/* Checks an academic year such as "2026-2027" (the second year must follow the first).
+ * Returns the trimmed value or throws 400. */
 export function readAcademicYear(value) {
   const text = String(value).trim();
   const match = /^(\d{4})-(\d{4})$/.exec(text);
@@ -101,12 +81,6 @@ export function readAcademicYear(value) {
   return text;
 }
 
-/**
- * Saves a new project status and keeps the dates in step with it:
- *   Completed -> CompletedAt is set (FR-18: the showcase opens)
- *   Archived  -> ArchivedAt is set (FR-8), CompletedAt is kept or set
- *   Proposed / In Progress -> both dates are cleared (the project was re-opened)
- */
 async function saveProjectStatus(projectId, status) {
   let sql;
   if (status === 'Completed') {
@@ -135,23 +109,15 @@ function readProjectFields(body) {
   return { title, description };
 }
 
-// ---------------------------------------------------------------------
-// Endpoints
-// ---------------------------------------------------------------------
-
-/**
- * GET /api/projects/:id
- * One project (any user who can access its group).
- */
+/* GET /api/projects/:id
+ * One project (any user who can access its group). */
 export async function getProject(req, res) {
   const project = await getProjectForUser(req.user, req.params.id);
   res.json(toProject(project));
 }
 
-/**
- * POST /api/projects  { title, description, academicYear? }   (Student)
- * FR-3: a student creates the graduation project of their group. One project per group.
- */
+/* POST /api/projects  { title, description, academicYear? }   (Student)
+ * a student creates the graduation project of their group. One project per group. */
 export async function createProject(req, res) {
   const groupId = req.user.groupId;
   if (!groupId) {
@@ -184,11 +150,9 @@ export async function createProject(req, res) {
   res.status(201).json(toProject(project));
 }
 
-/**
- * PUT /api/projects/:id  { title, description, academicYear? }   (Student, Supervisor, Administrator)
- * FR-3: students edit their project only while no proposal is under review or approved.
- * The group's supervisor and the administrator may always edit it.
- */
+/* PUT /api/projects/:id  { title, description, academicYear? }   (Student, Supervisor, Administrator)
+ * students edit their project only while no proposal is under review or approved.
+ * The group's supervisor and the administrator may always edit it. */
 export async function updateProject(req, res) {
   const project = await getProjectForUser(req.user, req.params.id);
 
@@ -217,11 +181,9 @@ export async function updateProject(req, res) {
   res.json(toProject(await findProjectById(project.id)));
 }
 
-/**
- * PATCH /api/projects/:id/status  { status }   (Supervisor, Administrator)
- * FR-4: the group's supervisor marks the project 'In Progress' or 'Completed';
- * the administrator may set any status.
- */
+/* PATCH /api/projects/:id/status  { status }   (Supervisor, Administrator)
+ * the group's supervisor marks the project 'In Progress' or 'Completed';
+ * the administrator may set any status. */
 export async function updateProjectStatus(req, res) {
   const status = oneOf(req.body.status, PROJECT_STATUSES, 'Status');
   const project = await getProjectForUser(req.user, req.params.id);
@@ -250,10 +212,8 @@ export async function updateProjectStatus(req, res) {
   res.json(toProject(await findProjectById(project.id)));
 }
 
-/**
- * PATCH /api/projects/:id/archive   (Supervisor, Administrator)
- * FR-8: a completed project is archived together with its documents and showcase.
- */
+/* PATCH /api/projects/:id/archive   (Supervisor, Administrator)
+ * a completed project is archived together with its documents and showcase. */
 export async function archiveProject(req, res) {
   const project = await getProjectForUser(req.user, req.params.id);
   if (project.status === 'Archived') {
@@ -283,11 +243,9 @@ async function notifyStatusChange(user, project, status) {
   });
 }
 
-/**
- * Notifies a group's students and its supervisor, leaving out the person who made the change.
+/* Notifies a group's students and its supervisor, leaving out the person who made the change.
  * Students get a link to their My Project page; the supervisor cannot open that page,
- * so they get a link to the group's page instead.
- */
+ * so they get a link to the group's page instead. */
 async function notifyProjectChange(groupId, actorUserId, { title, message }) {
   const notActor = (ids) => ids.filter((id) => id !== actorUserId);
   const studentIds = await getGroupUserIds(groupId, { students: true, supervisor: false });
@@ -296,9 +254,7 @@ async function notifyProjectChange(groupId, actorUserId, { title, message }) {
   await notify(notActor(supervisorIds), { type: 'System', title, message, link: `/groups/${groupId}` });
 }
 
-// ---------------------------------------------------------------------
-// UC16: "search the database to see if there are any similar projects"
-// ---------------------------------------------------------------------
+// "search the database to see if there are any similar projects"
 
 // Common words that say nothing about a project's topic
 const STOP_WORDS = new Set([
@@ -316,13 +272,7 @@ function extractKeywords(text) {
   return [...new Set(words)].slice(0, 6);
 }
 
-/**
- * GET /api/projects/similar?projectId=3   or   ?q=campus navigation   (Supervisor, Examiner, Administrator)
- * Finds other projects (from every year) whose title or description share keywords with
- * the given project's title (or with the ?q= words the reviewer typed), so reviewers can spot
- * duplicate ideas (UC16). With both, the q words are used and the project itself is left out.
- * Returns the 5 best matches.
- */
+/* GET /api/projects/similar?projectId=3   or   ?q=campus navigation   (Supervisor, Examiner, Administrator) Finds other projects (from every year) whose title or description share keywords with the given project's title (or with the ?q= words the reviewer typed), so reviewers can spot duplicate ideas. */
 export async function findSimilarProjects(req, res) {
   let text = req.query.q;
   let excludeId = 0;

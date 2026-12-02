@@ -1,4 +1,3 @@
-// API functions for the user's own notifications (FR-20)
 import { api } from './client.js';
 
 // params: { unread: true, limit: 50 }

@@ -1,17 +1,8 @@
-// Entry point: starts React and draws the app inside <div id="root"> in index.html.
-// The providers below share things with every page:
-//   BrowserRouter  -> moving between pages without reloading
-//   ToastProvider  -> pop-up success/error messages
-//   AuthProvider   -> the logged-in user
-//   SocketProvider -> the real-time connection (chat, notifications)
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 
-// The shared styles are loaded FIRST, so each page's own stylesheet (styles/<page>.css)
-// comes later and wins when both set the same thing.
-// Fonts are bundled with the app (no request to Google), so they also work offline
-// and on campus networks that block external font servers
+// The shared styles are loaded FIRST, so each page's own stylesheet (styles/<page>.css) comes later and wins when both set the same thing.
 import '@fontsource-variable/dm-sans/opsz.css';
 import '@fontsource/playfair-display/latin-600.css';
 import '@fontsource/playfair-display/latin-700.css';

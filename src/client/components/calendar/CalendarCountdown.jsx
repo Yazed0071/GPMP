@@ -1,10 +1,3 @@
-// CalendarCountdown: "Next deadline in N days" (the CalendarCountdown component of the report).
-// Shows the nearest open deadline (an unfinished task or a 'Deadline' event); when there is
-// none, the nearest event of any kind.
-//
-// Props:
-//   items   array     upcoming calendar items, sorted by date (from now on)
-//   onOpen  function  optional; called with the item when "View details" is clicked
 import Icon from '../common/Icon.jsx';
 import { daysUntil, formatDate, formatDateTime } from '../../utils/format.js';
 import { isOpenDeadline } from './calendarUtils.js';

@@ -1,4 +1,4 @@
-// Routes for /api/tasks: tasks, milestones and the progress summary (FR-14, UC15).
+// Routes for /api/tasks: tasks, milestones and the progress summary.
 // The detailed permission rules (supervisor / creator / group member) are in the controller.
 
 import { Router } from 'express';

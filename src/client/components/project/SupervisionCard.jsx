@@ -1,10 +1,3 @@
-// SupervisionCard: the group's supervisor and examiner (FR-4 "supervisor details").
-// Students without an assignment can see their supervisor request status (UC11).
-//
-// Props:
-//   supervisor           object|null  { name, email, department }
-//   examiner             object|null  { name, email, department }
-//   canChooseSupervisor  boolean      show the link to the supervisors page
 import { Link } from 'react-router-dom';
 import Card from '../common/Card.jsx';
 import Avatar from '../common/Avatar.jsx';
@@ -42,7 +35,7 @@ function PersonRow({ role, person, emptyText, action }) {
   );
 }
 
-export default function SupervisionCard({ supervisor, examiner, canChooseSupervisor = false }) {
+export default function SupervisionCard({ supervisor, examiners, canChooseSupervisor = false }) {
   const requestLink = canChooseSupervisor && !supervisor ? (
     <Link to="/supervisors" className="btn btn-primary btn-small">
       Requests
@@ -58,7 +51,11 @@ export default function SupervisionCard({ supervisor, examiner, canChooseSupervi
           emptyText="The administrator assigns a supervisor before your group can submit a proposal."
           action={requestLink}
         />
-        <PersonRow role="Examiner" person={examiner} emptyText="Not assigned yet (the administrator assigns examiners)." />
+        {examiners.length ? examiners.map((examiner) => (
+          <PersonRow key={examiner.id} role="Examiner" person={examiner} />
+        )) : (
+          <PersonRow role="Examiners" emptyText="The administrator has yet to assign examiners." />
+        )}
       </ul>
     </Card>
   );

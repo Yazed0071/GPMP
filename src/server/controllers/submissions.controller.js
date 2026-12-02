@@ -1,9 +1,3 @@
-// Task submissions (UC5 Submit Tasks).
-// A student of the task's group submits their work: up to 5 files and/or a link
-// (e.g. GitHub or Google Drive) plus optional notes. The task then becomes 'Submitted'
-// and the supervisor is notified so they can review it (UC13 feedback).
-// The tasks of an archived project (FR-8) cannot receive new submissions.
-
 import { query, withTransaction } from '../config/db.js';
 import { HttpError } from '../utils/HttpError.js';
 import {
@@ -16,6 +10,7 @@ import {
 } from '../utils/validate.js';
 import { assertGroupAccess, getGroupUserIds, assertGroupNotArchived } from '../services/access.js';
 import { notify } from '../services/notify.js';
+import { readEmailOptions, sendOptionalUpdateEmail } from '../services/optionalUpdateEmail.js';
 import { dateInAppZone } from '../services/reminders.js';
 import { consumeDraft, getDraftFiles, lockDraftForPublishing, lockWritableDraftGroup, selectDraftFiles } from '../services/drafts.js';
 import { getFileInfo } from '../middleware/upload.js';
@@ -38,10 +33,6 @@ const SUBMISSION_SELECT = `
     JOIN project_group g ON g.GroupID = s.GroupID
     LEFT JOIN student st ON st.StudentID = s.SubmittedByStudentID
     LEFT JOIN \`user\` su ON su.UserID = st.UserID`;
-
-// ---------------------------------------------------------------------------
-// Helpers (getSubmissionsForTask is also used by tasks.controller.js)
-// ---------------------------------------------------------------------------
 
 // A submission is late when it was made after the day of its deadline
 // (the day in the university's time zone, the same "today" as the calendar and reminders)
@@ -104,16 +95,10 @@ function readSource(value) {
   return link;
 }
 
-// ---------------------------------------------------------------------------
-// Endpoints
-// ---------------------------------------------------------------------------
-
-/**
- * GET /api/submissions?groupId=&status=
+/* GET /api/submissions?groupId=&status=
  * The review queue for staff (e.g. status=Submitted) and the group's history for students.
  * status=Submitted lists only the work that still waits for review: the newest submission of
- * each task that is 'Submitted' (an older attempt the student replaced is not listed).
- */
+ * each task that is 'Submitted' (an older attempt the student replaced is not listed). */
 export async function listSubmissions(req, res) {
   const scope = await groupCondition(req.user, req.query.groupId, 's.GroupID');
   if (!scope) return res.json([]);
@@ -139,10 +124,8 @@ export async function listSubmissions(req, res) {
   res.json(rows.map(shapeSubmission));
 }
 
-/**
- * GET /api/submissions/:id
- * One submission with its files and feedback.
- */
+/* GET /api/submissions/:id
+ * One submission with its files and feedback. */
 export async function getSubmission(req, res) {
   const submissionId = toInt(req.params.id, 'Submission id');
   const rows = await query(`${SUBMISSION_SELECT} WHERE s.SubmissionID = ?`, [submissionId]);
@@ -153,10 +136,8 @@ export async function getSubmission(req, res) {
   res.json(submission);
 }
 
-/**
- * POST /api/submissions  (multipart: up to 5 "files" + taskId, notes?, source?)
- * UC5: a student of the task's group submits work. Only students reach this (see the route).
- */
+/* POST /api/submissions  (multipart: up to 5 "files" + taskId, notes?, source?)
+ * a student of the task's group submits work. Only students reach this (see the route). */
 export async function createSubmission(req, res) {
   requireFields(req.body, { taskId: 'Task' });
   const taskId = toInt(req.body.taskId, 'Task id');
@@ -164,16 +145,17 @@ export async function createSubmission(req, res) {
   const [task] = await query('SELECT GroupID, Status FROM task WHERE TaskID = ?', [taskId]);
   if (!task) throw new HttpError(404, 'Task not found');
   await assertGroupAccess(req.user, task.GroupID); // students can only reach their own group
-  await assertGroupNotArchived(req.user, task.GroupID); // FR-8
+  await assertGroupNotArchived(req.user, task.GroupID);
   if (task.Status === 'Completed') {
     throw new HttpError(400, 'This task is already completed, so it cannot receive new submissions.');
   }
 
+  const choice = readEmailOptions(req);
   const source = readSource(req.body.source);
   const notes = trimOrNull(req.body.notes);
   const uploads = (req.files || []).map(getFileInfo);
 
-  // UC5 says a late submission "may" be rejected: GPMP accepts it but marks it as late,
+  // says a late submission "may" be rejected: GPMP accepts it but marks it as late,
   // so the supervisor can decide. SubmissionDeadline keeps the due date at this moment.
   const { submissionId, taskTitle, removed } = await withTransaction(async (conn) => {
     // Lock the group row, so file versions cannot clash with another upload at the same moment
@@ -200,7 +182,6 @@ export async function createSubmission(req, res) {
       [taskId, task.GroupID, req.user.studentId, currentTask.DueDate, source, notes]
     );
 
-    // Save every attached file as a 'Submission' file of the group
     for (const info of files) {
       const version = await nextFileVersion(conn, task.GroupID, info.fileName, 'Submission');
       await conn.query(
@@ -225,12 +206,17 @@ export async function createSubmission(req, res) {
 
   // Tell the supervisor there is new work to review
   const supervisorIds = await getGroupUserIds(task.GroupID, { students: false, supervisor: true });
-  await notify(supervisorIds, {
+  const notification = {
     type: 'Task',
     title: `New submission: ${taskTitle}`,
     message: `${req.user.name} submitted work for "${taskTitle}"${submission.isLate ? ' after the due date' : ''}.`,
     link: `/tasks/${taskId}`,
+  };
+  await notify(supervisorIds, notification);
+  const emailAnnouncement = await sendOptionalUpdateEmail({
+    actor: req.user, choice, groupId: task.GroupID,
+    subject: notification.title, text: notification.message, link: notification.link,
   });
 
-  res.status(201).json(submission);
+  res.status(201).json(emailAnnouncement ? { ...submission, emailAnnouncement } : submission);
 }

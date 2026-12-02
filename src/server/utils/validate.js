@@ -1,29 +1,21 @@
-// Small input-checking helpers used by the controllers.
-// Helpers named "is..." return true/false. The others throw an HttpError(400)
-// with a friendly message, so a controller can simply call them and move on.
-
 import { HttpError } from './HttpError.js';
 
 // The password strength rule for changes and resets (admin-created initial passwords are exempt)
 export const PASSWORD_RULE_MESSAGE =
   'Password must be at least 8 characters and contain at least one letter and one number.';
 
-// Turns a field name like "dueDate" into a readable label like "Due date"
 function toLabel(fieldName) {
   const words = fieldName.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-// True when a value is missing: undefined, null, or text that is empty after trimming
 export function isBlank(value) {
   return value === undefined || value === null || (typeof value === 'string' && value.trim() === '');
 }
 
-/**
- * Throws 400 "<Label> is required" for the first missing field.
+/* Throws 400 "<Label> is required" for the first missing field.
  * fields can be a list of names:          requireFields(req.body, ['title', 'dueDate'])
- * or an object of name -> custom label:   requireFields(req.body, { title: 'Task title' })
- */
+ * or an object of name -> custom label:   requireFields(req.body, { title: 'Task title' }) */
 export function requireFields(obj, fields) {
   const source = obj || {};
   const entries = Array.isArray(fields)
@@ -54,10 +46,7 @@ export function isValidDateTime(value) {
   return !Number.isNaN(new Date(value).getTime());
 }
 
-/**
- * Makes sure value is one of the allowed options and returns it.
- * Example: const status = oneOf(req.body.status, TASK_STATUSES, 'Status');
- */
+/* Makes sure value is one of the allowed options and returns it. */
 export function oneOf(value, allowed, label = 'Value') {
   if (!allowed.includes(value)) {
     throw new HttpError(400, `${label} must be one of: ${allowed.join(', ')}`, { allowed });
@@ -65,10 +54,8 @@ export function oneOf(value, allowed, label = 'Value') {
   return value;
 }
 
-/**
- * Converts a value (e.g. '12' from a URL) into a whole number, or throws 400.
- * Optional limits: toInt(req.query.limit, 'Limit', { min: 1, max: 100 })
- */
+/* Converts a value (e.g. '12' from a URL) into a whole number, or throws 400.
+ * Optional limits: toInt(req.query.limit, 'Limit', { min: 1, max: 100 }) */
 export function toInt(value, label = 'Value', { min, max } = {}) {
   const number = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
   if (typeof number !== 'number' || !Number.isInteger(number)) {

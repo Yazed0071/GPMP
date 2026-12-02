@@ -1,7 +1,3 @@
-// MyProjectPage: the student's graduation project (FR-3, FR-4, FR-6, FR-18, UC11, UC17).
-// Students without a group see a friendly message; a group without a project sees the
-// create-project form; otherwise the full project overview (proposal, feedback, team,
-// supervisor, documents, events and - once completed - the showcase).
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import PageHeader from '../components/common/PageHeader.jsx';

@@ -1,5 +1,3 @@
-// GroupsPage: the groups a supervisor or examiner works with, or - for the administrator -
-// every group with create, edit and delete (UC10 Manage Groups).
 import { useState } from 'react';
 import PageHeader from '../components/common/PageHeader.jsx';
 import Card from '../components/common/Card.jsx';
@@ -14,16 +12,16 @@ import { useApi } from '../hooks/useApi.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { deleteGroup, getGroups } from '../api/groups.js';
+import { getExaminers } from '../utils/examiners.js';
 import '../styles/project.css';
 
-// True when the group, its project or one of its people matches the search text
 function matchesSearch(group, text) {
   if (!text) return true;
   const haystack = [
     group.name,
     group.project?.title,
     group.supervisor?.name,
-    group.examiner?.name,
+    ...getExaminers(group).map((examiner) => examiner.name),
     ...group.members.map((member) => member.name),
   ]
     .filter(Boolean)

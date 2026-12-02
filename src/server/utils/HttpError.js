@@ -1,7 +1,3 @@
-// An Error that also carries an HTTP status code.
-// Controllers "throw new HttpError(404, 'Task not found')" and the error handler
-// turns it into the JSON response { error: { message, details } } with that status.
-
 export class HttpError extends Error {
   /**
    * @param {number} status   HTTP status code (400, 401, 403, 404, 409, ...)

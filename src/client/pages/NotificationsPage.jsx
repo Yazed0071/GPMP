@@ -1,6 +1,3 @@
-// NotificationsPage: every notification of the logged-in user (FR-20) with All / Unread tabs.
-// Users can open a notification (marks it read), mark one or all as read, and delete them.
-// The list updates live when new notifications arrive.
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import PageHeader from '../components/common/PageHeader.jsx';

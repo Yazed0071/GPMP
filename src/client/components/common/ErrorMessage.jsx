@@ -1,12 +1,3 @@
-// ErrorMessage: a red box explaining that something failed, with an optional "Try again" button.
-//
-// Props:
-//   error    Error|ApiError|string  the error to show (its .message is used)
-//   message  string                 custom text (used instead of the error's message)
-//   title    string                 bold first line (default "Something went wrong")
-//   onRetry  function               optional; shows a "Try again" button that calls it
-//
-// Example: if (error) return <ErrorMessage error={error} onRetry={reload} />;
 import Icon from './Icon.jsx';
 
 export default function ErrorMessage({ error, message, title = 'Something went wrong', onRetry }) {

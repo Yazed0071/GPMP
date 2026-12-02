@@ -1,4 +1,3 @@
-// Small helpers shared by the notification bell and the notifications page (FR-20).
 import { statusColor } from '../common/StatusBadge.jsx';
 
 // Icon shown for each notification type (names from components/common/Icon.jsx)
@@ -18,11 +17,6 @@ export function notificationStyle(type) {
   return { icon: TYPE_ICONS[type] || 'bell', color: statusColor(type) };
 }
 
-/**
- * True when a notification's link points to the page the user is looking at right now,
- * e.g. link "/chat?groupId=1&channel=Group" while that chat is open. Used to skip the toast.
- * `location` is the object from react-router's useLocation().
- */
 export function isCurrentPage(link, location) {
   if (!link) return false;
   let target;

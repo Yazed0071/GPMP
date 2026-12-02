@@ -1,10 +1,3 @@
-// ShowcaseVideo: plays a project's protected showcase video (FR-18).
-// The video is downloaded with the login token (useBlobUrl) and played from a temporary
-// blob: address; the address is freed automatically when this component disappears.
-//
-// Props:
-//   projectId  number  the project whose video to play
-//   title      string  used for the accessible name of the player
 import Loading from '../common/Loading.jsx';
 import ErrorMessage from '../common/ErrorMessage.jsx';
 import { useBlobUrl } from '../../hooks/useBlobUrl.js';

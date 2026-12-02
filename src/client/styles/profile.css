@@ -1,8 +1,6 @@
-/* ==========================================================================
-   Profile styles: the "My profile" page. Every class starts with "profile-".
-   global.css is loaded first (main.jsx), so this file wins ties. Rules that change
-   a global class (e.g. .hero, .avatar) also use a more specific selector.
-   ========================================================================== */
+/* Profile styles: the "My profile" page. Every class starts with "profile-".
+global.css is loaded first (main.jsx), so this file wins ties. Rules that change
+a global class (e.g. .hero, .avatar) also use a more specific selector. */
 
 /* Navy summary banner with the big avatar */
 .hero.profile-hero {

@@ -1,11 +1,3 @@
-// StudentDashboard: the dashboard of a student (UI fig 47).
-// Greeting with the next deadline and a big progress tile, four stat cards, the project progress
-// with its milestones, upcoming deadlines & meetings, recent activity and the latest announcements.
-// A student without a group sees a friendly explanation plus the academic calendar.
-//
-// Props:
-//   data  object  the Student dashboard from GET /api/dashboard
-//   user  object  the logged-in user
 import { Link } from 'react-router-dom';
 import Card from '../common/Card.jsx';
 import StatCard from '../common/StatCard.jsx';
@@ -39,8 +31,8 @@ function heroMessage({ group, project, stats, nextDeadline }) {
     : 'No deadlines coming up.';
   const pace =
     stats.overdueTasks > 0
-      ? ` You have ${plural(stats.overdueTasks, 'overdue task')} — let's catch up.`
-      : ' You are on track — keep going.';
+      ? ` You have ${plural(stats.overdueTasks, 'overdue task')} - let's catch up.`
+      : ' You are on track - keep going.';
   return deadline + pace;
 }
 

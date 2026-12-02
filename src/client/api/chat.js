@@ -1,4 +1,3 @@
-// API functions for the group chat and the supervisor–examiner chat (FR-9, FR-10)
 import { api, downloadFile } from './client.js';
 
 // Number of messages loaded per page (must match the backend default)
@@ -14,15 +13,16 @@ export const getChatUnreadCount = () => api.get('/chat/unread-count');
 export const getMessages = ({ groupId, channel, before, limit = CHAT_PAGE_SIZE }) =>
   api.get('/chat/messages', { groupId, channel, before, limit });
 
-export function sendMessage({ groupId, channel, text, files = [] }) {
-  if (!files.length) return api.post('/chat/messages', { groupId, channel, text });
+export function sendMessage({ groupId, channel, text, files = [], email = {} }) {
+  if (!files.length) return api.post('/chat/messages', { groupId, channel, text, ...email });
   const form = new FormData();
   form.set('text', text);
+  for (const [key, value] of Object.entries(email)) form.set(key, String(value));
   for (const file of files) form.append('files', file);
   return api.upload(`/chat/messages?${new URLSearchParams({ groupId, channel })}`, form);
 }
 
-export const editMessage = (id, text) => api.patch(`/chat/messages/${id}`, { text });
+export const editMessage = (id, text, email) => api.patch(`/chat/messages/${id}`, { text, ...email });
 
 const attachmentPath = (id) => `/chat/attachments/${id}/download`;
 export const previewChatAttachment = (id) => api.download(attachmentPath(id));

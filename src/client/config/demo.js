@@ -1,7 +1,3 @@
-// Demo mode: a copy of the website that runs entirely in the browser on recorded sample data,
-// so it can be published on a static host such as GitHub Pages ("npm run build:demo").
-// In the normal app IS_DEMO is false and nothing below changes anything.
-
 export const IS_DEMO = import.meta.env.MODE === 'demo';
 
 // The folder the website is served from: "/" normally, "/GPMP/" on GitHub Pages

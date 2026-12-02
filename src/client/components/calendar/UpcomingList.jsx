@@ -1,11 +1,3 @@
-// UpcomingList: the next events and due dates as a compact list.
-// Used in the calendar sidebar and on the dashboard ("Upcoming deadlines & meetings").
-//
-// Props:
-//   items      array     calendar items from GET /api/events (already sorted by date)
-//   onSelect   function  optional; when given, clicking a row calls it with the item.
-//                        Without it every row is a link to item.link (e.g. /tasks/5).
-//   emptyText  string    title shown when there is nothing to list
 import { Link } from 'react-router-dom';
 import DateTile from './DateTile.jsx';
 import EmptyState from '../common/EmptyState.jsx';

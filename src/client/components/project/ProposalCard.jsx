@@ -1,21 +1,14 @@
-// ProposalCard: one proposal on the Proposals page - project information, the review history
-// and the Approve / Reject / Edit feedback buttons for the users allowed to use them (FR-6, FR-7).
-//
-// Props:
-//   proposal        object    a proposal from GET /api/proposals
-//   isAdmin         boolean   shows the "assign an examiner" hint when one is missing
-//   onReview        function  (proposal, 'approve' | 'reject') => opens the review modal
-//   onEditFeedback  function  (proposal) => opens the edit feedback modal
 import { Link } from 'react-router-dom';
 import Card from '../common/Card.jsx';
 import StatusBadge from '../common/StatusBadge.jsx';
 import Icon from '../common/Icon.jsx';
 import ProposalTimeline from './ProposalTimeline.jsx';
 import { formatDate } from '../../utils/format.js';
+import { examinerNames } from '../../utils/examiners.js';
 
 export default function ProposalCard({ proposal, isAdmin = false, onReview, onEditFeedback }) {
   const { project, group } = proposal;
-  const needsExaminer = isAdmin && proposal.status === 'Pending Examiner' && !proposal.hasExaminer;
+  const needsExaminers = isAdmin && proposal.status === 'Pending Examiner' && !proposal.hasExaminer;
 
   return (
     <Card
@@ -43,15 +36,15 @@ export default function ProposalCard({ proposal, isAdmin = false, onReview, onEd
           <p className="proj-proposal-description">{project.description || 'No description.'}</p>
           <div className="meta">
             <span>Supervisor: {proposal.supervisorName || 'not chosen yet'}</span>
-            <span>Examiner: {proposal.examinerName || 'not assigned yet'}</span>
+            <span>Examiners: {examinerNames(proposal) || 'not assigned yet'}</span>
           </div>
-          {needsExaminer && (
+          {needsExaminers && (
             <div className="alert alert-warning mt-2">
               <Icon name="alert" size={18} />
               <span>
-                This group has no examiner yet, so nobody can do the second review.{' '}
+                Assign examiners so the proposal can move forward.{' '}
                 <Link to={`/groups/${group.id}`} className="bold">
-                  Assign an examiner
+                  Assign examiners
                 </Link>
               </span>
             </div>

@@ -1,7 +1,3 @@
-// UsersPage: user management for administrators (FR-1, FR-2).
-// Shows every account in a searchable table with role and status filters, and lets the
-// administrator add users, edit them, set a new password, unlock locked accounts and
-// activate, deactivate, or permanently delete accounts after confirmation.
 import { useMemo, useState } from 'react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
@@ -97,7 +93,7 @@ export default function UsersPage() {
   const [formUser, setFormUser] = useState(undefined);
   const [passwordUser, setPasswordUser] = useState(null);
 
-  const allUsers = useMemo(() => users || [], [users]);
+  const allUsers = useMemo(() => (users || []).filter((user) => !user.isOwner), [users]);
   const visibleUsers = useMemo(
     () => filterUsers(allUsers, { role, status, search }),
     [allUsers, role, status, search]
@@ -298,7 +294,9 @@ export default function UsersPage() {
                             </div>
                           </td>
                           <td data-label="Role">
-                            <StatusBadge status={user.role} />
+                            <StatusBadge status={user.role}>
+                              {user.isOwner ? 'Owner' : user.role}
+                            </StatusBadge>
                           </td>
                           <td data-label="Details">
                             <UserDetails user={user} />
@@ -317,74 +315,78 @@ export default function UsersPage() {
                             </div>
                           </td>
                           <td className="actions-cell">
-                            <div className="users-actions">
-                              <button
-                                type="button"
-                                className="btn btn-secondary btn-small"
-                                onClick={() => setFormUser(user)}
-                                aria-label={`Edit ${user.name}`}
-                              >
-                                <Icon name="edit" size={14} /> Edit
-                              </button>
-                              <button
-                                type="button"
-                                className="btn btn-secondary btn-small"
-                                onClick={() => setPasswordUser(user)}
-                                aria-label={`Set a new password for ${user.name}`}
-                              >
-                                <Icon name="lock" size={14} /> Password
-                              </button>
-                              {user.isLocked && (
-                                <ConfirmButton
+                            {user.isOwner && !isMe ? (
+                              <span className="muted">Protected owner account</span>
+                            ) : (
+                              <div className="users-actions">
+                                <button
+                                  type="button"
                                   className="btn btn-secondary btn-small"
-                                  danger={false}
-                                  title="Unlock account"
-                                  message={`${user.name} will be able to try signing in again right away. The password does not change.`}
-                                  confirmLabel="Unlock"
-                                  ariaLabel={`Unlock ${user.name}`}
-                                  onConfirm={() => handleUnlock(user)}
+                                  onClick={() => setFormUser(user)}
+                                  aria-label={`Edit ${user.name}`}
                                 >
-                                  <Icon name="refresh" size={14} /> Unlock
-                                </ConfirmButton>
-                              )}
-                              {!isMe &&
-                                (user.isActive ? (
+                                  <Icon name="edit" size={14} /> Edit
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn btn-secondary btn-small"
+                                  onClick={() => setPasswordUser(user)}
+                                  aria-label={`Set a new password for ${user.name}`}
+                                >
+                                  <Icon name="lock" size={14} /> Password
+                                </button>
+                                {user.isLocked && (
                                   <ConfirmButton
-                                    className="btn btn-ghost btn-small users-deactivate"
-                                    title="Deactivate account"
-                                    message={`${user.name} will not be able to sign in, and any open session ends right away. You can activate the account again later.`}
-                                    confirmLabel="Deactivate"
-                                    ariaLabel={`Deactivate ${user.name}`}
-                                    onConfirm={() => handleToggleActive(user)}
-                                  >
-                                    <Icon name="x" size={14} /> Deactivate
-                                  </ConfirmButton>
-                                ) : (
-                                  <ConfirmButton
-                                    className="btn btn-ghost btn-small users-activate"
+                                    className="btn btn-secondary btn-small"
                                     danger={false}
-                                    title="Activate account"
-                                    message={`${user.name} will be able to sign in again.`}
-                                    confirmLabel="Activate"
-                                    ariaLabel={`Activate ${user.name}`}
-                                    onConfirm={() => handleToggleActive(user)}
+                                    title="Unlock account"
+                                    message={`${user.name} will be able to try signing in again right away. The password does not change.`}
+                                    confirmLabel="Unlock"
+                                    ariaLabel={`Unlock ${user.name}`}
+                                    onConfirm={() => handleUnlock(user)}
                                   >
-                                    <Icon name="check" size={14} /> Activate
+                                    <Icon name="refresh" size={14} /> Unlock
                                   </ConfirmButton>
-                                ))}
-                              {!isMe && (
-                                <ConfirmButton
-                                  className="btn btn-danger btn-small"
-                                  title="Permanently delete account"
-                                  message={`Permanently delete ${user.name} (${user.email})? This removes their account, attendance history, personal drafts, and notifications. Shared project records and files are retained. Deletion is irreversible.`}
-                                  confirmLabel="Delete account"
-                                  ariaLabel={`Delete ${user.name}`}
-                                  onConfirm={() => handleDelete(user)}
-                                >
-                                  <Icon name="trash" size={14} /> Delete
-                                </ConfirmButton>
-                              )}
-                            </div>
+                                )}
+                                {!isMe &&
+                                  (user.isActive ? (
+                                    <ConfirmButton
+                                      className="btn btn-ghost btn-small users-deactivate"
+                                      title="Deactivate account"
+                                      message={`${user.name} will not be able to sign in, and any open session ends right away. You can activate the account again later.`}
+                                      confirmLabel="Deactivate"
+                                      ariaLabel={`Deactivate ${user.name}`}
+                                      onConfirm={() => handleToggleActive(user)}
+                                    >
+                                      <Icon name="x" size={14} /> Deactivate
+                                    </ConfirmButton>
+                                  ) : (
+                                    <ConfirmButton
+                                      className="btn btn-ghost btn-small users-activate"
+                                      danger={false}
+                                      title="Activate account"
+                                      message={`${user.name} will be able to sign in again.`}
+                                      confirmLabel="Activate"
+                                      ariaLabel={`Activate ${user.name}`}
+                                      onConfirm={() => handleToggleActive(user)}
+                                    >
+                                      <Icon name="check" size={14} /> Activate
+                                    </ConfirmButton>
+                                  ))}
+                                {!isMe && (
+                                  <ConfirmButton
+                                    className="btn btn-danger btn-small"
+                                    title="Permanently delete account"
+                                    message={`Permanently delete ${user.name} (${user.email})? This removes their account, attendance history, personal drafts, and notifications. Shared project records and files are retained. Deletion is irreversible.`}
+                                    confirmLabel="Delete account"
+                                    ariaLabel={`Delete ${user.name}`}
+                                    onConfirm={() => handleDelete(user)}
+                                  >
+                                    <Icon name="trash" size={14} /> Delete
+                                  </ConfirmButton>
+                                )}
+                              </div>
+                            )}
                           </td>
                         </tr>
                       );

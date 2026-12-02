@@ -1,16 +1,11 @@
-// Dashboard (UI fig 47): ONE request returns everything the dashboard page shows,
-// shaped for the user's role. The exact response of each role is documented in
-// docs/api/calendar-attendance-dashboard.md.
-//
-// Shared definitions:
-//   progress of a group  = completed tasks / all tasks of the group (in %)
-//   announcement visible = (TargetRole 'All' OR the user's role OR the user is an Administrator)
-//                          AND (no group OR a group the user can access); publishers always see their own
+import { withGroupExaminers } from '../services/groupExaminers.js';
+// Dashboard: ONE request returns everything the dashboard page shows, shaped for the user's role.
 
 import { query } from '../config/db.js';
 import { getAccessibleGroupIds } from '../services/access.js';
 import { dateInAppZone } from '../services/reminders.js';
 import { fetchCalendarItems, getPermissionContext } from './events.controller.js';
+import { eventVisibilityFilter } from '../services/eventVisibility.js';
 import { countUnreadChatMessages } from './chat.controller.js';
 import { countUnread } from './notifications.controller.js';
 import { PROJECT_STATUSES } from './projects.controller.js';
@@ -22,9 +17,7 @@ const ACTIVITY_PER_KIND = 3; // at most 3 items of one kind, so the feed shows a
 const ANNOUNCEMENT_LIMIT = 3;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-// ---------------------------------------------------------------------
 // Small helpers
-// ---------------------------------------------------------------------
 
 // part / total in percent (0 when there is nothing to count)
 function percent(part, total) {
@@ -42,17 +35,14 @@ function shorten(text, max = 160) {
   return value.length > max ? `${value.slice(0, max - 1)}…` : value;
 }
 
-/**
- * A SQL condition that limits rows to some groups.
- * groupIds null = all groups, [] = no group at all. `column` is always written in our code, never user input.
- */
+/* A SQL condition that limits rows to some groups.
+ * groupIds null = all groups, [] = no group at all. `column` is always written in our code, never user input. */
 function groupCondition(column, groupIds) {
   if (groupIds === null) return { sql: '1 = 1', params: [] };
   if (groupIds.length === 0) return { sql: '1 = 0', params: [] };
   return { sql: `${column} IN (?)`, params: [groupIds] };
 }
 
-// Turns [{ status, total }] rows into { 'In Progress': 2, ... } with 0 for missing statuses
 function countByStatus(rows, statuses) {
   const result = Object.fromEntries(statuses.map((status) => [status, 0]));
   rows.forEach((row) => {
@@ -61,14 +51,10 @@ function countByStatus(rows, statuses) {
   return result;
 }
 
-// ---------------------------------------------------------------------
 // Building blocks shared by several roles
-// ---------------------------------------------------------------------
 
-/**
- * One summary row per group: project, members, task progress, work waiting for review.
- * groupIds null = all groups.
- */
+/* One summary row per group: project, members, task progress, work waiting for review.
+ * groupIds null = all groups. */
 async function getGroupsOverview(groupIds) {
   if (groupIds !== null && groupIds.length === 0) return [];
   const where = groupCondition('g.GroupID', groupIds);
@@ -100,10 +86,10 @@ async function getGroupsOverview(groupIds) {
     [dateInAppZone(), ...where.params]
   );
 
-  return rows.map((row) => ({ ...row, progress: percent(row.completedTasks, row.totalTasks) }));
+  return withGroupExaminers(rows.map((row) => ({ ...row, progress: percent(row.completedTasks, row.totalTasks) })));
 }
 
-// Unread notifications of the user (FR-20) and unread chat messages.
+// Unread notifications of the user and unread chat messages.
 // Chat notifications are collapsed ("3 new messages in ..."), so the message count comes
 // from the chat controller instead of counting notification rows.
 async function getUnreadCounts(user) {
@@ -142,13 +128,8 @@ const SCHEDULED_TEXT = {
   Academic: 'added an academic date:',
 };
 
-/**
- * The latest things that happened in the groups (feedback, submissions, document uploads,
- * newly scheduled events), newest first, at most ACTIVITY_PER_KIND of each kind. groupIds null = all groups.
- * Each item: { id, kind, actor, text, target, date, eventDate?, link, groupId, groupName }
- * The page shows it as "<actor> <text> <target>", e.g. "Dr. Ahmed approved Chapter 3".
- */
-async function getRecentActivity(groupIds) {
+/* The latest things that happened in the groups (feedback, submissions, document uploads, newly scheduled events), newest first, at most ACTIVITY_PER_KIND of each kind. */
+async function getRecentActivity(user, groupIds) {
   if (groupIds !== null && groupIds.length === 0) return [];
   const submissionGroups = groupCondition('sb.GroupID', groupIds);
   const fileGroups = groupCondition('f.GroupID', groupIds);
@@ -196,7 +177,7 @@ async function getRecentActivity(groupIds) {
          JOIN calendar c ON c.CalendarID = d.CalendarID
          JOIN project_group g ON g.GroupID = c.GroupID
          LEFT JOIN \`user\` u ON u.UserID = d.CreatedByUserID
-        WHERE d.DeadlineSetDate <= NOW() AND ${calendarGroups.sql}
+        WHERE d.DeadlineSetDate <= NOW() AND ${calendarGroups.sql} ${eventVisibilityFilter(user)}
         ORDER BY d.DeadlineSetDate DESC LIMIT ?`,
       [...calendarGroups.params, ACTIVITY_PER_KIND]
     ),
@@ -253,10 +234,8 @@ async function getRecentActivity(groupIds) {
   return items.sort((a, b) => b.date - a.date).slice(0, ACTIVITY_LIMIT);
 }
 
-/**
- * Events and task due dates from now on (unfinished tasks only), soonest first.
- * `accessibleGroupIds` is only used to fill each event's canEdit flag.
- */
+/* Events and task due dates from now on (unfinished tasks only), soonest first.
+ * `accessibleGroupIds` is only used to fill each event's canEdit flag. */
 async function getUpcomingItems(user, groupIds, accessibleGroupIds) {
   return fetchCalendarItems(
     await getPermissionContext(user, accessibleGroupIds),
@@ -264,9 +243,7 @@ async function getUpcomingItems(user, groupIds, accessibleGroupIds) {
   );
 }
 
-// ---------------------------------------------------------------------
 // Student
-// ---------------------------------------------------------------------
 
 // Deadlines still ahead of the students: unfinished tasks and 'Deadline' events
 function isPendingDeadline(item) {
@@ -288,10 +265,8 @@ function toNextDeadline(item) {
   };
 }
 
-/**
- * Milestones with a progress bar each: the share of the tasks due up to the milestone's date
- * that are completed (a completed milestone is 100%).
- */
+/* Milestones with a progress bar each: the share of the tasks due up to the milestone's date
+ * that are completed (a completed milestone is 100%). */
 async function getMilestones(groupId) {
   const tasks = await query(
     `SELECT TaskID AS id, Title AS title, DueDate AS dueDate, Status AS status, IsMilestone AS isMilestone
@@ -356,7 +331,7 @@ async function buildStudentDashboard(user) {
       "SELECT COUNT(*) AS total FROM task WHERE AssignedToStudentID = ? AND Status IN ('To Do', 'In Progress')",
       [user.studentId]
     ),
-    getRecentActivity([user.groupId]),
+    getRecentActivity(user, [user.groupId]),
   ]);
 
   return {
@@ -367,6 +342,7 @@ async function buildStudentDashboard(user) {
       memberCount: group.memberCount,
       supervisorName: group.supervisorName,
       examinerName: group.examinerName,
+      examiners: group.examiners,
     },
     project: group.projectId
       ? { id: group.projectId, title: group.projectTitle, status: group.projectStatus }
@@ -384,9 +360,7 @@ async function buildStudentDashboard(user) {
   };
 }
 
-// ---------------------------------------------------------------------
 // Supervisor and Examiner
-// ---------------------------------------------------------------------
 
 // Counts proposals with this status for the projects of these groups
 async function countProposals(status, groupIds) {
@@ -418,6 +392,7 @@ function toStaffGroup(group) {
     pendingSubmissions: group.pendingSubmissions,
     supervisorName: group.supervisorName,
     examinerName: group.examinerName,
+      examiners: group.examiners,
   };
 }
 
@@ -429,7 +404,7 @@ async function buildSupervisorDashboard(user) {
     getUnreadCounts(user),
     getVisibleAnnouncements(user, groupIds),
     getUpcomingItems(user, groupIds, groupIds),
-    getRecentActivity(groupIds),
+    getRecentActivity(user, groupIds),
     countProposals('Pending Supervisor', groupIds),
   ]);
 
@@ -467,7 +442,7 @@ async function buildExaminerDashboard(user) {
     getUnreadCounts(user),
     getVisibleAnnouncements(user, groupIds),
     getUpcomingItems(user, groupIds, groupIds),
-    getRecentActivity(groupIds),
+    getRecentActivity(user, groupIds),
     countProposals('Pending Examiner', groupIds),
   ]);
 
@@ -492,9 +467,7 @@ async function buildExaminerDashboard(user) {
   };
 }
 
-// ---------------------------------------------------------------------
 // Administrator
-// ---------------------------------------------------------------------
 
 const ROLE_NAMES = ['Student', 'Supervisor', 'Examiner', 'Administrator'];
 
@@ -502,12 +475,12 @@ const ROLE_NAMES = ['Student', 'Supervisor', 'Examiner', 'Administrator'];
 async function getGroupsNeedingAttention() {
   const rows = await query(
     `SELECT g.GroupID AS id, g.GroupName AS name,
-            (g.SupervisorID IS NULL) AS noSupervisor, (g.ExaminerID IS NULL) AS noExaminer,
+            (g.SupervisorID IS NULL) AS noSupervisor, (g.ExaminerID IS NULL AND NOT EXISTS(SELECT 1 FROM group_examiner ge WHERE ge.GroupID = g.GroupID)) AS noExaminer,
             (p.ProjectID IS NULL) AS noProject,
             (SELECT COUNT(*) FROM student s WHERE s.GroupID = g.GroupID) AS memberCount
        FROM project_group g
        LEFT JOIN graduation_project p ON p.GroupID = g.GroupID
-      WHERE g.SupervisorID IS NULL OR g.ExaminerID IS NULL OR p.ProjectID IS NULL
+      WHERE g.SupervisorID IS NULL OR (g.ExaminerID IS NULL AND NOT EXISTS(SELECT 1 FROM group_examiner ge WHERE ge.GroupID = g.GroupID)) OR p.ProjectID IS NULL
       ORDER BY g.GroupName
       LIMIT 6`
   );
@@ -544,7 +517,7 @@ async function buildAdminDashboard(user) {
     query(
       `SELECT COUNT(*) AS total,
               COALESCE(SUM(CASE WHEN SupervisorID IS NULL THEN 1 ELSE 0 END), 0) AS withoutSupervisor,
-              COALESCE(SUM(CASE WHEN ExaminerID IS NULL THEN 1 ELSE 0 END), 0) AS withoutExaminer
+              COALESCE(SUM(CASE WHEN ExaminerID IS NULL AND NOT EXISTS(SELECT 1 FROM group_examiner ge WHERE ge.GroupID = project_group.GroupID) THEN 1 ELSE 0 END), 0) AS withoutExaminer
          FROM project_group`
     ),
     query(
@@ -565,7 +538,7 @@ async function buildAdminDashboard(user) {
     getVisibleAnnouncements(user, null),
     // Administrators see the shared academic calendar on their dashboard
     getUpcomingItems(user, [], null),
-    getRecentActivity(null),
+    getRecentActivity(user, null),
     getGroupsNeedingAttention(),
   ]);
 
@@ -606,9 +579,7 @@ async function buildAdminDashboard(user) {
   };
 }
 
-// ---------------------------------------------------------------------
 // Route handler
-// ---------------------------------------------------------------------
 
 // GET /api/dashboard -> the dashboard of the logged-in user's role
 export async function getDashboard(req, res) {

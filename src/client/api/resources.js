@@ -1,4 +1,3 @@
-// API functions for the learning resources page (FR-17)
 import { api } from './client.js';
 
 // params: { category, search } (both optional)

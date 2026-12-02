@@ -1,10 +1,3 @@
-// ProposalTimeline: the review steps of one proposal - submitted, supervisor review,
-// examiner review - with each reviewer's feedback, so students can read it (UC16, UC17).
-//
-// Props:
-//   proposal  object  a proposal from the API (status, submittedAt, comments,
-//                     supervisorName/Feedback/ReviewedAt, examinerName/Feedback/ReviewedAt,
-//                     supervisorReviewerName/Role, examinerReviewerName/Role, decidedByName)
 import StatusBadge from '../common/StatusBadge.jsx';
 import Icon from '../common/Icon.jsx';
 import { formatDate, formatDateTime } from '../../utils/format.js';
@@ -18,23 +11,39 @@ const STATES = {
   skipped: { label: 'Not needed', badge: 'Archived', icon: 'more' },
 };
 
-// Works out the state of the supervisor step and the examiner step from the proposal
-function getStepStates(proposal) {
-  const { status, supervisorReviewedAt, examinerReviewedAt } = proposal;
+function getSupervisorState(proposal) {
+  if (proposal.status === 'Pending Supervisor') return 'waiting';
+  if (!proposal.supervisorReviewedAt) return 'skipped';
+  const rejectedByExaminer = proposal.examiners?.some(({ decision }) => decision === 'reject');
+  if (proposal.status === 'Rejected' && !rejectedByExaminer && !proposal.examinerReviewedAt) return 'rejected';
+  return 'done';
+}
 
-  let supervisor = 'skipped';
-  if (status === 'Pending Supervisor') supervisor = 'waiting';
-  else if (supervisorReviewedAt) {
-    // Rejected before the examiner saw it = rejected by the supervisor (or the admin at that stage)
-    supervisor = status === 'Rejected' && !examinerReviewedAt ? 'rejected' : 'done';
+function getExaminerState(status, decision) {
+  if (decision === 'approve') return 'done';
+  if (decision === 'reject') return 'rejected';
+  if (status === 'Pending Examiner') return 'waiting';
+  if (status === 'Pending Supervisor') return 'upcoming';
+  return 'skipped';
+}
+
+function getExaminerReviews(proposal) {
+  const examiners = proposal.examiners || [];
+  if (proposal.examiners && (!proposal.examinerReviewedAt || examiners.some(({ decision }) => decision))) {
+    return examiners;
   }
+  if (!proposal.examinerName && !proposal.examinerReviewerName && !proposal.examinerReviewedAt) return examiners;
 
-  let examiner = 'skipped';
-  if (status === 'Pending Examiner') examiner = 'waiting';
-  else if (examinerReviewedAt) examiner = status === 'Rejected' ? 'rejected' : 'done';
-  else if (status === 'Pending Supervisor') examiner = 'upcoming';
-
-  return { supervisor, examiner };
+  const decision = proposal.examinerReviewedAt
+    ? (proposal.status === 'Rejected' ? 'reject' : 'approve')
+    : null;
+  return [{
+    id: 'legacy',
+    name: stepPerson(proposal.examinerReviewerName, proposal.examinerReviewerRole, proposal.examinerName),
+    decision,
+    reviewedAt: proposal.examinerReviewedAt,
+    feedback: proposal.examinerFeedback,
+  }];
 }
 
 // The person shown on a step: who actually reviewed it (marked when it was the administrator),
@@ -68,7 +77,8 @@ function ReviewStep({ title, person, state, reviewedAt, feedback }) {
 }
 
 export default function ProposalTimeline({ proposal }) {
-  const states = getStepStates(proposal);
+  const examinerReviews = getExaminerReviews(proposal);
+  const { examinerApprovalCount, examinerRequiredCount } = proposal;
   const isDecided = proposal.status === 'Approved' || proposal.status === 'Rejected';
 
   return (
@@ -92,18 +102,28 @@ export default function ProposalTimeline({ proposal }) {
         <ReviewStep
           title="Supervisor review"
           person={stepPerson(proposal.supervisorReviewerName, proposal.supervisorReviewerRole, proposal.supervisorName)}
-          state={states.supervisor}
+          state={getSupervisorState(proposal)}
           reviewedAt={proposal.supervisorReviewedAt}
           feedback={proposal.supervisorFeedback}
         />
-        <ReviewStep
-          title="Examiner review"
-          person={stepPerson(proposal.examinerReviewerName, proposal.examinerReviewerRole, proposal.examinerName)}
-          state={states.examiner}
-          reviewedAt={proposal.examinerReviewedAt}
-          feedback={proposal.examinerFeedback}
-        />
+        {examinerReviews.length ? examinerReviews.map((examiner) => (
+          <ReviewStep
+            key={examiner.id ?? examiner.userId}
+            title="Examiner review"
+            person={examiner.reviewerName || examiner.name}
+            state={getExaminerState(proposal.status, examiner.decision)}
+            reviewedAt={examiner.reviewedAt}
+            feedback={examiner.feedback}
+          />
+        )) : (
+          <ReviewStep title="Examiner review" state={getExaminerState(proposal.status)} />
+        )}
       </ol>
+      {examinerRequiredCount > 0 && proposal.status === 'Pending Examiner' && (
+        <p className="proj-decided-by">
+          {examinerApprovalCount} of {examinerRequiredCount} examiner approvals
+        </p>
+      )}
       {isDecided && proposal.decidedByName && (
         <p className="proj-decided-by">
           Final decision by <strong>{proposal.decidedByName}</strong>

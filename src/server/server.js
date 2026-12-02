@@ -1,6 +1,3 @@
-// Entry point: starts the HTTP server with Express (REST API) and Socket.IO (live updates),
-// then starts the reminder job. Run with "npm run dev" or "npm start".
-
 import fs from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';

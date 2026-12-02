@@ -1,13 +1,3 @@
-// EventDetailsModal: the details of one calendar item.
-// Events can be edited or deleted here by the people allowed to (item.canEdit from the server);
-// task due dates link to their task page. Started meetings link to the attendance page (FR-15).
-//
-// Props:
-//   item               object    the calendar item to show (the dialog is hidden when null)
-//   canTakeAttendance  boolean   true for supervisors and administrators
-//   onClose            function  closes the dialog
-//   onEdit             function  called with the item when "Edit" is clicked
-//   onDeleted          function  called with the item after it was deleted
 import { Link } from 'react-router-dom';
 import Modal from '../common/Modal.jsx';
 import Icon from '../common/Icon.jsx';

@@ -1,6 +1,4 @@
-// ResetPasswordPage: UC2 Reset Password, step 2. Opened from the emailed link
-// (/reset-password?token=...). The user chooses a new password and is then sent to the
-// login page. An expired or already used link shows a message with a way to get a new one.
+// ResetPasswordPage: Reset Password, step 2.
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useToast } from '../context/ToastContext.jsx';

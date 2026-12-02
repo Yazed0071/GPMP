@@ -1,13 +1,3 @@
-// ReviewProposalModal: approve or reject a proposal with feedback for the students
-// (FR-6, FR-7, UC16 Evaluate Proposal). It also lists similar existing projects, so the
-// reviewer can check whether the idea was already done (UC16 description), and has a search
-// box to look for other projects by any words.
-//
-// Props:
-//   proposal         object|null  the proposal to review (null = closed)
-//   initialDecision  string       'approve' or 'reject' (the button the user pressed)
-//   onClose          function
-//   onReviewed       function     called after the decision was saved
 import { useState } from 'react';
 import Modal from '../common/Modal.jsx';
 import FormField from '../common/FormField.jsx';
@@ -19,8 +9,10 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { reviewProposal } from '../../api/proposals.js';
 import { findSimilarProjects } from '../../api/projects.js';
+import EmailOptions from '../common/EmailOptions.jsx';
+import { emailPayload, emailResultMessage } from '../../utils/emailOptions.js';
 
-// UC16: other projects with similar titles, or with the words the reviewer searches for.
+// other projects with similar titles, or with the words the reviewer searches for.
 // This sits inside the review <form>, so it uses a button (not a nested form) and stops
 // Enter from submitting the review.
 function SimilarProjects({ projectId }) {
@@ -97,21 +89,24 @@ function SimilarList({ projects }) {
 function ReviewForm({ proposal, initialDecision, onClose, onReviewed }) {
   const { user } = useAuth();
   const toast = useToast();
-  // The stage decides which feedback is edited: the supervisor's or the examiner's
-  const stage = proposal.status === 'Pending Supervisor' ? 'supervisor' : 'examiner';
+  const isSupervisorStage = proposal.status === 'Pending Supervisor';
+  const examinerFeedback = proposal.examiners ? proposal.ownExaminerFeedback : proposal.examinerFeedback;
   const [decision, setDecision] = useState(initialDecision);
-  const [feedback, setFeedback] = useState(proposal[`${stage}Feedback`] || '');
+  const [feedback, setFeedback] = useState(
+    (isSupervisorStage ? proposal.supervisorFeedback : examinerFeedback) || ''
+  );
   const [feedbackError, setFeedbackError] = useState('');
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [email, setEmail] = useState('none');
 
-  let approveResult = 'The proposal is approved and the project starts.';
-  if (user.role === 'Administrator') approveResult = 'As administrator you approve it directly; the project starts.';
-  else if (stage === 'supervisor') approveResult = 'The proposal goes to the examiner for the final review.';
+  const approveResult = isSupervisorStage
+    ? 'The proposal moves to the examiner review stage.'
+    : 'Your approval is recorded. The project starts when all assigned examiners approve.';
 
   async function handleSubmit(event) {
     event.preventDefault();
-    // UC16 / UC17 exceptional flow: the feedback field may not be empty
+    // exceptional flow: the feedback field may not be empty
     if (!feedback.trim()) {
       setFeedbackError('Please enter your feedback');
       return;
@@ -120,10 +115,18 @@ function ReviewForm({ proposal, initialDecision, onClose, onReviewed }) {
     setFormError('');
     setSaving(true);
     try {
-      const result = await reviewProposal(proposal.id, decision, feedback.trim());
+      const result = await reviewProposal(proposal.id, decision, feedback.trim(), emailPayload(email));
       if (decision === 'reject') toast.success('Proposal rejected. The students were notified.');
-      else if (result.status === 'Pending Examiner') toast.success('Proposal approved and sent to the examiner.');
-      else toast.success('Proposal approved. The project is now in progress.');
+      else if (result.status === 'Pending Examiner') {
+        toast.success(isSupervisorStage
+          ? 'Supervisor review complete. The proposal is ready for examiner review.'
+          : 'Approval recorded. The proposal is waiting for the remaining examiner approvals.');
+      } else {
+        toast.success('Proposal approved. The project is now in progress.');
+      }
+      const emailResult = emailResultMessage(result.emailAnnouncement);
+      if (emailResult) toast.info(emailResult);
+      setEmail('none');
       onReviewed();
     } catch (err) {
       if (err.message === 'Please enter your feedback') setFeedbackError(err.message);
@@ -203,6 +206,8 @@ function ReviewForm({ proposal, initialDecision, onClose, onReviewed }) {
         onChange={(event) => setFeedback(event.target.value)}
       />
 
+      <EmailOptions role={user.role} value={email} onChange={setEmail} disabled={saving}
+        idPrefix="proposal-review-email" staffHint="Sends an email to the people notified of this decision." />
       <div className="form-actions">
         <button type="button" className="btn btn-secondary" onClick={onClose} disabled={saving}>
           Cancel

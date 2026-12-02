@@ -1,8 +1,4 @@
-// ForgotPasswordPage: UC2 Reset Password, step 1. The user enters their email and GPMP sends
-// them a reset link. If the email is unknown, the server's error message is shown.
-// During development without a real email server, and only on the computer that runs the
-// backend, the backend also returns the link (devResetLink), which is shown here so the demo
-// still works.
+// ForgotPasswordPage: Reset Password, step 1.
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import AuthShell from '../components/auth/AuthShell.jsx';
@@ -45,7 +41,7 @@ export default function ForgotPasswordPage() {
     try {
       setResult(await requestPasswordReset(trimmed));
     } catch (err) {
-      // e.g. "No account was found with this email address." (UC2 exceptional flow)
+      // e.g. "No account was found with this email address."
       setServerError(err.message);
     } finally {
       setSending(false);
@@ -97,9 +93,9 @@ export default function ForgotPasswordPage() {
       title="Forgot your password?"
       subtitle="Enter the email of your GPMP account and we will send you a link to choose a new password."
       footer={
-        // UC2 alternative flow: the user remembers the password and goes back
+        // alternative flow: the user remembers the password and goes back
         <Link to="/login" className="auth-back-link">
-          <Icon name="arrowLeft" size={16} /> I remember my password — back to sign in
+          <Icon name="arrowLeft" size={16} /> I remember my password - back to sign in
         </Link>
       }
     >

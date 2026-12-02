@@ -1,12 +1,10 @@
-// API functions for passwords (UC2 Reset Password and "change my password").
-// Logging in, logging out and "who am I" live in context/AuthContext.jsx.
 import { api } from './client.js';
 
-// UC2 step 1: email a reset link -> { message, devResetLink? }
+// step 1: email a reset link -> { message, devResetLink? }
 // (devResetLink only in development without an email server, on the same computer)
 export const requestPasswordReset = (email) => api.post('/auth/forgot-password', { email });
 
-// UC2 step 2: save a new password with the token from the reset link -> { message }
+// step 2: save a new password with the token from the reset link -> { message }
 export const resetPassword = (token, password) =>
   api.post('/auth/reset-password', { token, password });
 

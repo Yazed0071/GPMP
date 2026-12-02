@@ -1,7 +1,3 @@
-// Routes for /api/attendance: meeting and presentation attendance (FR-15, UC14).
-// Staff with access to the group can view sessions and summaries; only the group's supervisor
-// or an administrator can record attendance (checked in the controller); students see their own.
-
 import { Router } from 'express';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import {

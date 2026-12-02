@@ -1,10 +1,3 @@
-// Sidebar: the dark menu on the left. It shows only the pages the user's role can open,
-// grouped in sections (Main / Project / Admin / Account) like the UI prototype.
-// On phones and tablets it becomes a slide-in drawer opened by the Navbar's menu button.
-//
-// Props:
-//   open     boolean   true = drawer is visible (small screens only)
-//   onClose  function  closes the drawer
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';

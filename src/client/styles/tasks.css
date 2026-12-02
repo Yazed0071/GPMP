@@ -1,9 +1,7 @@
-/* ==========================================================================
-   Tasks & Progress styles (TasksPage, TaskDetailPage, components/tasks).
-   Every class starts with "task-" so it never clashes with other pages.
-   Layout follows the prototype (UI fig 46): white column cards with a
-   colored top border, small task cards and an "Overall Progress" ring.
-   ========================================================================== */
+/* Tasks & Progress styles (TasksPage, TaskDetailPage, components/tasks).
+Every class starts with "task-" so it never clashes with other pages.
+Layout follows the prototype: white column cards with a
+colored top border, small task cards and an "Overall Progress" ring. */
 
 /* ----- Group picker above the page (staff only) ----- */
 .task-group-bar {

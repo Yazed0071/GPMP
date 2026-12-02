@@ -1,12 +1,10 @@
-/* ==========================================================================
-   GPMP global styles
-   Design tokens (colors, sizes) + the shared classes every page can use.
-   The look follows the UI prototype: dark navy sidebar, teal accent,
-   white rounded cards with soft shadows and small colored icon tiles.
-   Page-specific styles live in src/client/styles/<feature>.css, and every class
-   there starts with the feature's prefix (e.g. .task-board, .chat-message)
-   so class names never collide.
-   ========================================================================== */
+/* GPMP global styles
+Design tokens (colors, sizes) + the shared classes every page can use.
+The look follows the UI prototype: dark navy sidebar, teal accent,
+white rounded cards with soft shadows and small colored icon tiles.
+Page-specific styles live in src/client/styles/<feature>.css, and every class
+there starts with the feature's prefix (e.g. .task-board, .chat-message)
+so class names never collide. */
 
 /* ----- 1. Design tokens ----- */
 :root {

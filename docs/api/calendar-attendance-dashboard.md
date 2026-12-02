@@ -62,19 +62,22 @@ times in the browser's local time.
 
 ---
 
-## 3. Calendar events — `/api/events` (FR-13, UC9)
+## 3. Calendar events - `/api/events` (FR-13, UC9)
 
 ### 3.1 Who may do what
 
 | Action | Shared academic calendar (`groupId` null) | A group calendar |
 | --- | --- | --- |
-| See events | everybody | people with access to the group (its students, supervisor, examiner, admins) |
+| See events | everybody | the group's students, supervisor and examiner. Administrators can see only administrator-created group events. |
 | Add | Administrator | the group's Supervisor or an Administrator; **students of the group: type `Meeting` only** |
-| Change / delete | Administrator | the group's Supervisor or an Administrator; **the student who created a meeting, only before it starts** |
+| Change / delete | Administrator | the group's Supervisor, an Administrator for visible events, or the student who created a meeting before it starts |
 
 Examiners can see their groups' calendars but cannot add events. A student who created a meeting
 can change or delete it until it starts, but not into another type. Once a meeting has started, its
 attendance belongs to the supervisor (FR-15, UC14), so the student can no longer move or delete it.
+Events created by a group's students or supervisor stay private to the group, including after the
+creator account is deleted. Private events are excluded from administrators' calendars, conflict
+checks, dashboard activity and group details. Direct administrator requests for them return 404.
 The calendar of an **Archived** project (FR-8) can only be changed by an administrator: adding an event
 answers 409 `This project is archived. Only the administrator can change it.`, and its events come with
 `canEdit: false` (changing or deleting them answers 403).
@@ -114,7 +117,7 @@ answers 409 `This project is archived. Only the administrator can change it.`, a
 | `GET /api/events?from=&to=&groupId=` | everyone | Items overlapping the range. Without `groupId`: shared calendar + all the user's groups (all groups for admins). With `groupId`: shared calendar + that group (403 if not yours). `from`/`to` are ISO date-times or `YYYY-MM-DD` (a plain date = that UTC day). Multi-day events are included on every day they overlap. |
 | `GET /api/events/conflicts?eventDate=&endDate=&groupId=&excludeId=` | everyone | UC9: other events whose time overlaps on the **same** calendar, and for supervisors also on the calendars of their other groups (so they are warned about double-booking themselves; only calendars the user can already see are checked) → `{ conflicts: [{ id, title, type, eventDate, endDate, groupId, groupName }], warning }`. The warning names the calendar, e.g. `... on the Team Alpha calendar.` `warning` is null when there is no conflict. An event without an end counts as 1 hour. |
 | `GET /api/events/:id` | people who can see it | One event (item shape above). |
-| `POST /api/events` | see 3.1 | Body `{ title, type, priority?, eventDate, endDate?, location?, description?, groupId?, sendEmailAnnouncement? }` → **201** with the event + `conflicts` + `warning`. The group's calendar row is created if it is missing. |
+| `POST /api/events` | see 3.1 | Body `{ title, type, priority?, eventDate, endDate?, location?, description?, groupId?, sendEmailAnnouncement?, emailAudience? }` → **201** with the event + `conflicts` + `warning`. The group's calendar row is created if it is missing. |
 | `PUT /api/events/:id` | see 3.1 | Fields left out keep their value. Email announcements are available at creation. The calendar (group) cannot be changed. Once attendance was recorded, the start and the type cannot be changed (409). → event + `conflicts` + `warning`. |
 | `DELETE /api/events/:id` | see 3.1 | → `{ message: "Event deleted" }`. Attendance recorded for the event is deleted with it (cascade); only the supervisor or an administrator can delete a started meeting. |
 
@@ -142,15 +145,20 @@ as long as its start is not moved.
 
 Creating an event, changing its start or end, or deleting it before it ends sends an in-app
 notification to the calendar audience. Group events reach the group's active students and supervisor,
-plus the examiner for presentations. Shared events reach every active user. The creator or editor is
+plus the assigned examiners for presentations. Shared events reach every active user. The creator or editor is
 excluded. Meetings and presentations create `Meeting` notifications. Other events use `Deadline`.
+Private events never notify administrators by in-app notification, optional email or reminder.
 
-When a supervisor creates a deadline, meeting or presentation for their own group, they can send an
-email announcement by passing the boolean `sendEmailAnnouncement: true`. The checkbox is off by
-default. GPMP uses the same active audience and sends each recipient a separate email. An opted-in
-creation returns `emailAnnouncement: { sent, failed, skipped }` with the saved event. `sent` counts
-messages accepted by SMTP. Disabled SMTP and recipient filtering count as `skipped`. Event updates
-and reminders use in-app notifications.
+Calendar authors can opt in by passing the boolean `sendEmailAnnouncement: true`. Supervisors can
+email the active recipients of group deadlines, meetings and presentations. Administrators can also
+email the audience of shared academic events. Students scheduling a meeting must choose either
+`emailAudience: 'members'` or `emailAudience: 'members-supervisor'`. These options reach active
+students in their own group and include the assigned supervisor only with the second option.
+
+The person creating the event also receives a copy, and GPMP sends each recipient a separate email. An
+opted-in creation returns `emailAnnouncement: { sent, failed, skipped }` with the saved event. `sent`
+counts messages accepted by SMTP. Disabled SMTP and recipient filtering count as `skipped`.
+Calendar updates and reminders use in-app notifications.
 
 Titles look like `New meeting: Weekly Supervision Meeting`, `Presentation rescheduled: ...`,
 `Deadline cancelled: ...`; the message says the calendar, the time (university time zone) and the
@@ -158,7 +166,10 @@ location. The link opens the calendar at that month: `/calendar?groupId=1&date=2
 
 ---
 
-## 4. Attendance — `/api/attendance` (FR-15, UC14)
+## 4. Attendance - `/api/attendance` (FR-15, UC14)
+
+Administrator session lists and summaries exclude private group events. Direct attendance requests
+for those events return 404. The group's supervisor can still record attendance.
 
 A **session** is a `Meeting` or `Presentation` event on a group calendar. Attendance can only be
 recorded once the session has started. Statuses: `Present`, `Absent`, `Late`, `Excused`.
@@ -171,7 +182,7 @@ not count against the student. `null` when nothing counts yet.
 | `GET /api/attendance/sessions?groupId=` | Supervisor, Examiner, Administrator with access to the group | The group's sessions: started ones first (newest first), then upcoming ones (soonest first). Each: `{ id, title, type, eventDate, endDate, location, groupId, hasStarted, canRecord, studentCount, counts: { present, absent, late, excused, notRecorded } }` |
 | `GET /api/attendance/sessions/:eventId` | same | `{ id, title, description, type, eventDate, endDate, location, groupId, groupName, hasStarted, canRecord, counts, students: [{ studentId, userId, name, email, status (null = not recorded), recordedAt, recordedBy }] }` |
 | `PUT /api/attendance/sessions/:eventId` | the group's **Supervisor** or an **Administrator** | Body `{ records: [{ studentId, status }] }`. Inserts or updates each record; `status: null` removes a record. Saved in one transaction. → the session detail (as GET). |
-| `GET /api/attendance/me` | Student | `{ group: { id, name } | null, records: [{ eventId, title, type, eventDate, endDate, location, status, recordedAt }], counts: { present, absent, late, excused, notRecorded }, rate, nextSession: { id, title, type, eventDate, location } | null }` — started sessions of the student's group. |
+| `GET /api/attendance/me` | Student | `{ group: { id, name } | null, records: [{ eventId, title, type, eventDate, endDate, location, status, recordedAt }], counts: { present, absent, late, excused, notRecorded }, rate, nextSession: { id, title, type, eventDate, location } | null }` - started sessions of the student's group. |
 | `GET /api/attendance/summary?groupId=` | Supervisor, Examiner, Administrator with access | One row per student: `{ studentId, userId, name, email, present, absent, late, excused, notRecorded, sessions, rate }` (`sessions` = sessions that have started; the counts use the records of those same sessions only). |
 
 Messages: `Attendance can only be recorded for meetings that have started.` (400),
@@ -186,7 +197,7 @@ Counts only include students who are **currently** in the group.
 
 ---
 
-## 5. Dashboard — `GET /api/dashboard`
+## 5. Dashboard - `GET /api/dashboard`
 
 One request returns everything the dashboard shows. The shape depends on `role`.
 Shared definitions:
@@ -209,7 +220,7 @@ Shared definitions:
 ```json
 {
   "role": "Student",
-  "group": { "id": 1, "name": "Team Alpha", "memberCount": 3, "supervisorName": "...", "examinerName": "..." },
+  "group": { "id": 1, "name": "Team Alpha", "memberCount": 3, "supervisorName": "...", "examiners": [], "examinerName": null },
   "project": { "id": 1, "title": "Smart Campus Navigation App", "status": "In Progress" },
   "proposalStatus": "Approved",
   "progress": { "percent": 54, "total": 13, "completed": 7 },
@@ -235,7 +246,7 @@ Shared definitions:
   "role": "Supervisor",
   "groups": [{ "id": 1, "name": "Team Alpha", "projectId": 1, "projectTitle": "...", "projectStatus": "In Progress",
                "proposalStatus": "Approved", "memberCount": 3, "progress": 54, "totalTasks": 13, "completedTasks": 7,
-               "overdueTasks": 1, "pendingSubmissions": 1, "supervisorName": "...", "examinerName": "..." }],
+               "overdueTasks": 1, "pendingSubmissions": 1, "supervisorName": "...", "examiners": [], "examinerName": null }],
   "stats": { "groups": 2, "pendingProposals": 0, "submissionsToReview": 1, "upcomingMeetings": 1,
              "unreadMessages": 1, "unreadNotifications": 3 },
   "upcoming": [ ... ], "recentActivity": [ ... ], "announcements": [ ... ]
@@ -277,7 +288,7 @@ Same as the supervisor, but `stats` is
 
 ---
 
-## 6. Reminders — `services/reminders.js` (FR-20)
+## 6. Reminders - `services/reminders.js` (FR-20)
 
 `startReminders()` runs a check **15 seconds after the server starts and then every 10 minutes**
 (unless `DISABLE_REMINDERS=1`). It never crashes the server: errors are logged.
@@ -304,11 +315,11 @@ node --input-type=module -e "import { runReminders } from './src/server/services
 ## 7. Frontend pages
 
 ### CalendarPage (`/calendar`)
-- Month grid (weeks start on Sunday) with colored chips by type — Deadline red, Meeting blue,
+- Month grid (weeks start on Sunday) with colored chips by type - Deadline red, Meeting blue,
   Presentation purple, Academic green, Task amber (same colors as `StatusBadge`); "+N more" opens the
   day's list. Completed tasks are faded. Multi-day events appear on every day.
 - **Agenda** view: the month's items grouped by day.
-- Sidebar: **CalendarCountdown** ("Next deadline — N days left") and the upcoming list (90 days).
+- Sidebar: **CalendarCountdown** ("Next deadline - N days left") and the upcoming list (90 days).
 - Click a day to add an event (if allowed and not in the past); click an item for its details
   (edit / delete when `canEdit`, "Open task" for task items, "Attendance" for started meetings).
 - The form checks for conflicts first (UC9): a yellow warning appears and the button becomes
@@ -323,7 +334,7 @@ node --input-type=module -e "import { runReminders } from './src/server/services
   session (`?session=<id>` in the address, so Back works): Present / Absent / Late / Excused per student,
   **Mark all present**, live counts, unsaved changes highlighted, **Undo changes**, **Save attendance**,
   and a confirmation when leaving with unsaved changes.
-- Students: **My Attendance** — rate ring, counts, next meeting and all records.
+- Students: **My Attendance** - rate ring, counts, next meeting and all records.
 
 ### DashboardPage (`/dashboard`)
 - Navy greeting banner ("Good evening, Sara 👋") with the next deadline / what needs attention and a big

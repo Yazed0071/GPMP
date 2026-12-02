@@ -1,16 +1,3 @@
-// Deadline and meeting reminders (FR-20) + small helpers shared by the calendar code.
-//
-// startReminders() is called once by server.js. Unless DISABLE_REMINDERS=1, it checks for
-// reminders shortly after the server starts and then every 10 minutes:
-//   (a) calendar events that start within the next 24 hours and have ReminderSent = 0
-//       -> notify the people involved (in-app + email) and set ReminderSent = 1
-//   (b) tasks due tomorrow that the students still have to finish
-//       -> notify the group's students once per due date (task.ReminderSentFor)
-//
-// The helpers at the top (formatEventTime, getEventAudience, ...) are also used by the
-// events controller, so every event notification looks the same, and dateInAppZone gives
-// the same "today" to the dashboard, tasks and submissions.
-
 import { query } from '../config/db.js';
 import { config } from '../config/env.js';
 import { getGroupUserIds } from './access.js';
@@ -24,9 +11,7 @@ const APP_TIME_ZONE = config.timeZone;
 const FIRST_CHECK_DELAY_MS = 15 * 1000; // first check 15 seconds after the server starts
 const CHECK_EVERY_MS = 10 * 60 * 1000; // then every 10 minutes
 
-// ---------------------------------------------------------------------
 // Shared helpers (also used by the controllers)
-// ---------------------------------------------------------------------
 
 // The calendar date ('YYYY-MM-DD') of a moment, in the university's time zone
 export function dateInAppZone(date = new Date()) {
@@ -78,32 +63,33 @@ export function calendarLinkFor(groupId, eventDate) {
   return groupId ? `/calendar?groupId=${groupId}&date=${date}` : `/calendar?date=${date}`;
 }
 
-/**
- * Who should hear about an event (active users only):
- *   group event  -> the group's students and supervisor (+ the examiner for presentations)
- *   shared event -> every active user (the shared academic calendar is for everybody)
- */
-export async function getEventAudience(groupId, eventType) {
+/* Who should hear about an event (active users only):
+ * group event  -> the group's students and supervisor (+ the examiner for presentations)
+ * shared event -> every active user (the shared academic calendar is for everybody) */
+export async function getEventAudience(groupId, eventType, isGroupPrivate = false) {
   if (groupId) {
-    return getGroupUserIds(groupId, {
+    const ids = await getGroupUserIds(groupId, {
       students: true,
       supervisor: true,
       examiner: eventType === 'Presentation',
     });
+    if (!isGroupPrivate || ids.length === 0) return ids;
+    const rows = await query("SELECT UserID FROM `user` WHERE UserID IN (?) AND IsActive = 1 AND Role <> 'Administrator'", [ids]);
+    return rows.map((row) => row.UserID);
   }
+  if (isGroupPrivate) return [];
   const rows = await query('SELECT UserID FROM `user` WHERE IsActive = 1');
   return rows.map((row) => row.UserID);
 }
 
-// ---------------------------------------------------------------------
 // (a) Event reminders
-// ---------------------------------------------------------------------
 
 async function sendEventReminders() {
   // Events starting in the next 24 hours that nobody was reminded about yet
   const events = await query(
     `SELECT d.DeadlineID AS id, d.Title AS title, d.DeadlineType AS type,
-            d.EventDate AS eventDate, d.Location AS location, c.GroupID AS groupId
+            d.EventDate AS eventDate, d.Location AS location, c.GroupID AS groupId,
+            d.IsGroupPrivate AS isGroupPrivate
        FROM important_date d
        JOIN calendar c ON c.CalendarID = d.CalendarID
       WHERE d.ReminderSent = 0
@@ -125,22 +111,20 @@ async function sendEventReminders() {
     if (result.affectedRows === 0) continue;
 
     const isToday = dateInAppZone(event.eventDate) === dateInAppZone();
-    const userIds = await getEventAudience(event.groupId, event.type);
+    const userIds = await getEventAudience(event.groupId, event.type, event.isGroupPrivate);
     await notify(userIds, {
       type: notificationTypeFor(event.type),
       title: `Reminder: ${event.title} is ${isToday ? 'today' : 'tomorrow'} at ${formatClockTime(event.eventDate)}`,
       message: event.location ? `Location: ${event.location}` : `${event.type} on ${formatEventTime(event.eventDate)}`,
       link: calendarLinkFor(event.groupId, event.eventDate),
-      email: true, // UC8: reminders are also emailed
+      email: true, // reminders are also emailed
     });
     sent += 1;
   }
   return sent;
 }
 
-// ---------------------------------------------------------------------
 // (b) Task due-date reminders
-// ---------------------------------------------------------------------
 
 async function sendTaskReminders() {
   const tomorrow = addDays(dateInAppZone(), 1);
@@ -158,9 +142,6 @@ async function sendTaskReminders() {
   for (const task of tasks) {
     const link = `/tasks/${task.id}`;
 
-    // Send it only once per due date (a changed due date gets a new reminder). The mark is kept
-    // on the task itself, so deleting the notification does not make it come back.
-    // "UpdatedAt = UpdatedAt" keeps the task's "last changed" time as it was.
     const claimed = await query(
       `UPDATE task SET ReminderSentFor = DueDate, UpdatedAt = UpdatedAt
         WHERE TaskID = ? AND (ReminderSentFor IS NULL OR ReminderSentFor <> DueDate)`,
@@ -180,16 +161,12 @@ async function sendTaskReminders() {
   return sent;
 }
 
-// ---------------------------------------------------------------------
 // Running the checks
-// ---------------------------------------------------------------------
 
 let isRunning = false;
 
-/**
- * Runs both reminder checks once. Never throws (errors are logged), so a database
- * problem can never crash the server. Exported so it can also be run from a test script.
- */
+/* Runs both reminder checks once. Never throws (errors are logged), so a database
+ * problem can never crash the server. Exported so it can also be run from a test script. */
 export async function runReminders() {
   if (isRunning) return; // the previous check is still busy
   isRunning = true;

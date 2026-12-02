@@ -1,10 +1,3 @@
-// StaffDashboard: the dashboard of a supervisor or an examiner.
-// Greeting with what needs attention, four stat cards, the progress of every assigned group,
-// upcoming deadlines & meetings, recent activity in the groups and the latest announcements.
-//
-// Props:
-//   data  object  the Supervisor or Examiner dashboard from GET /api/dashboard
-//   user  object  the logged-in user
 import { Link } from 'react-router-dom';
 import Card from '../common/Card.jsx';
 import StatCard from '../common/StatCard.jsx';

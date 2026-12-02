@@ -1,6 +1,3 @@
-// File rules shared by every upload form. They match the backend upload rules
-// (src/server/middleware/upload.js), so users see a clear message BEFORE uploading.
-
 export const MAX_FILE_MB = 20;
 export const MAX_VIDEO_MB = 200;
 export const MAX_FILES_PER_UPLOAD = 5;
@@ -21,8 +18,6 @@ export function fileExtension(name = '') {
   return dot === -1 ? '' : name.slice(dot + 1).toLowerCase();
 }
 
-// Returns an error message for a file that the backend would reject, or null if it is fine.
-// kind = 'document' (default) or 'video'
 export function checkFile(file, kind = 'document') {
   const isVideo = kind === 'video';
   const allowed = isVideo ? VIDEO_EXTENSIONS : DOCUMENT_EXTENSIONS;
@@ -33,7 +28,7 @@ export function checkFile(file, kind = 'document') {
       ? 'This video type is not allowed (use MP4, WebM or MOV).'
       : 'This file type is not allowed.';
   }
-  // UC5 exceptional flow: an empty file is damaged (the backend refuses it too)
+  // exceptional flow: an empty file is damaged (the backend refuses it too)
   if (file.size === 0) return 'The file is empty or damaged. Please choose it again.';
   if (file.size > maxMb * 1024 * 1024) {
     return `The file is too large (maximum ${maxMb} MB).`;

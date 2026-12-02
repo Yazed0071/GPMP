@@ -1,10 +1,3 @@
-// ResourceFormModal: pop-up form to add or edit a learning resource (FR-17).
-//
-// Props:
-//   open      boolean
-//   onClose   function
-//   resource  object|null   null = new resource, otherwise the one being edited
-//   onSaved   function(savedResource, isNew)
 import { useEffect, useState } from 'react';
 import Modal from '../common/Modal.jsx';
 import FormField from '../common/FormField.jsx';

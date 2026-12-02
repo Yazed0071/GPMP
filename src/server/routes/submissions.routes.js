@@ -1,5 +1,3 @@
-// Routes for /api/submissions: students submit work for a task (UC5); staff review the queue.
-
 import { Router } from 'express';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { uploadFiles } from '../middleware/upload.js';

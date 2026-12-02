@@ -1,15 +1,3 @@
-// PageHeader: the title, short description and main buttons at the top of every page.
-//
-// Props:
-//   title      string|node  page title (required)
-//   subtitle   string|node  optional description under the title
-//   actions    node         optional buttons on the right (e.g. an "Add Task" button)
-//   backTo     string       optional link shown above the title, e.g. "/groups"
-//   backLabel  string       text of that link (default "Back")
-//
-// Example:
-//   <PageHeader title="Tasks & Progress" subtitle="Track your team's work."
-//     actions={<button className="btn btn-primary">Add Task</button>} />
 import { Link } from 'react-router-dom';
 import Icon from './Icon.jsx';
 

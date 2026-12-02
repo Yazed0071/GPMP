@@ -1,5 +1,3 @@
-// API functions for meeting and presentation attendance (FR-15, UC14).
-// Details of every endpoint: docs/api/calendar-attendance-dashboard.md
 import { api } from './client.js';
 
 // Allowed values (they match the database CHECK constraint)

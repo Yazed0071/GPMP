@@ -1,13 +1,3 @@
-// API client: the ONE place that talks to the backend over HTTP.
-// Every page calls these helpers instead of using fetch() directly, so the login token,
-// JSON conversion and error handling work the same way everywhere.
-//
-// Examples:
-//   const tasks = await api.get('/tasks', { groupId: 3 });
-//   const task  = await api.post('/tasks', { title: 'Write chapter 1' });
-//   await api.upload('/files', formData);
-//   await downloadFile('/files/7/download', 'report.pdf');
-
 const TOKEN_KEY = 'gpmp_token';
 const API_BASE = '/api';
 
@@ -64,7 +54,6 @@ const DEFAULT_MESSAGES = {
 };
 const FALLBACK_MESSAGE = 'Something went wrong on the server. Please try again.';
 
-// Builds "/api/tasks?groupId=3". Empty values (undefined, null, '') are skipped.
 function buildUrl(path, params) {
   const cleanPath = path.startsWith('/') ? path : `/${path}`;
   const search = new URLSearchParams();
@@ -93,7 +82,6 @@ async function readError(response) {
   return new ApiError(message, response.status, details);
 }
 
-// Sends one request. `body` can be a plain object (sent as JSON) or FormData (file uploads).
 async function request(method, path, { params, body, asBlob = false } = {}) {
   const headers = {};
   const token = getToken();
@@ -148,7 +136,6 @@ export const api = {
   patch: (path, body) => request('PATCH', path, { body }),
   del: (path) => request('DELETE', path),
 
-  // Sends a FormData object (files + text fields). Use method 'PUT' to replace a file.
   upload: (path, formData, method = 'POST') => request(method, path, { body: formData }),
 
   // Downloads a protected file and returns it as a Blob (e.g. to preview an image or video)
@@ -165,7 +152,6 @@ export async function downloadFile(path, filename) {
   const blob = await response.blob();
   const name = filename || fileNameFromResponse(response) || 'download';
 
-  // Create a temporary link to the file in memory, click it, then clean up
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;

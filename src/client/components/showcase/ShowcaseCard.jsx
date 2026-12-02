@@ -1,8 +1,3 @@
-// ShowcaseCard: one finished project in the showcase grid (UI fig 43, FR-19).
-//
-// Props:
-//   project  object    an item from GET /api/showcase
-//   onOpen   function  called when the user wants the details (title, picture or links)
 import Avatar from '../common/Avatar.jsx';
 import Icon from '../common/Icon.jsx';
 import StatusBadge from '../common/StatusBadge.jsx';

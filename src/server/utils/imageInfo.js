@@ -1,9 +1,3 @@
-// Reads the real type and size of an uploaded image from its first bytes.
-// The file extension and the browser's MIME type can be faked (e.g. an HTML page renamed to
-// .png), so poster uploads are only accepted when the bytes really are a PNG, JPEG or WebP image.
-//
-//   const info = imageInfo(buffer); // -> { type: 'png', mime: 'image/png', width: 1200, height: 1697 } or null
-
 function pngInfo(b) {
   const signature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
   if (b.length < 24 || !signature.every((byte, i) => b[i] === byte)) return null;

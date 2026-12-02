@@ -1,9 +1,4 @@
-/* ==========================================================================
-   Showcase styles (prefix "show-"): the Projects Showcase page (UI fig 43),
-   its detail modal and the student's showcase editor. Uses the tokens from global.css.
-   global.css is loaded first (main.jsx), so this file wins ties. Rules that change
-   a shared class (.hero, .icon-tile, .link-button) also use two class names to be safe.
-   ========================================================================== */
+/* Showcase styles (prefix "show-"): the Projects Showcase page, its detail modal and the student's showcase editor. */
 
 /* ----- Page banner ----- */
 .hero.show-hero {

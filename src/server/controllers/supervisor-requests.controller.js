@@ -118,9 +118,6 @@ export async function approveRequest(req, res) {
   const students = await getGroupUserIds(approved.group.GroupID, { supervisor:false });
   await notify([...students, approved.supervisor.UserID], { type:'System', title:`Supervisor assigned to ${approved.group.GroupName}`, message:`The administrator assigned ${approved.supervisor.Name}.`, link:`/groups/${approved.group.GroupID}` });
   await refreshUserRooms(approved.supervisor.UserID);
-  // An examiner's Staff channel becomes available once a supervisor is assigned.
-  const examiners = await getGroupUserIds(approved.group.GroupID, { students:false, supervisor:false, examiner:true });
-  for (const userId of examiners) await refreshUserRooms(userId);
   res.json({ message:'The supervisor request was approved and the assignment is now final for students.' });
 }
 

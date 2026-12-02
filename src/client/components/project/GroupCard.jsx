@@ -1,11 +1,3 @@
-// GroupCard: one group on the Groups page - project, task progress, supervisor, examiner,
-// latest proposal status and members. Administrators also get Edit and Delete (UC10).
-//
-// Props:
-//   group     object    a group summary from GET /api/groups
-//   isAdmin   boolean   show the Edit and Delete buttons
-//   onEdit    function  (group) => opens the edit form
-//   onDelete  function  async (group) => deletes the group (called after confirming)
 import { Link } from 'react-router-dom';
 import Avatar from '../common/Avatar.jsx';
 import ConfirmButton from '../common/ConfirmButton.jsx';
@@ -13,6 +5,7 @@ import Icon from '../common/Icon.jsx';
 import ProgressBar from '../common/ProgressBar.jsx';
 import StatusBadge from '../common/StatusBadge.jsx';
 import { plural } from '../../utils/format.js';
+import { examinerNames } from '../../utils/examiners.js';
 import { FINISHED_STATUSES } from '../../api/projects.js';
 
 export default function GroupCard({ group, isAdmin = false, onEdit, onDelete }) {
@@ -43,7 +36,7 @@ export default function GroupCard({ group, isAdmin = false, onEdit, onDelete }) 
           <Icon name="supervisor" size={15} /> {group.supervisor?.name || 'No supervisor yet'}
         </span>
         <span>
-          <Icon name="eye" size={15} /> {group.examiner?.name || 'No examiner yet'}
+          <Icon name="eye" size={15} /> {examinerNames(group) || 'No examiners yet'}
         </span>
         {group.latestProposalStatus && (
           <span>

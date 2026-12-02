@@ -28,16 +28,14 @@ const TAG = `smoke-${Date.now()}`; // makes every temporary name unique
 // Seeded ids that never change (see docs/server.md, section 11)
 const ALPHA = 1;
 const GAMMA = 3;
-const LEGACY = 4; // Team Legacy: its project is Archived (FR-8)
+const LEGACY = 4; // Team Legacy: its project is Archived
 const SUPERVISOR2_ID = 2; // SupervisorID of supervisor2 (available)
 const SUPERVISOR3_ID = 3; // SupervisorID of supervisor3 (not available)
 const EXAMINER2_ID = 2; // ExaminerID of examiner2
 const PAST_ALPHA_MEETING = 8; // a past Team Alpha meeting with attendance
 const FUTURE_ALPHA_MEETING = 9; // a Team Alpha meeting in 2 days
 
-// ---------------------------------------------------------------------------
 // Small helpers: results, HTTP requests, dates
-// ---------------------------------------------------------------------------
 
 let passed = 0;
 let failed = 0;
@@ -67,10 +65,6 @@ function skip(name, reason) {
   console.log(`  SKIP  ${name} (${reason})`);
 }
 
-/**
- * Sends one request to the API and returns { status, data, text, headers }.
- * body: a plain object (sent as JSON) or a FormData (file upload).
- */
 async function api(method, path, { token, body } = {}) {
   const headers = {};
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -120,9 +114,7 @@ function isoInDays(n, hourUtc = 9) {
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// ---------------------------------------------------------------------------
 // Shared state between the steps
-// ---------------------------------------------------------------------------
 
 const tokens = {}; // demo account name -> login token
 const me = {}; // demo account name -> the logged-in user object
@@ -153,9 +145,7 @@ const temp = {
   groupId: null,
 };
 
-// ---------------------------------------------------------------------------
 // The steps
-// ---------------------------------------------------------------------------
 
 async function stepHealth() {
   const health = await get('/health');
@@ -219,7 +209,7 @@ async function stepGroups() {
 }
 
 async function stepUsersAndTempGroup() {
-  // Create the temporary student (FR-2 user management)
+
   const created = await post('/users', tokens.admin, {
     name: 'Smoke Test Student',
     email: temp.email,
@@ -246,7 +236,7 @@ async function stepUsersAndTempGroup() {
   temp.token = login.data?.token;
   temp.studentId = login.data?.user?.studentId;
 
-  // Admin creates a temporary group with this student (UC10)
+  // Admin creates a temporary group with this student
   const groupName = `Smoke Group ${TAG}`;
   const group = await post('/groups', tokens.admin, { name: groupName, supervisorId: null, examinerId: null, studentIds: [temp.studentId] });
   checkStatus('admin creates a temporary group', group, 201);
@@ -266,7 +256,7 @@ async function stepUsersAndTempGroup() {
 async function stepTeamGammaFlow() {
   const s8 = tokens.student8;
 
-  // UC11: request a supervisor and wait for administrator approval
+  // request a supervisor and wait for administrator approval
   const admin = tokens.admin;
   const allocation = await get('/supervisors/allocation', admin);
   const { semesterName } = allocation.data;
@@ -286,7 +276,6 @@ async function stepTeamGammaFlow() {
   const choice = await get('/supervisors/my-choice', s8);
   check('my-choice shows the approved supervisor', choice.data?.supervisorId === SUPERVISOR2_ID);
 
-  // FR-3/FR-4: create the project
   const project = await post('/projects', s8, {
     title: 'Smart Parking Finder',
     description: 'An app that shows free parking spaces on campus in real time.',
@@ -295,13 +284,13 @@ async function stepTeamGammaFlow() {
   check('student8 creates the Team Gamma project', project.status === 201 && project.data?.status === 'Proposed', `status ${project.status} ${JSON.stringify(project.data)?.slice(0, 150)}`);
   const projectId = project.data?.id;
 
-  // FR-6: submit the proposal
+  // submit the proposal
   const proposal = await post('/proposals', s8, { projectId, comments: 'Please review our proposal.' });
   check('student8 submits the proposal (Pending Supervisor)', proposal.status === 201 && proposal.data?.status === 'Pending Supervisor', `status ${proposal.status}`);
   const proposalId = proposal.data?.id;
   checkStatus('a second open proposal -> 409', await post('/proposals', s8, { projectId }), 409);
 
-  // UC16: the supervisor reviews
+  // the supervisor reviews
   const noFeedback = await patch(`/proposals/${proposalId}/review`, tokens.supervisor2, { decision: 'reject', feedback: '' });
   check('rejecting without feedback -> 400 "Please enter your feedback"', noFeedback.status === 400 && /Please enter your feedback/.test(noFeedback.data?.error?.message || ''), noFeedback.data?.error?.message);
   const approveEmpty = await patch(`/proposals/${proposalId}/review`, tokens.supervisor2, { decision: 'approve', feedback: '  ' });
@@ -313,12 +302,12 @@ async function stepTeamGammaFlow() {
   const adminNotes = await get('/notifications', tokens.admin);
   check('the admin is asked to assign an examiner', (adminNotes.data || []).some((n) => n.title === 'Team Gamma needs an examiner'));
 
-  // The admin assigns an examiner (UC10 edit)
+  // The admin assigns an examiner
   checkStatus('examiner2 cannot see the proposal before being assigned -> 403', await get(`/proposals/${proposalId}`, tokens.examiner2), 403);
   const assign = await put(`/groups/${GAMMA}`, tokens.admin, { examinerId: EXAMINER2_ID });
   check('admin assigns examiner2 to Team Gamma', assign.status === 200 && assign.data?.examiner?.id === EXAMINER2_ID, JSON.stringify(assign.data?.examiner));
 
-  // UC17 / FR-7: the examiner approves
+  // the examiner approves
   const approved2 = await patch(`/proposals/${proposalId}/review`, tokens.examiner2, { decision: 'approve', feedback: 'Approved. Focus on the sensor data.' });
   check('examiner2 approves -> Approved', approved2.status === 200 && approved2.data?.status === 'Approved', `status ${approved2.status} ${approved2.data?.status}`);
 
@@ -333,7 +322,7 @@ async function stepTeamGammaFlow() {
 }
 
 // The administrator rejects a proposal at the supervisor stage: the supervisor may not rewrite
-// the admin's reason, and the timeline shows the administrator as the reviewer (UC16, FR-6)
+// the admin's reason, and the timeline shows the administrator as the reviewer
 async function stepFeedbackOwnership() {
   checkStatus('the administrator assigns supervisor2 to the temporary group',
     await put(`/groups/${temp.groupId}`, tokens.admin, { supervisorId: SUPERVISOR2_ID }), 200);
@@ -355,7 +344,7 @@ async function stepFeedbackOwnership() {
   check("the admin's reason is unchanged", after.data?.supervisorFeedback === 'ADMIN: the scope is too small.');
 }
 
-// FR-5: a deactivated supervisor is not "available" and cannot be given a group
+// a deactivated supervisor is not "available" and cannot be given a group
 async function stepDeactivatedSupervisor() {
   const available = async () => (await get('/dashboard', tokens.admin)).data?.stats?.availableSupervisors;
   const before = await available();
@@ -406,7 +395,7 @@ async function stepTasksSubmissionsFeedback() {
   const reviewBefore = await toReview();
   checkStatus('student1 moves the task to In Progress', await patch(`/tasks/${taskId}/status`, stu, { status: 'In Progress' }), 200);
 
-  // UC5: submit work with a file
+  // submit work with a file
   const file = textFile('smoke-submission.txt', `Submission from the smoke test ${TAG}`);
   const form = new FormData();
   form.append('taskId', String(taskId));
@@ -436,7 +425,7 @@ async function stepTasksSubmissionsFeedback() {
   const download = await get(`/files/${fileId}/download`, sup);
   check('the supervisor downloads the submitted file', download.status === 200 && download.text === file.content);
 
-  // UC13: structured feedback
+  // structured feedback
   const noComments = await post('/feedback', sup, { submissionId, decision: 'Approved', comments: '' });
   checkStatus('feedback without comments -> 400', noComments, 400);
   checkStatus('a student cannot give feedback -> 403', await post('/feedback', stu, { submissionId, decision: 'Approved', comments: 'x' }), 403);
@@ -541,7 +530,7 @@ async function stepEvents() {
   check('the calendar also lists task due dates', items.some((item) => item.source === 'task' && String(item.id).startsWith('task-')));
   check('the calendar also lists shared academic dates', items.some((item) => item.isShared));
 
-  // UC9: a supervisor is warned about a clash with a meeting of their OTHER group
+  // a supervisor is warned about a clash with a meeting of their OTHER group
   const clash = await get(`/events/conflicts?eventDate=${encodeURIComponent(start)}&groupId=${LEGACY}`, sup);
   check(
     'supervisor1 is warned about a clash on another group\'s calendar',
@@ -557,7 +546,7 @@ async function stepEvents() {
   checkStatus('student1 schedules a meeting', later, 201);
   checkStatus('student1 deletes it before it starts', await del(`/events/${later.data?.id}`, tokens.student1), 200);
 
-  // Once a meeting has started, its attendance belongs to the supervisor (FR-15)
+  // Once a meeting has started, its attendance belongs to the supervisor
   const started = await post('/events', tokens.student1, {
     title: `Smoke started meeting ${TAG}`,
     type: 'Meeting',
@@ -580,7 +569,7 @@ async function stepEvents() {
   cleanup.pop();
 }
 
-// FR-8: an archived project (Team Legacy) is read-only for everyone except the administrator
+// an archived project (Team Legacy) is read-only for everyone except the administrator
 async function stepArchivedProject() {
   const form = new FormData();
   form.append('groupId', String(LEGACY));
@@ -639,7 +628,6 @@ async function stepAttendance() {
   cleanup.pop();
 }
 
-// Loads socket.io-client from node_modules (null if it is not installed)
 async function loadSocketClient() {
   try {
     const projectRequire = createRequire(new URL('../package.json', import.meta.url));
@@ -672,9 +660,10 @@ async function stepChat() {
   });
 
   const channels = await get('/chat/channels', stu);
-  check('student1 has the Team Alpha group chat', channels.status === 200 && channels.data.length === 1 && channels.data[0].channel === 'Group');
+  check('student1 has both Team Alpha chats', channels.status === 200 && channels.data.length === 2 &&
+    ['Group', 'Students'].every((channel) => channels.data.some((entry) => entry.groupId === ALPHA && entry.channel === channel)));
 
-  // Live chat check (FR-9) with two real socket connections
+  // Live chat check with two real socket connections
   const io = await loadSocketClient();
   let student2Socket = null;
   let student4Socket = null;
@@ -717,14 +706,15 @@ async function stepChat() {
   check('opening the channel marks it read', alphaGroup?.unreadCount === 0);
 
   checkStatus('an empty message -> 400', await post('/chat/messages', stu, { groupId: ALPHA, channel: 'Group', text: '   ' }), 400);
-  checkStatus('a student cannot read the Staff channel -> 403', await get(`/chat/messages?groupId=${ALPHA}&channel=Staff`, stu), 403);
+  checkStatus('the retired Staff channel cannot be read -> 403', await get(`/chat/messages?groupId=${ALPHA}&channel=Staff`, stu), 403);
   checkStatus('an examiner cannot read the Group channel -> 403', await get(`/chat/messages?groupId=${ALPHA}&channel=Group`, tokens.examiner1), 403);
   checkStatus('a student of another group cannot read it -> 403', await get(`/chat/messages?groupId=${ALPHA}&channel=Group`, tokens.student4), 403);
   checkStatus('an administrator has no chat access -> 403', await get(`/chat/messages?groupId=${ALPHA}&channel=Group`, tokens.admin), 403);
 
-  const staff = await post('/chat/messages', tokens.examiner1, { groupId: ALPHA, channel: 'Staff', text: `Staff note ${TAG}` });
-  checkStatus('examiner1 writes in the Supervisor & Examiner channel', staff, 201);
-  if (staff.data?.id) await del(`/chat/messages/${staff.data.id}`, tokens.examiner1);
+  const examinerChats = await get('/chat/channels', tokens.examiner1);
+  check('examiner1 has no chat channels', examinerChats.status === 200 && examinerChats.data.length === 0);
+  checkStatus('the retired Staff channel rejects new messages',
+    await post('/chat/messages', tokens.examiner1, { groupId: ALPHA, channel: 'Staff', text: `Staff note ${TAG}` }), 403);
 
   const removed = await del(`/chat/messages/${sent.data?.id}`, stu);
   checkStatus('student1 deletes their own message', removed, 200);
@@ -994,7 +984,7 @@ async function stepPasswordReset() {
 }
 
 async function stepLockout() {
-  // UC1: 5 wrong passwords in a row lock the account for 15 minutes
+  // 5 wrong passwords in a row lock the account for 15 minutes
   let last = null;
   for (let attempt = 1; attempt <= 5; attempt += 1) {
     last = await post('/auth/login', null, { email: temp.email, password: `Wrong${attempt}pass` });
@@ -1029,10 +1019,6 @@ async function stepDeactivate() {
   const login = await post('/auth/login', null, { email: temp.email, password: temp.password });
   checkStatus('a deactivated account cannot sign in (403)', login, 403);
 }
-
-// ---------------------------------------------------------------------------
-// Run everything
-// ---------------------------------------------------------------------------
 
 const steps = [
   ['Health', stepHealth],

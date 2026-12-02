@@ -1,11 +1,3 @@
-// ChatSummaryPanel: the "Catch me up" summary shown above the messages of a channel.
-// It lists the gist, decisions, action items and open questions of the unread (or recent)
-// messages. The summary is made on request only and is never stored.
-//
-// Props:
-//   state    object    { loading, data, error } of the summary request
-//   onClose  function  hides the panel
-//   onRetry  function  asks for the summary again
 import Icon from '../common/Icon.jsx';
 import AiNote from '../common/AiNote.jsx';
 
@@ -72,7 +64,7 @@ export default function ChatSummaryPanel({ state, onClose, onRetry }) {
               render={(item) => (
                 <>
                   {item.task}
-                  {item.owner && <span className="chat-summary-owner"> — {item.owner}</span>}
+                  {item.owner && <span className="chat-summary-owner"> - {item.owner}</span>}
                 </>
               )}
             />

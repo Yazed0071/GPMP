@@ -1,6 +1,4 @@
-// Builds the Express application: security headers, CORS, JSON parsing,
-// every /api router, the JSON 404 and the error handler.
-// In production it also serves the built React app (dist/).
+// Builds the Express application: security headers, CORS, JSON parsing, every /api router, the JSON 404 and the error handler.
 
 import fs from 'node:fs';
 import path from 'node:path';

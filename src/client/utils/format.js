@@ -1,9 +1,5 @@
-// Formatting helpers for dates, times, file sizes and names, so every page shows them the same way.
-// The backend sends DATETIME values as ISO strings in UTC ("2026-05-10T09:00:00.000Z") and
-// DATE values as "YYYY-MM-DD". These helpers show them in the user's local time.
-
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
-const EMPTY = '—';
+const EMPTY = '-';
 
 // Turns an ISO string, a "YYYY-MM-DD" string or a Date into a Date object (or null).
 // "YYYY-MM-DD" is read as a LOCAL date, so "2026-05-22" never shows as May 21.
@@ -134,7 +130,6 @@ export function daysUntil(value) {
   return Math.round((target - today) / 86400000);
 }
 
-// true when the date has passed. A "YYYY-MM-DD" due date is overdue only after that day ends.
 export function isOverdue(value) {
   if (!value) return false;
   if (typeof value === 'string' && DATE_ONLY.test(value)) return value < todayISO();

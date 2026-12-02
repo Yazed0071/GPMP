@@ -1,7 +1,3 @@
-// DashboardPage: the first page after signing in (UI fig 47).
-// One request (GET /api/dashboard) returns everything for the user's role, and the matching
-// component draws it: students, supervisors/examiners and administrators each get their own view.
-// The page refreshes quietly when a new notification arrives, so the counts stay current.
 import Loading from '../components/common/Loading.jsx';
 import ErrorMessage from '../components/common/ErrorMessage.jsx';
 import StudentDashboard from '../components/dashboard/StudentDashboard.jsx';

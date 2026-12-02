@@ -1,5 +1,3 @@
-// Routes for /api/files: list, upload, download and delete group documents (FR-16, UC4).
-
 import { Router } from 'express';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { uploadFile } from '../middleware/upload.js';

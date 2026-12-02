@@ -1,6 +1,3 @@
-// LandingPage: the public home page (UI fig 42). It introduces GPMP with the logo, a short
-// pitch and two main options: "Sign in" (or "Go to dashboard" when already signed in) and
-// "Learn more", which scrolls down to the features.
 import { Link } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { getPosters } from '../api/posters.js';
@@ -70,7 +67,7 @@ const FEATURES = [
     icon: 'chat',
     color: 'blue',
     title: 'Group chat',
-    text: 'Talk with your team and supervisor in real time, plus a private supervisor–examiner channel.',
+    text: 'Talk with your supervisor in the group chat or with your team in the private students-only channel.',
   },
   {
     icon: 'calendar',
@@ -140,8 +137,8 @@ const STEPS = [
 // Example progress in the decorative dashboard preview
 const PREVIEW_ROWS = [
   { label: 'Proposal approved', value: 100 },
-  { label: 'Chapter 2 — Literature Review', value: 100 },
-  { label: 'Chapter 3 — System Design', value: 52 },
+  { label: 'Chapter 2 - Literature Review', value: 100 },
+  { label: 'Chapter 3 - System Design', value: 52 },
   { label: 'Overall project progress', value: 67 },
 ];
 
@@ -213,7 +210,7 @@ export default function LandingPage() {
               </h1>
               <p className="auth-hero-lead">
                 One platform for students, supervisors, examiners and administrators. Communication,
-                scheduling, document management and progress tracking — all in one organized space.
+                scheduling, document management and progress tracking - all in one organized space.
               </p>
               <div className="auth-hero-actions">
                 {mainAction}
@@ -290,7 +287,7 @@ export default function LandingPage() {
               <h2 id="features-title">Everything your graduation project needs</h2>
               <p>
                 From the first proposal to the final presentation, GPMP keeps your team, your
-                supervisor and your examiner on the same page.
+                supervisor and your examiners on the same page.
               </p>
             </div>
             <div className="auth-features">
@@ -342,7 +339,7 @@ export default function LandingPage() {
         <div className="auth-container auth-landing-footer-inner">
           <span className="auth-landing-footer-brand">
             <img src={asset('logo.jpeg')} alt="" />
-            GPMP — Graduation Project Management Platform
+            GPMP - Graduation Project Management Platform
           </span>
           <span>Al-Yamamah University · {academicYear()}</span>
         </div>

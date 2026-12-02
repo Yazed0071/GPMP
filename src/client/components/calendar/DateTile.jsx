@@ -1,10 +1,3 @@
-// DateTile: a small square that shows a date as "OCT / 3" (upcoming lists, attendance sessions).
-//
-// Props:
-//   date   string|Date  an ISO date-time or a 'YYYY-MM-DD' date
-//   color  string       teal (default), blue, green, amber, red, purple, gray
-//
-// The tile is decorative (aria-hidden): always write the date as text next to it too.
 import { toDate } from '../../utils/format.js';
 import '../../styles/calendar.css';
 

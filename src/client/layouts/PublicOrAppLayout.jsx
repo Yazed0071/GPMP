@@ -1,6 +1,3 @@
-// PublicOrAppLayout: the frame of pages that everyone may open, such as the Posters page.
-// Signed-in users see the page inside the normal app frame (sidebar + top bar), so it feels
-// like any other page. Visitors see a light public frame with the GPMP logo and a Sign in button.
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { useEffect } from 'react';
 import MainLayout from './MainLayout.jsx';
@@ -49,7 +46,7 @@ function PublicLayout() {
         <div className="auth-container auth-landing-footer-inner">
           <span className="auth-landing-footer-brand">
             <img src={asset('logo.jpeg')} alt="" />
-            GPMP — Graduation Project Management Platform
+            GPMP - Graduation Project Management Platform
           </span>
           <span>Al-Yamamah University</span>
         </div>

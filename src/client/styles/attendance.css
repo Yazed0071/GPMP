@@ -1,7 +1,5 @@
-/* ==========================================================================
-   Attendance (FR-15, UC14) - every class starts with "att-".
-   Used by AttendancePage and the components in components/attendance/.
-   ========================================================================== */
+/* Attendance - every class starts with "att-".
+Used by AttendancePage and the components in components/attendance/. */
 
 /* ----- Toolbar: group picker + tabs ----- */
 .att-toolbar {

@@ -1,7 +1,3 @@
-// Creates in-app notifications (FR-20).
-// One call = one notification row per user + a live 'notification:new' socket event,
-// so the bell in the navbar updates without refreshing the page.
-
 import { query } from '../config/db.js';
 import { emitToUser } from '../socket.js';
 
@@ -24,16 +20,14 @@ function limit(text, max) {
   return value.length > max ? `${value.slice(0, max - 1)}…` : value;
 }
 
-/**
- * Notifies one or more users.
- *   userIds: a UserID or an array of UserIDs (duplicates and empty values are ignored)
- *   type:    one of NOTIFICATION_TYPES
- *   title:   short text shown in bold (max 200 characters)
- *   message: optional longer text (max 500 characters)
- *   link:    optional page to open when clicked, e.g. '/tasks/4'
+/* Notifies one or more users.
+ * userIds: a UserID or an array of UserIDs (duplicates and empty values are ignored)
+ * type:    one of NOTIFICATION_TYPES
+ * title:   short text shown in bold (max 200 characters)
+ * message: optional longer text (max 500 characters)
+ * link:    optional page to open when clicked, e.g. '/tasks/4'
  * It NEVER throws: errors are logged, so the main action still succeeds.
- * Returns the created notifications (API shape).
- */
+ * Returns the created notifications (API shape). */
 export async function notify(userIds, { type, title, message = null, link = null } = {}) {
   try {
     const list = Array.isArray(userIds) ? userIds : [userIds];

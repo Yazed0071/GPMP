@@ -1,23 +1,3 @@
-// FileDrop: a drag-and-drop area (with a "browse" button) for choosing files to upload.
-// It checks the file type and size first (same rules as the backend) and shows a clear
-// message for files that are not allowed. The page keeps the chosen files in its state.
-//
-// Props:
-//   onFiles   function  called with an array of valid File objects (required)
-//   files     File[]    the files the page has chosen so far (shown as a list)
-//   onRemove  function  optional; called with the index of a file to remove from the list
-//   multiple  boolean   allow several files (up to 5) - default false
-//   kind      string    "document" (default) or "video" (MP4/WebM/MOV up to 200 MB)
-//   id        string    id of the hidden file input (default "file-input")
-//   label     string    label text (default "Attach file")
-//   hint      string    help text (a default text lists the allowed types)
-//   disabled  boolean
-//
-// Example:
-//   const [files, setFiles] = useState([]);
-//   <FileDrop multiple files={files} onFiles={(f) => setFiles([...files, ...f])}
-//             onRemove={(i) => setFiles(files.filter((_, n) => n !== i))} />
-//   // then: const form = new FormData(); files.forEach((f) => form.append('files', f));
 import { useRef, useState } from 'react';
 import Icon from './Icon.jsx';
 import { formatFileSize } from '../../utils/format.js';
@@ -48,8 +28,8 @@ export default function FileDrop({
 
   const isVideo = kind === 'video';
   const defaultHint = isVideo
-    ? `MP4, WebM or MOV — up to ${MAX_VIDEO_MB} MB`
-    : `PDF, Word, PowerPoint, Excel, text, images or ZIP — up to ${MAX_FILE_MB} MB each`;
+    ? `MP4, WebM or MOV - up to ${MAX_VIDEO_MB} MB`
+    : `PDF, Word, PowerPoint, Excel, text, images or ZIP - up to ${MAX_FILE_MB} MB each`;
 
   function handleFiles(fileList) {
     const chosen = Array.from(fileList || []);

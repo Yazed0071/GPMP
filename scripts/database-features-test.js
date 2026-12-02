@@ -41,17 +41,26 @@ try {
   await sql(`CREATE DATABASE \`${database}\``);
   await sql(`USE \`${database}\``);
   const schema = await fs.readFile(new URL('../database/schema.sql', import.meta.url), 'utf8');
-  // Start with a legacy installation and the old notification queue, without its suppression trigger.
+  // Start with the legacy schema before the newer migrations.
   const legacy = schema
-    .replace(/CREATE TABLE (?:IF NOT EXISTS )?(?:draft_file|draft|notification_email_delivery|supervisor_allocation|supervisor_request|chat_attachment) \([\s\S]*?;\r?\n/g, '')
+    .replace(/CREATE TABLE (?:IF NOT EXISTS )?(?:app_owner|draft_file|draft|notification_email_delivery|supervisor_allocation|supervisor_request|chat_attachment|group_examiner|proposal_examiner_review) \([\s\S]*?;\r?\n/g, '')
     .replace(/INSERT IGNORE INTO supervisor_allocation [\s\S]*?;\r?\n/g, '')
     .replace(/^  EditedAt\s+DATETIME\(3\) NULL,\r?\n/m, '')
+    .replace(/^  IsGroupPrivate\s+[^\r\n]*\r?\n/m, '')
+    .replace(/(CHECK \(MsgType IN \('Group', 'Staff'), 'Students'/, '$1')
+    .replace(/^DROP TRIGGER IF EXISTS protect_owner_account;\r?\nCREATE TRIGGER protect_owner_account[\s\S]*?^END;\r?\n/m, '')
     .replace(/(?:DROP TRIGGER IF EXISTS|CREATE TRIGGER) suppress_notification_emails[\s\S]*?;\r?\n/g, '')
     .replace(/UPDATE notification_email_delivery SET[\s\S]*?;\r?\n/g, '');
   await sql(legacy);
   ({ pool } = await import('../src/server/config/db.js'));
   const { seed } = await import('../database/seed.js');
-  await seed(pool);
+  await seed(pool, { legacy: true });
+  const { insertId: studentEventId } = await sql(`INSERT INTO important_date (CalendarID, CreatedByUserID, Title, EventDate)
+    SELECT c.CalendarID, s.UserID, 'Legacy student event', CURRENT_TIMESTAMP
+    FROM calendar c JOIN student s ON s.GroupID = c.GroupID LIMIT 1`);
+  const { insertId: orphanEventId } = await sql(`INSERT INTO important_date (CalendarID, Title, EventDate)
+    SELECT CalendarID, 'Legacy event with deleted creator', CURRENT_TIMESTAMP
+    FROM calendar WHERE GroupID IS NOT NULL LIMIT 1`);
   await sql(await fs.readFile(new URL('../database/migrations/003_email_delivery.sql', import.meta.url), 'utf8'));
   const [{ UserID: recipient }] = await sql('SELECT MIN(UserID) AS UserID FROM `user`');
   const insertQueue = (status, claim = null) => sql(
@@ -66,7 +75,15 @@ try {
 
   const before = await sql('SELECT UserID, Name, Email, Password FROM `user` ORDER BY UserID');
   const assignments = () => sql('SELECT GroupID, SupervisorID FROM project_group ORDER BY GroupID');
-  const chatHistory = () => sql('SELECT ChatID, GroupID, MsgDate, MessageText FROM chat_message ORDER BY ChatID');
+  const legacyExaminers = await sql('SELECT GroupID, ExaminerID FROM project_group WHERE ExaminerID IS NOT NULL ORDER BY GroupID');
+  const examinerAssignments = () => sql('SELECT GroupID, ExaminerID FROM group_examiner ORDER BY GroupID');
+  const examinerReviews = () => sql(`SELECT ProposalID, ExaminerID, Decision, Feedback, ReviewedAt, ReviewerUserID
+    FROM proposal_examiner_review ORDER BY ProposalID, ExaminerID`);
+  const legacyReviews = await sql(`SELECT pr.ProposalID, e.ExaminerID, 'approve' AS Decision,
+    pr.ExaminerFeedback AS Feedback, pr.ExaminerReviewedAt AS ReviewedAt, pr.ExaminerReviewedByUserID AS ReviewerUserID
+    FROM proposal pr JOIN examiner e ON e.UserID = pr.ExaminerReviewedByUserID
+    WHERE pr.Status = 'Approved' ORDER BY pr.ProposalID, e.ExaminerID`);
+  const chatHistory = () => sql('SELECT ChatID, GroupID, MsgType, MsgDate, MessageText FROM chat_message ORDER BY ChatID');
   const assignmentsBefore = await assignments();
   const chatBefore = await chatHistory();
   assert(assignmentsBefore.some((group) => group.SupervisorID !== null));
@@ -74,7 +91,30 @@ try {
   const settings = () => sql('SELECT SemesterName, RequestsOpen FROM supervisor_allocation WHERE AllocationID = 1');
   const queue = () => sql(`SELECT Status, NextAttemptAt, ClaimToken, ClaimExpiresAt
     FROM notification_email_delivery ORDER BY EmailDeliveryID`);
+  const owners = () => sql('SELECT OwnerID, UserID FROM app_owner');
+  const studentEventPrivacy = () => sql('SELECT IsGroupPrivate FROM important_date WHERE DeadlineID = ?', [studentEventId]);
+  const addStudentsChat = () => sql(
+    "INSERT INTO chat_message (GroupID, MsgType, MessageText) VALUES (?, 'Students', 'Migration test')",
+    [chatBefore[0].GroupID]
+  );
+  await assert.rejects(addStudentsChat(), /chk_chat_type/);
   await child('database/migrate.js');
+  assert(legacyReviews.length > 0);
+  assert.deepEqual(await examinerAssignments(), legacyExaminers);
+  assert.deepEqual(await examinerReviews(), legacyReviews);
+  await sql('UPDATE proposal_examiner_review SET Feedback = ? WHERE ProposalID = ? AND ExaminerID = ?',
+    ['Saved individual feedback edit', legacyReviews[0].ProposalID, legacyReviews[0].ExaminerID]);
+  const editedReviews = await examinerReviews();
+  assert.deepEqual(await studentEventPrivacy(), [{ IsGroupPrivate: 1 }]);
+  assert.deepEqual(await sql('SELECT IsGroupPrivate FROM important_date WHERE DeadlineID = ?', [orphanEventId]), [{ IsGroupPrivate: 1 }]);
+  await sql('DELETE FROM important_date WHERE DeadlineID = ?', [orphanEventId]);
+  assert.equal((await sql('SELECT COUNT(*) AS n FROM important_date WHERE IsGroupPrivate = 0'))[0].n > 0, true);
+  assert.deepEqual(await owners(), []);
+  const [{ UserID: ownerUserId }] = await sql("SELECT UserID FROM `user` WHERE Role = 'Administrator' AND IsActive = 1");
+  await sql('INSERT INTO app_owner (OwnerID, UserID) VALUES (1, ?)', [ownerUserId]);
+  assert.deepEqual(await chatHistory(), chatBefore);
+  const { insertId: studentsChatId } = await addStudentsChat();
+  const migratedChat = await chatHistory();
   assert.deepEqual(await settings(), [{ SemesterName: 'Current semester', RequestsOpen: 0 }]);
   const suppressed = { Status: 'preview', NextAttemptAt: null, ClaimToken: null, ClaimExpiresAt: null };
   const oldQueue = await queue();
@@ -85,20 +125,36 @@ try {
   await sql("UPDATE supervisor_allocation SET SemesterName = 'Custom closed semester' WHERE AllocationID = 1");
   const savedQueue = await queue();
   await child('database/migrate.js');
+  assert.deepEqual(await examinerAssignments(), legacyExaminers);
+  assert.deepEqual(await examinerReviews(), editedReviews);
+  assert.deepEqual(await sql("SELECT ProposalID FROM proposal WHERE Status = 'Approved' ORDER BY ProposalID"),
+    legacyReviews.map(({ ProposalID }) => ({ ProposalID })));
+  assert.deepEqual(await studentEventPrivacy(), [{ IsGroupPrivate: 1 }]);
+  await sql('DELETE FROM important_date WHERE DeadlineID = ?', [studentEventId]);
   assert.deepEqual(await sql('SELECT UserID, Name, Email, Password FROM `user` ORDER BY UserID'), before);
   assert.deepEqual(await assignments(), assignmentsBefore);
-  assert.deepEqual(await chatHistory(), chatBefore);
+  assert.deepEqual(await chatHistory(), migratedChat);
+  await sql('DELETE FROM chat_message WHERE ChatID = ?', [studentsChatId]);
+  assert.deepEqual(await owners(), [{ OwnerID: 1, UserID: ownerUserId }]);
+  await assert.rejects(sql('UPDATE `user` SET IsActive = 0 WHERE UserID = ?', [ownerUserId]), { sqlState: '45000' });
+  await assert.rejects(sql("UPDATE `user` SET Role = 'Student' WHERE UserID = ?", [ownerUserId]), { sqlState: '45000' });
+  await assert.rejects(sql('DELETE FROM `user` WHERE UserID = ?', [ownerUserId]), { code: 'ER_ROW_IS_REFERENCED_2' });
   assert.deepEqual(await settings(), [{ SemesterName: 'Custom closed semester', RequestsOpen: 0 }]);
   assert.deepEqual(await queue(), savedQueue);
   passed('Repeated migrations preserve existing users and password hashes');
-  passed('Supervisor assignments, the closed request window and existing chat history survive upgrade');
+  passed('Supervisor assignments, the closed request window and all chat channels survive upgrade');
+  passed('Examiner assignments and past approvals are backfilled once and individual feedback edits survive reruns');
+  passed('Repeated migrations preserve the owner assignment and database guards');
+  passed('Calendar privacy is backfilled for legacy student group events and survives rerunning migrations');
   passed('Legacy pending and sending emails are suppressed and the trigger blocks new legacy queue entries');
 
   await sql(`CREATE DATABASE \`${freshDatabase}\``);
   await sql(`USE \`${freshDatabase}\``);
   await sql(schema);
   const tables = (await sql('SHOW TABLES')).map((row) => Object.values(row)[0]);
-  assert.equal(tables.length, 26);
+  const upgradedTables = (await sql(`SHOW TABLES FROM \`${database}\``)).map((row) => Object.values(row)[0]);
+  assert.equal(tables.length, 29);
+  assert.deepEqual(upgradedTables.sort(), tables.slice().sort());
   for (const table of tables) {
     const fresh = (await sql(`SHOW CREATE TABLE \`${table}\``))[0]['Create Table'];
     const upgraded = (await sql(`SHOW CREATE TABLE \`${database}\`.\`${table}\``))[0]['Create Table'];
@@ -107,9 +163,9 @@ try {
   const readTriggers = async () => (await sql('SHOW TRIGGERS')).map((row) => ({
     name: row.Trigger, event: row.Event, table: row.Table, timing: row.Timing,
     statement: row.Statement.replace(/\r\n/g, '\n'),
-  }));
+  })).sort((first, second) => first.name.localeCompare(second.name));
   const freshTriggers = await readTriggers();
-  assert.deepEqual(freshTriggers.map((row) => row.name), ['suppress_notification_emails']);
+  assert.deepEqual(freshTriggers.map((row) => row.name), ['protect_owner_account', 'suppress_notification_emails']);
   await sql(`USE \`${database}\``);
   assert.deepEqual(await readTriggers(), freshTriggers);
   passed(`Fresh and migrated schemas match for all ${tables.length} tables and their triggers`);

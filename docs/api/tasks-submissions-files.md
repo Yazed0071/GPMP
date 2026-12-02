@@ -69,7 +69,7 @@ editable. To correct an archived project, the administrator can also set its sta
 
 ---
 
-## 3. Tasks — `/api/tasks`
+## 3. Tasks - `/api/tasks`
 
 ### Task object
 
@@ -89,7 +89,7 @@ editable. To correct an archived project, the administrator can also set its sta
 - `status`: `To Do` | `In Progress` | `Submitted` | `Completed`.
 - `assignedTo` is `null` for a whole-team task; `createdBy` is `null` if the creator was deleted.
 - `isOverdue` = the due date has passed **and** the status is still To Do / In Progress
-  ("today" is the date in the university time zone, `APP_TIME_ZONE`, default Asia/Riyadh — the same rule as the calendar and reminders).
+  ("today" is the date in the university time zone, `APP_TIME_ZONE`, default Asia/Riyadh - the same rule as the calendar and reminders).
 
 | Method and URL | Who | Body / query | Result |
 | --- | --- | --- | --- |
@@ -153,7 +153,7 @@ Side effects:
 
 ---
 
-## 4. Submissions — `/api/submissions` (UC5)
+## 4. Submissions - `/api/submissions` (UC5)
 
 ### Submission object
 
@@ -203,13 +203,13 @@ See [draft endpoints and publication](drafts.md).
 
 ---
 
-## 5. Feedback — `/api/feedback` (FR-11, UC13)
+## 5. Feedback - `/api/feedback` (FR-11, UC13)
 
 ### Feedback object
 
 ```json
 {
-  "id": 1, "submissionId": 1, "taskId": 3, "taskTitle": "Chapter 1 — Introduction & Problem Statement",
+  "id": 1, "submissionId": 1, "taskId": 3, "taskTitle": "Chapter 1 - Introduction & Problem Statement",
   "groupId": 1, "groupName": "Team Alpha",
   "decision": "Approved", "strengths": "Clear problem statement", "improvements": "Add references",
   "comments": "Good work. Approved ...",
@@ -244,7 +244,7 @@ Side effects:
 
 ---
 
-## 6. Files and documents — `/api/files` (FR-16, UC4)
+## 6. Files and documents - `/api/files` (FR-16, UC4)
 
 ### File object
 

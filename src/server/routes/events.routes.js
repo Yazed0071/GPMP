@@ -1,4 +1,4 @@
-// Routes for /api/events: calendar events and deadlines (FR-13, UC9).
+// Routes for /api/events: calendar events and deadlines.
 // The detailed permission rules (who may add, change or delete which event) are in the controller.
 
 import { Router } from 'express';

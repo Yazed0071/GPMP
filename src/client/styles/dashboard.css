@@ -1,7 +1,5 @@
-/* ==========================================================================
-   Dashboard (UI fig 47) - every class starts with "dash-".
-   Used by DashboardPage and the components in components/dashboard/.
-   ========================================================================== */
+/* Dashboard - every class starts with "dash-".
+Used by DashboardPage and the components in components/dashboard/. */
 
 /* ----- Greeting banner (extends the global .hero) ----- */
 .dash-hero {

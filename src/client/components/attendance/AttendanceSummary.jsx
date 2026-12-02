@@ -1,7 +1,3 @@
-// AttendanceSummary: one table row per student with their attendance counts and rate (FR-15).
-//
-// Props:
-//   rows  array  from GET /api/attendance/summary?groupId=
 import Avatar from '../common/Avatar.jsx';
 import EmptyState from '../common/EmptyState.jsx';
 import ProgressBar from '../common/ProgressBar.jsx';

@@ -1,7 +1,3 @@
-// ProfilePage: "My profile" for every role. Shows the account and role details
-// (group and supervisor for students, groups and capacity for supervisors, ...),
-// lets the user edit their name plus major (students) or department (staff),
-// and change their password. Email and GPA can only be changed by an administrator.
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -20,6 +16,7 @@ import EmptyState from '../components/common/EmptyState.jsx';
 import Icon from '../components/common/Icon.jsx';
 import ChangePasswordForm from '../components/auth/ChangePasswordForm.jsx';
 import { formatDate, plural } from '../utils/format.js';
+import { examinerNames } from '../utils/examiners.js';
 import '../styles/profile.css';
 
 // Small grey note for fields only an administrator may change
@@ -234,8 +231,8 @@ function RoleDetailsCard({ profile }) {
               <dd>{profile.supervisorName || <span className="muted">Not chosen yet</span>}</dd>
             </div>
             <div>
-              <dt>Examiner</dt>
-              <dd>{profile.examinerName || <span className="muted">Not assigned yet</span>}</dd>
+              <dt>Examiners</dt>
+              <dd>{examinerNames(profile) || <span className="muted">Not assigned yet</span>}</dd>
             </div>
           </dl>
         ) : (

@@ -1,25 +1,21 @@
-// EditFeedbackModal: a reviewer edits the feedback they already gave on a proposal
-// (UC16 / UC17 alternative flow: "may edit previously submitted feedback").
-//
-// Props:
-//   proposal  object|null  the proposal (null = closed); proposal.feedbackStage is
-//                          'supervisor' or 'examiner' and decides which feedback is edited
-//   onClose   function
-//   onSaved   function     called after saving
 import { useState } from 'react';
 import Modal from '../common/Modal.jsx';
 import FormField from '../common/FormField.jsx';
+import EmailOptions from '../common/EmailOptions.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { updateExaminerFeedback, updateSupervisorFeedback } from '../../api/proposals.js';
+import { emailPayload, emailResultMessage } from '../../utils/emailOptions.js';
 
 function ProposalFeedbackForm({ proposal, onClose, onSaved }) {
   const toast = useToast();
   const isExaminer = proposal.feedbackStage === 'examiner';
+  const examinerFeedback = proposal.examiners ? proposal.ownExaminerFeedback : proposal.examinerFeedback;
   const [feedback, setFeedback] = useState(
-    (isExaminer ? proposal.examinerFeedback : proposal.supervisorFeedback) || ''
+    (isExaminer ? examinerFeedback : proposal.supervisorFeedback) || ''
   );
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [email, setEmail] = useState('none');
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -31,8 +27,11 @@ function ProposalFeedbackForm({ proposal, onClose, onSaved }) {
     setSaving(true);
     try {
       const save = isExaminer ? updateExaminerFeedback : updateSupervisorFeedback;
-      await save(proposal.id, feedback.trim());
+      const saved = await save(proposal.id, feedback.trim(), emailPayload(email));
       toast.success('Feedback updated. The students were notified.');
+      const emailResult = emailResultMessage(saved.emailAnnouncement);
+      if (emailResult) toast.info(emailResult);
+      setEmail('none');
       onSaved();
     } catch (err) {
       setError(err.message);
@@ -58,6 +57,8 @@ function ProposalFeedbackForm({ proposal, onClose, onSaved }) {
         hint="The students see this feedback on their project page."
         onChange={(event) => setFeedback(event.target.value)}
       />
+      <EmailOptions role={isExaminer ? 'Examiner' : 'Supervisor'} value={email} onChange={setEmail}
+        disabled={saving} idPrefix="proposal-feedback-email" staffHint="Sends an email to the group’s students." />
       <div className="form-actions">
         <button type="button" className="btn btn-secondary" onClick={onClose} disabled={saving}>
           Cancel

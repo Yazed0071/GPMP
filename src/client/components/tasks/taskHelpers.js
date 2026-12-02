@@ -1,8 +1,6 @@
-// Small display helpers shared by the task components and pages:
-// the board columns, short dates and "Due in 3 days" texts.
 import { toDate, daysUntil, plural } from '../../utils/format.js';
 
-// The four board columns, in workflow order (FR-14, UI fig 46)
+// The four board columns, in workflow order
 export const TASK_COLUMNS = [
   { status: 'To Do', icon: 'clock', className: 'task-column-todo' },
   { status: 'In Progress', icon: 'refresh', className: 'task-column-progress' },

@@ -1,7 +1,3 @@
-// Learning resources page (FR-17): tutorials, guides and recommended tools for students.
-// Everyone can read the list. Supervisors and administrators add resources; administrators can
-// edit or delete any resource, supervisors only the ones they added.
-
 import { query, likePattern } from '../config/db.js';
 import { HttpError } from '../utils/HttpError.js';
 import { requireFields, isBlank, oneOf, toInt, trimOrNull, checkMaxLength } from '../utils/validate.js';
@@ -39,10 +35,8 @@ async function loadResource(id, user) {
   return rows.length ? formatResource(rows[0], user) : null;
 }
 
-/**
- * Checks and cleans the form values of a resource.
- * Returns { title, description, url, category }.
- */
+/* Checks and cleans the form values of a resource.
+ * Returns { title, description, url, category }. */
 function readResourceInput(body) {
   requireFields(body, { title: 'Title', url: 'Link', category: 'Category' });
 
@@ -68,7 +62,6 @@ function readResourceInput(body) {
   return { title, description, url, category };
 }
 
-// Loads a resource the user may change, or throws 404 / 403
 async function findManageableResource(user, id) {
   const rows = await query('SELECT ResourceID, CreatedByUserID FROM resource WHERE ResourceID = ?', [id]);
   if (rows.length === 0) throw new HttpError(404, 'Resource not found');
@@ -78,14 +71,8 @@ async function findManageableResource(user, id) {
   return rows[0];
 }
 
-// ---------------------------------------------------------------------------
-// Endpoints
-// ---------------------------------------------------------------------------
-
-/**
- * GET /api/resources?category=&search=
- * All resources (newest first), optionally only one category or matching a search text.
- */
+/* GET /api/resources?category=&search=
+ * All resources (newest first), optionally only one category or matching a search text. */
 export async function listResources(req, res) {
   const conditions = [];
   const params = [];
@@ -131,7 +118,6 @@ export async function updateResource(req, res) {
   res.json(await loadResource(id, req.user));
 }
 
-// DELETE /api/resources/:id -> { message }
 export async function deleteResource(req, res) {
   const id = toInt(req.params.id, 'Resource id');
   await findManageableResource(req.user, id);

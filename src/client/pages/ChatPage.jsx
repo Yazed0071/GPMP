@@ -1,8 +1,3 @@
-// ChatPage: live group chat (FR-9, UC6) and supervisor–examiner chat (FR-10, UC12) - UI fig 48.
-// Left: the user's conversations grouped by team (last message + unread badge).
-// Right: the open conversation. The open channel is kept in the address, e.g.
-// /chat?groupId=1&channel=Group, so notifications and other pages can link straight to it.
-// On phones the list and the conversation are shown one at a time.
 import { useCallback, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import PageHeader from '../components/common/PageHeader.jsx';
@@ -11,7 +6,7 @@ import ErrorMessage from '../components/common/ErrorMessage.jsx';
 import EmptyState from '../components/common/EmptyState.jsx';
 import ChannelList from '../components/chat/ChannelList.jsx';
 import ChatConversation from '../components/chat/ChatConversation.jsx';
-import { channelKey, defaultChannelFor, useIsNarrow } from '../components/chat/chatUtils.js';
+import { channelKey, useIsNarrow } from '../components/chat/chatUtils.js';
 import { useApi } from '../hooks/useApi.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useSocketEvent } from '../context/SocketContext.jsx';
@@ -22,21 +17,15 @@ import '../styles/chat.css';
 const INTRO = {
   Student: {
     title: 'Group Chat',
-    subtitle: 'Talk with your team and your supervisor in real time.',
+    subtitle: 'Talk with your supervisor and team, or use your students-only conversation.',
     emptyTitle: 'You are not in a group yet',
     emptyMessage: 'Your group chat will appear here once the administrator adds you to a group.',
   },
   Supervisor: {
     title: 'Chat',
-    subtitle: "Talk with your groups, and privately with each group's examiner.",
+    subtitle: 'Talk with the students in the groups you supervise.',
     emptyTitle: 'No conversations yet',
     emptyMessage: 'Your chats will appear here when you are assigned as the supervisor of a group.',
-  },
-  Examiner: {
-    title: 'Chat',
-    subtitle: "Discuss your groups' projects privately with their supervisors.",
-    emptyTitle: 'No conversations yet',
-    emptyMessage: 'Your chats will appear here when you examine a group that has a supervisor.',
   },
 };
 
@@ -52,14 +41,11 @@ export default function ChatPage() {
   const paramChannel = searchParams.get('channel');
 
   // The open channel, worked out from the address.
-  // A link without a channel (e.g. /chat?groupId=1) opens the user's default channel of that group.
+  // A link without a channel (e.g. /chat?groupId=1) opens Group chat.
   const selected = useMemo(() => {
     if (!channels || !paramGroupId) return null;
-    const wanted = paramChannel || defaultChannelFor(user.role);
-    const exact = channels.find((c) => c.groupId === paramGroupId && c.channel === wanted);
-    if (exact || paramChannel) return exact || null;
-    return channels.find((c) => c.groupId === paramGroupId) || null;
-  }, [channels, paramGroupId, paramChannel, user.role]);
+    return channels.find((c) => c.groupId === paramGroupId && c.channel === (paramChannel || 'Group')) || null;
+  }, [channels, paramGroupId, paramChannel]);
 
   const selectedKey = selected ? channelKey(selected.groupId, selected.channel) : null;
   const notAvailable = Boolean(channels && paramGroupId && !selected); // e.g. an old link to another group

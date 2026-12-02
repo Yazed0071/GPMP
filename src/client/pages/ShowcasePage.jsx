@@ -1,7 +1,3 @@
-// ShowcasePage: browse completed and archived graduation projects with their final documents
-// and demo videos, filtered by academic year and searched by title, topic or supervisor
-// (FR-8, FR-18, FR-19, UI fig 43). The search and year are kept in the address (?search=&year=)
-// so other pages can link to a project.
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import Card from '../components/common/Card.jsx';
@@ -119,7 +115,7 @@ export default function ShowcasePage() {
     <>
       <section className="hero show-hero">
         <h1>Projects Showcase</h1>
-        <p>Browse completed graduation projects — with final reports, demo videos and team information.</p>
+        <p>Browse completed graduation projects - with final reports, demo videos and team information.</p>
       </section>
 
       <form className="show-search" role="search" onSubmit={handleSearch}>

@@ -1,9 +1,3 @@
-// MilestoneTimeline: the group's milestones as a vertical timeline (FR-14).
-// Completed milestones get a green check, the next open one is highlighted,
-// and overdue ones are shown in red.
-//
-// Props:
-//   milestones  array  [{ id, title, dueDate, status, isOverdue }] from GET /api/tasks/progress
 import { Link } from 'react-router-dom';
 import Icon from '../common/Icon.jsx';
 import StatusBadge from '../common/StatusBadge.jsx';

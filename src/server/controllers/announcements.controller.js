@@ -1,19 +1,10 @@
-// Announcements (FR-12, UC7) with in-app + email notifications (FR-20, UC8).
-//
-// Who can post: Administrators (to everyone, to one role, or to one group) and Supervisors
-// (only to the groups they supervise). The publisher or an administrator can edit or delete.
-//
-// Visibility rule (dashboard.controller.js uses the same rule) - an announcement is visible when
-//   (TargetRole = 'All' OR TargetRole = the user's role OR the user is an Administrator)
-//   AND (GroupID IS NULL OR the user can access that group)
-// and the publisher always sees their own announcements.
-
 import { query, withTransaction } from '../config/db.js';
 import { HttpError } from '../utils/HttpError.js';
 import { requireFields, isBlank, oneOf, toInt, toOptionalInt, checkMaxLength } from '../utils/validate.js';
 import { getAccessibleGroupIds, getGroupUserIds, isGroupSupervisor } from '../services/access.js';
 import { consumeDraft, lockDraftForPublishing } from '../services/drafts.js';
 import { notify } from '../services/notify.js';
+import { readEmailOptions, sendOptionalUpdateEmail } from '../services/optionalUpdateEmail.js';
 import { emitToUser } from '../socket.js';
 import { emitNotificationSync } from './notifications.controller.js';
 
@@ -50,16 +41,11 @@ function formatAnnouncement(row, user) {
   };
 }
 
-// Loads one announcement in API shape (used after create / update)
 async function loadAnnouncement(id, user) {
   const rows = await query(`${ANNOUNCEMENT_SELECT} WHERE a.AnnouncementID = ?`, [id]);
   return rows.length ? formatAnnouncement(rows[0], user) : null;
 }
 
-/**
- * Builds the WHERE condition of the visibility rule for one user.
- * Returns { sql, params } to put into a query.
- */
 async function visibilityCondition(user) {
   if (user.role === 'Administrator') return { sql: 'TRUE', params: [] }; // admins see everything
 
@@ -73,13 +59,11 @@ async function visibilityCondition(user) {
   };
 }
 
-/**
- * Checks and cleans the form values of a new or edited announcement.
+/* Checks and cleans the form values of a new or edited announcement.
  * `existing` is the current row when editing (missing fields keep their old value).
- * Returns { title, content, targetRole, groupId }.
- */
+ * Returns { title, content, targetRole, groupId }. */
 async function readAnnouncementInput(user, body, existing = null) {
-  requireFields(body, ['title', 'content']); // "Title is required" / "Content is required" (UC7)
+  requireFields(body, ['title', 'content']); // "Title is required" / "Content is required"
   const title = String(body.title).trim();
   const content = String(body.content).trim();
   checkMaxLength(title, 200, 'Title');
@@ -131,6 +115,18 @@ function announcementLink(id) {
   return `/announcements#announcement-${id}`;
 }
 
+function sendAnnouncementEmail(actor, choice, announcement, values, recipientIds, isNew) {
+  return sendOptionalUpdateEmail({
+    actor,
+    choice,
+    groupId: values.groupId,
+    recipientIds,
+    subject: `GPMP: ${isNew ? 'New announcement' : 'Updated announcement'} · ${values.title}`,
+    text: values.content,
+    link: announcementLink(announcement.id),
+  });
+}
+
 // Live "the list changed" event, sent only to the people who can see the announcement
 async function emitAnnouncementChanged(audience, id, action, publisherId) {
   try {
@@ -142,7 +138,6 @@ async function emitAnnouncementChanged(audience, id, action, publisherId) {
   }
 }
 
-// Loads an announcement the user may edit/delete, or throws 404 / 403
 async function findManageableAnnouncement(user, id) {
   const rows = await query(
     'SELECT AnnouncementID, PublishedByUserID, TargetRole, GroupID FROM announcement WHERE AnnouncementID = ?',
@@ -155,14 +150,8 @@ async function findManageableAnnouncement(user, id) {
   return rows[0];
 }
 
-// ---------------------------------------------------------------------------
-// Endpoints
-// ---------------------------------------------------------------------------
-
-/**
- * GET /api/announcements?limit=
- * The announcements the user may see, newest first.
- */
+/* GET /api/announcements?limit=
+ * The announcements the user may see, newest first. */
 export async function listAnnouncements(req, res) {
   const limit = req.query.limit ? toInt(req.query.limit, 'Limit', { min: 1, max: 500 }) : 200;
   const visible = await visibilityCondition(req.user);
@@ -177,12 +166,11 @@ export async function listAnnouncements(req, res) {
   res.json(rows.map((row) => formatAnnouncement(row, req.user)));
 }
 
-/**
- * POST /api/announcements { title, content, targetRole?, groupId? } -> 201 the announcement
- * Publishes it and notifies every target user in the app and by email (UC7, UC8).
- */
+/* POST /api/announcements { title, content, targetRole?, groupId?, sendEmailAnnouncement? } */
 export async function createAnnouncement(req, res) {
+  const emailChoice = readEmailOptions(req);
   const values = await readAnnouncementInput(req.user, req.body);
+  const recipients = (await getRecipientIds(values)).filter((id) => id !== req.user.id);
 
   const now = new Date();
   now.setMilliseconds(0);
@@ -198,25 +186,31 @@ export async function createAnnouncement(req, res) {
     return result.insertId;
   });
 
-  // UC8: notification + queued email. SMTP delivery and retries run in the background.
-  const recipients = (await getRecipientIds(values)).filter((id) => id !== req.user.id);
   await notify(recipients, {
     type: 'Announcement',
     title: `New announcement: ${values.title}`,
     message: values.content,
     // The hash identifies this announcement, so its notifications can be cleaned up on delete
     link: announcementLink(announcementId),
-    email: true,
   });
 
-  res.status(201).json(await loadAnnouncement(announcementId, req.user));
+  const announcement = await loadAnnouncement(announcementId, req.user);
+  if (emailChoice.enabled) {
+    announcement.emailAnnouncement = await sendAnnouncementEmail(req.user, emailChoice, announcement, values, recipients, true);
+  }
+  res.status(201).json(announcement);
 }
 
 // PUT /api/announcements/:id { title, content, targetRole?, groupId? } -> the updated announcement
 export async function updateAnnouncement(req, res) {
   const id = toInt(req.params.id, 'Announcement id');
   const existing = await findManageableAnnouncement(req.user, id);
+  const emailChoice = readEmailOptions(req);
   const values = await readAnnouncementInput(req.user, req.body, existing);
+  if (emailChoice.enabled && req.user.role === 'Supervisor' && !(await isGroupSupervisor(req.user, values.groupId))) {
+    throw new HttpError(403, 'You can only email announcements to the groups you supervise.');
+  }
+  const recipients = emailChoice.enabled ? await getRecipientIds(values) : [];
 
   const now = new Date();
   now.setMilliseconds(0);
@@ -231,10 +225,12 @@ export async function updateAnnouncement(req, res) {
   // Both the old and the new audience may need to refresh their list
   await emitAnnouncementChanged({ targetRole: existing.TargetRole, groupId: existing.GroupID }, id, 'updated', req.user.id);
   await emitAnnouncementChanged(values, id, 'updated');
+  if (emailChoice.enabled) {
+    loaded.emailAnnouncement = await sendAnnouncementEmail(req.user, emailChoice, loaded, values, recipients, false);
+  }
   res.json(loaded);
 }
 
-// DELETE /api/announcements/:id -> { message }
 export async function deleteAnnouncement(req, res) {
   const id = toInt(req.params.id, 'Announcement id');
   const existing = await findManageableAnnouncement(req.user, id);

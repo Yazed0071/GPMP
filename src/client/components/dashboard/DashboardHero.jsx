@@ -1,13 +1,3 @@
-// DashboardHero: the navy greeting banner at the top of the dashboard (UI fig 47):
-// "Good morning, Sara 👋", one line about what comes next, and an optional big number tile
-// on the right (e.g. "54% Project Complete").
-//
-// Props:
-//   name       string  the user's full name (only the first name is shown)
-//   message    node    the line under the greeting
-//   tileValue  node    optional big value in the right tile, e.g. "54%"
-//   tileLabel  string  small text under the value, e.g. "Project Complete"
-//   tileTo     string  optional page the tile links to
 import { Link } from 'react-router-dom';
 
 // "Good morning" / "Good afternoon" / "Good evening", by the user's local time

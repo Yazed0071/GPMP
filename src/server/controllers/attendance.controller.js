@@ -1,26 +1,14 @@
-// Attendance for group meetings and presentations (FR-15, UC14 Take Attendance).
-//
-// A "session" is a Meeting or Presentation event on a group's calendar (important_date).
-// The group's supervisor (or an administrator) marks each student of the group as
-// Present, Absent, Late or Excused. Records can be changed later (UC14 alternative flow).
-//
-// Attendance rate = (Present + Late) / (Present + Late + Absent), in percent.
-// Excused sessions do not count against the student.
-
 import { query, withTransaction } from '../config/db.js';
 import { HttpError } from '../utils/HttpError.js';
 import { oneOf, toInt } from '../utils/validate.js';
 import { assertGroupAccess, isGroupSupervisor } from '../services/access.js';
+import { eventVisibilityFilter } from '../services/eventVisibility.js';
 
 // Must match the CHECK constraint of attendance.Status in schema.sql
 export const ATTENDANCE_STATUSES = ['Present', 'Absent', 'Late', 'Excused'];
 
 // The event types that attendance is taken for
 const SESSION_TYPES = ['Meeting', 'Presentation'];
-
-// ---------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------
 
 function emptyCounts() {
   return { present: 0, absent: 0, late: 0, excused: 0 };
@@ -56,11 +44,9 @@ async function getGroupStudents(groupId) {
   return rows.map((row) => ({ ...row, isActive: Boolean(row.isActive) }));
 }
 
-/**
- * Loads one session (a Meeting or Presentation of a group) or throws:
- * 404 when the event does not exist, 400 when attendance cannot be taken for it.
- */
-async function findSession(idValue) {
+/* Loads one session (a Meeting or Presentation of a group) or throws:
+ * 404 when the event does not exist, 400 when attendance cannot be taken for it. */
+async function findSession(user, idValue) {
   const id = toInt(idValue, 'Session id', { min: 1 });
   const rows = await query(
     `SELECT d.DeadlineID AS id, d.Title AS title, d.Description AS description, d.DeadlineType AS type,
@@ -69,7 +55,7 @@ async function findSession(idValue) {
        FROM important_date d
        JOIN calendar c ON c.CalendarID = d.CalendarID
        LEFT JOIN project_group g ON g.GroupID = c.GroupID
-      WHERE d.DeadlineID = ?`,
+      WHERE d.DeadlineID = ? ${eventVisibilityFilter(user)}`,
     [id]
   );
   const session = rows[0];
@@ -80,10 +66,8 @@ async function findSession(idValue) {
   return session;
 }
 
-/**
- * Counts the recorded statuses of several sessions (only students who are still in the group).
- * Returns a Map: sessionId -> { present, absent, late, excused }
- */
+/* Counts the recorded statuses of several sessions (only students who are still in the group).
+ * Returns a Map: sessionId -> { present, absent, late, excused } */
 async function getCountsBySession(sessionIds, groupId) {
   const counts = new Map(sessionIds.map((id) => [id, emptyCounts()]));
   if (sessionIds.length === 0) return counts; // "IN ()" would be invalid SQL
@@ -144,15 +128,11 @@ async function buildSessionDetail(session, user) {
   };
 }
 
-// ---------------------------------------------------------------------
 // Route handlers
-// ---------------------------------------------------------------------
 
-/**
- * GET /api/attendance/sessions?groupId=
+/* GET /api/attendance/sessions?groupId=
  * The group's meetings and presentations with attendance counts.
- * Sessions that have started come first (newest first), then the upcoming ones (soonest first).
- */
+ * Sessions that have started come first (newest first), then the upcoming ones (soonest first). */
 export async function listSessions(req, res) {
   const groupId = await assertGroupAccess(req.user, req.query.groupId);
 
@@ -161,7 +141,7 @@ export async function listSessions(req, res) {
             d.EventDate AS eventDate, d.EndDate AS endDate, d.Location AS location
        FROM important_date d
        JOIN calendar c ON c.CalendarID = d.CalendarID
-      WHERE c.GroupID = ? AND d.DeadlineType IN (?)
+      WHERE c.GroupID = ? AND d.DeadlineType IN (?) ${eventVisibilityFilter(req.user)}
       ORDER BY d.EventDate DESC`,
     [groupId, SESSION_TYPES]
   );
@@ -194,18 +174,16 @@ export async function listSessions(req, res) {
 
 // GET /api/attendance/sessions/:eventId -> the session + every student of the group with their status
 export async function getSession(req, res) {
-  const session = await findSession(req.params.eventId);
+  const session = await findSession(req.user, req.params.eventId);
   await assertGroupAccess(req.user, session.groupId);
   res.json(await buildSessionDetail(session, req.user));
 }
 
-/**
- * PUT /api/attendance/sessions/:eventId { records: [{ studentId, status }] }
- * UC14: the group's supervisor (or an administrator) records attendance.
- * Existing records are updated. status null removes a student's record again.
- */
+/* PUT /api/attendance/sessions/:eventId { records: [{ studentId, status }] }
+ * the group's supervisor (or an administrator) records attendance.
+ * Existing records are updated. status null removes a student's record again. */
 export async function saveAttendance(req, res) {
-  const session = await findSession(req.params.eventId);
+  const session = await findSession(req.user, req.params.eventId);
   await assertGroupAccess(req.user, session.groupId);
   if (!(await canRecordAttendance(req.user, session.groupId))) {
     throw new HttpError(403, "Only the group's supervisor can record attendance.");
@@ -237,7 +215,6 @@ export async function saveAttendance(req, res) {
     changes.set(studentId, status);
   }
 
-  // Save everything together: either all records are stored or none
   const recordedAt = new Date();
   await withTransaction(async (conn) => {
     for (const [studentId, status] of changes) {
@@ -260,10 +237,8 @@ export async function saveAttendance(req, res) {
   res.json(await buildSessionDetail(session, req.user));
 }
 
-/**
- * GET /api/attendance/me (students)
- * The student's own attendance for the sessions of their group that have started, and their rate.
- */
+/* GET /api/attendance/me (students)
+ * The student's own attendance for the sessions of their group that have started, and their rate. */
 export async function getMyAttendance(req, res) {
   const { groupId, studentId } = req.user;
   if (!groupId) {
@@ -318,11 +293,9 @@ export async function getMyAttendance(req, res) {
   });
 }
 
-/**
- * GET /api/attendance/summary?groupId=
+/* GET /api/attendance/summary?groupId=
  * One row per student of the group: how often they were present, absent, late or excused,
- * and their attendance rate. Only sessions that have started are counted.
- */
+ * and their attendance rate. Only sessions that have started are counted. */
 export async function getSummary(req, res) {
   const groupId = await assertGroupAccess(req.user, req.query.groupId);
 
@@ -332,7 +305,7 @@ export async function getSummary(req, res) {
       `SELECT COUNT(*) AS total
          FROM important_date d
          JOIN calendar c ON c.CalendarID = d.CalendarID
-        WHERE c.GroupID = ? AND d.DeadlineType IN (?) AND d.EventDate <= NOW()`,
+        WHERE c.GroupID = ? AND d.DeadlineType IN (?) AND d.EventDate <= NOW() ${eventVisibilityFilter(req.user)}`,
       [groupId, SESSION_TYPES]
     ),
     // Only records of sessions that have started, the same sessions as sessionCount
@@ -341,7 +314,7 @@ export async function getSummary(req, res) {
          FROM attendance a
          JOIN important_date d ON d.DeadlineID = a.DeadlineID
          JOIN calendar c ON c.CalendarID = d.CalendarID
-        WHERE c.GroupID = ? AND d.DeadlineType IN (?) AND d.EventDate <= NOW()
+        WHERE c.GroupID = ? AND d.DeadlineType IN (?) AND d.EventDate <= NOW() ${eventVisibilityFilter(req.user)}
         GROUP BY a.StudentID, a.Status`,
       [groupId, SESSION_TYPES]
     ),

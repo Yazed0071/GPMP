@@ -1,8 +1,3 @@
-// ToastContext: small pop-up messages ("toasts") in the corner of the screen.
-// Usage in any component:
-//   const toast = useToast();
-//   toast.success('Task created');
-//   toast.error(err.message);   // or toast.error(err) - an Error object also works
 import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import Icon from '../components/common/Icon.jsx';
 
@@ -69,7 +64,6 @@ export function ToastProvider({ children }) {
   );
 }
 
-// Returns { success(msg), error(msg), info(msg) }
 export function useToast() {
   const context = useContext(ToastContext);
   if (!context) throw new Error('useToast must be used inside <ToastProvider>');

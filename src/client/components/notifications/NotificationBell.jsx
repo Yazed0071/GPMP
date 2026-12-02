@@ -1,11 +1,3 @@
-// NotificationBell: the bell in the navbar (FR-20).
-// Shows the number of unread notifications and, when clicked, a dropdown with the latest 8.
-// Clicking a notification marks it as read and opens its page.
-//
-// Live updates (Socket.IO):
-//   'notification:new'     -> count + 1, add it to the list, show a toast
-//   'notification:updated' -> a collapsed chat notification changed: move it to the top
-//   'notification:sync'    -> notifications were read/deleted (maybe in another tab): use the new count
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import Icon from '../common/Icon.jsx';
@@ -57,14 +49,13 @@ export default function NotificationBell() {
     }
   }, []);
 
-  // Load the number once when the navbar appears
   useEffect(() => {
     loadCount();
   }, [loadCount]);
 
   // Keep browser tab title updated with unread count so users see notifications when tab is in background
   useEffect(() => {
-    document.title = count > 0 ? `(${count}) GPMP` : 'GPMP — Graduation Project Management Platform';
+    document.title = count > 0 ? `(${count}) GPMP` : 'GPMP - Graduation Project Management Platform';
   }, [count]);
 
   // ----- Live updates -----

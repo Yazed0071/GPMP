@@ -1,9 +1,5 @@
 // PasswordRules: a live checklist under a "new password" box. Each rule turns green
 // as soon as the typed password meets it.
-//
-// Props:
-//   password  string  the password typed so far
-//   id        string  id of the list, so the input can point to it with aria-describedby
 import Icon from '../common/Icon.jsx';
 import { PASSWORD_CHECKS } from './passwordPolicy.js';
 import '../../styles/auth.css';

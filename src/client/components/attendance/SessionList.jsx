@@ -1,10 +1,5 @@
-// SessionList: the meetings and presentations of a group with their attendance counts (FR-15).
+// SessionList: the meetings and presentations of a group with their attendance counts.
 // Sessions that have started are listed first; upcoming ones cannot be recorded yet.
-//
-// Props:
-//   sessions  array     from GET /api/attendance/sessions?groupId=
-//   groupId   number    the selected group (for the "Open calendar" link)
-//   onOpen    function  called with a session when "Take attendance" / "Edit" / "View" is clicked
 import { Link } from 'react-router-dom';
 import Card from '../common/Card.jsx';
 import EmptyState from '../common/EmptyState.jsx';

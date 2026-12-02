@@ -1,10 +1,4 @@
-// Authentication: log in, "who am I", forgot/reset password and change password
-// (FR-1, NFR-8, NFR-10, UC1 Login, UC2 Reset Password).
-// Logging out (UC3) happens in the browser: the frontend simply forgets the login token.
-// Changing or resetting a password ends the user's other sessions (see savePassword).
-//
-// The small password/email helpers at the bottom are also used by users.controller.js
-// and profile.controller.js, so the rules are the same everywhere.
+// Authentication: log in, "who am I", forgot/reset password and change password .
 
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
@@ -23,10 +17,10 @@ import {
   checkMaxLength,
 } from '../utils/validate.js';
 
-// UC1: after this many wrong passwords in a row the account is locked for LOCK_MINUTES
+// after this many wrong passwords in a row the account is locked for LOCK_MINUTES
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCK_MINUTES = 15;
-// UC2: how long a password reset link can be used
+// how long a password reset link can be used
 const RESET_LINK_MINUTES = 30;
 // Cost factor of the bcrypt password hash (NFR-10)
 const BCRYPT_ROUNDS = 10;
@@ -35,14 +29,8 @@ const WRONG_CREDENTIALS = 'Incorrect email or password.';
 const ACCOUNT_DEACTIVATED = 'This account has been deactivated. Please contact the administrator.';
 const INVALID_RESET_LINK = 'This reset link is invalid or has expired. Please request a new one.';
 
-// ---------------------------------------------------------------------
-// Endpoints
-// ---------------------------------------------------------------------
-
-/**
- * POST /api/auth/login  { email, password } -> { token, user }
- * UC1: checks the email and password and returns a login token (JWT).
- */
+/* POST /api/auth/login  { email, password } -> { token, user }
+ * checks the email and password and returns a login token (JWT). */
 export async function login(req, res) {
   requireFields(req.body, { email: 'Email', password: 'Password' });
   const email = assertValidEmail(req.body.email);
@@ -56,11 +44,11 @@ export async function login(req, res) {
   const account = rows[0];
 
   // Unknown email: the same message as a wrong password. (This does not fully hide which emails
-  // have an account: a known email also gets "attemptsLeft" for the UC1 warning, and UC2's
+  // have an account: a known email also gets "attemptsLeft" for the warning, and 's
   // forgot-password must say when an email is unknown.)
   if (!account) throw new HttpError(401, WRONG_CREDENTIALS);
 
-  // UC1 exceptional flow: a locked account cannot sign in until the lock ends,
+  // exceptional flow: a locked account cannot sign in until the lock ends,
   // not even with the right password
   if (isLocked(account.LockedUntil)) throw lockedError(account.LockedUntil);
 
@@ -79,18 +67,14 @@ export async function login(req, res) {
   res.json({ token: signToken(user), user: toPublicUser(user) });
 }
 
-/**
- * GET /api/auth/me -> the logged-in user (the same shape as req.user)
- * The frontend calls it on start to check that a saved token is still valid.
- */
+/* GET /api/auth/me -> the logged-in user (the same shape as req.user)
+ * The frontend calls it on start to check that a saved token is still valid. */
 export async function getMe(req, res) {
   res.json(toPublicUser(req.user));
 }
 
-/**
- * POST /api/auth/forgot-password  { email } -> { message, devResetLink? }
- * UC2: creates a one-time reset link and emails it to the user.
- */
+/* POST /api/auth/forgot-password  { email } -> { message, devResetLink? }
+ * creates a one-time reset link and emails it to the user. */
 export async function forgotPassword(req, res) {
   requireFields(req.body, { email: 'Email' });
   const email = assertValidEmail(req.body.email);
@@ -98,7 +82,7 @@ export async function forgotPassword(req, res) {
   const rows = await query('SELECT UserID, Name, Email, IsActive FROM `user` WHERE Email = ?', [email]);
   const account = rows[0];
 
-  // UC2 exceptional flow: the entered email does not exist
+  // exceptional flow: the entered email does not exist
   if (!account) throw new HttpError(404, 'No account was found with this email address.');
   if (!account.IsActive) throw new HttpError(403, ACCOUNT_DEACTIVATED);
 
@@ -128,10 +112,8 @@ export async function forgotPassword(req, res) {
   res.json(response);
 }
 
-/**
- * POST /api/auth/reset-password  { token, password } -> { message }
- * UC2: saves the new password if the reset link is valid and not expired.
- */
+/* POST /api/auth/reset-password  { token, password } -> { message }
+ * saves the new password if the reset link is valid and not expired. */
 export async function resetPassword(req, res) {
   const token = typeof req.body.token === 'string' ? req.body.token.trim() : '';
 
@@ -142,7 +124,7 @@ export async function resetPassword(req, res) {
     'SELECT UserID FROM `user` WHERE ResetTokenHash = ? AND ResetTokenExpires > ?',
     [hashResetToken(token.toLowerCase()), new Date()]
   );
-  // UC2 exceptional flow: the reset link expired, so the user must request another one
+  // exceptional flow: the reset link expired, so the user must request another one
   if (rows.length === 0) throw new HttpError(400, INVALID_RESET_LINK);
 
   requireFields(req.body, { password: 'New password' });
@@ -154,11 +136,9 @@ export async function resetPassword(req, res) {
   res.json({ message: 'Your password has been reset. You can now sign in with your new password.' });
 }
 
-/**
- * POST /api/auth/change-password  { currentPassword, newPassword } -> { message, token }
+/* POST /api/auth/change-password  { currentPassword, newPassword } -> { message, token }
  * A logged-in user changes their own password. Their other sessions end (see savePassword),
- * so a new token is returned to keep this tab signed in.
- */
+ * so a new token is returned to keep this tab signed in. */
 export async function changePassword(req, res) {
   requireFields(req.body, { currentPassword: 'Current password', newPassword: 'New password' });
   const { currentPassword, newPassword } = req.body;
@@ -185,9 +165,7 @@ export async function changePassword(req, res) {
   res.json({ message: 'Your password has been changed.', token: signToken(user) });
 }
 
-// ---------------------------------------------------------------------
-// Login lockout helpers (UC1 exceptional flow)
-// ---------------------------------------------------------------------
+// Login lockout helpers
 
 // True while an account is locked (LockedUntil is a date in the future)
 export function isLocked(lockedUntil) {
@@ -205,10 +183,8 @@ function lockedError(lockedUntil) {
   );
 }
 
-/**
- * Counts one more wrong password for a user and returns the error to throw:
- * 401 with the number of attempts left, or 423 when the account just got locked.
- */
+/* Counts one more wrong password for a user and returns the error to throw:
+ * 401 with the number of attempts left, or 423 when the account just got locked. */
 async function registerFailedLogin(userId) {
   // "+ 1" inside SQL, so two requests at the same moment are both counted
   await query('UPDATE `user` SET FailedLoginAttempts = FailedLoginAttempts + 1 WHERE UserID = ?', [
@@ -231,12 +207,8 @@ async function registerFailedLogin(userId) {
   return new HttpError(401, WRONG_CREDENTIALS, { attemptsLeft: MAX_FAILED_ATTEMPTS - attempts });
 }
 
-// ---------------------------------------------------------------------
-// Password reset helpers (UC2)
-// ---------------------------------------------------------------------
+// Password reset helpers
 
-// True when the request comes from this computer (the Vite dev server or the smoke test),
-// not from another device on the network
 function isLocalRequest(req) {
   return ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
 }
@@ -267,16 +239,13 @@ async function sendResetEmail(account, resetLink) {
   await sendEmail({ to: account.Email, subject: 'Reset your GPMP password', text, html });
 }
 
-// ---------------------------------------------------------------------
 // Shared helpers (also used by users.controller.js and profile.controller.js)
-// ---------------------------------------------------------------------
 
 // Emails are saved in lower case without spaces, so "Sara@GPMP.edu " and "sara@gpmp.edu" match
 export function normalizeEmail(value) {
   return String(value ?? '').trim().toLowerCase();
 }
 
-// Returns the normalized email, or throws 400 when it is not a valid address
 export function assertValidEmail(value) {
   const email = normalizeEmail(value);
   if (!isEmail(email)) {
@@ -286,11 +255,9 @@ export function assertValidEmail(value) {
   return email;
 }
 
-/**
- * Throws 400 unless the password follows the password rule
+/* Throws 400 unless the password follows the password rule
  * (at least 8 characters with at least one letter and one number).
- * bcrypt only uses the first 72 bytes, so longer passwords are refused.
- */
+ * bcrypt only uses the first 72 bytes, so longer passwords are refused. */
 export function assertValidNewPassword(password) {
   if (!isStrongPassword(password)) {
     throw new HttpError(400, PASSWORD_RULE_MESSAGE, { field: 'password' });
@@ -303,15 +270,13 @@ export function hashPassword(password) {
   return bcrypt.hash(password, BCRYPT_ROUNDS);
 }
 
-/**
- * Saves a new password for a user. It also removes any unused reset link and
+/* Saves a new password for a user. It also removes any unused reset link and
  * unlocks the account, because the user has now proved who they are.
  * TokenVersion + 1 ends every session that was signed in before the change: their login
  * tokens stop working (middleware/auth.js) and their live connections are closed.
  * keepToken = the token of the tab that made the change: its live connection stays open,
  * because that tab receives a new token (change-password).
- * Used by change-password, reset-password (UC2) and the admin's password reset.
- */
+ * Used by change-password, reset-password and the admin's password reset. */
 export async function savePassword(userId, password, { keepToken = null } = {}) {
   const passwordHash = await hashPassword(password);
   await query(

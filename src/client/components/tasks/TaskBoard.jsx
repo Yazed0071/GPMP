@@ -1,8 +1,3 @@
-// TaskBoard: the tasks in four columns - To Do, In Progress, Submitted, Completed
-// (like the "Tasks & Progress" prototype screen). On phones the columns stack vertically.
-//
-// Props:
-//   tasks  array  the tasks to show (already filtered by the page)
 import Icon from '../common/Icon.jsx';
 import TaskCard from './TaskCard.jsx';
 import { TASK_COLUMNS } from './taskHelpers.js';

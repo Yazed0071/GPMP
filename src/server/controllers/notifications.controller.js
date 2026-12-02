@@ -1,9 +1,4 @@
-// In-app notifications (FR-20): every user can list, read and delete ONLY their own notifications.
-// Notifications are created by other features through services/notify.js
-// (announcements, deadlines, meetings, chat messages, feedback...).
-//
-// Live updates: after a change here the server sends 'notification:sync' { unreadCount } to all
-// open tabs of the user, so the navbar bell and the notifications page stay in step.
+// In-app notifications: every user can list, read and delete ONLY their own notifications.
 
 import { query } from '../config/db.js';
 import { HttpError } from '../utils/HttpError.js';
@@ -15,6 +10,10 @@ const NOTIFICATION_COLUMNS = `
   n.NotificationID AS id, n.Type AS type, n.Title AS title, n.Message AS message,
   n.Link AS link, n.IsRead AS isRead, n.CreatedAt AS createdAt`;
 
+// Keep legacy notifications in storage without exposing previews of the retired chat channel.
+export const VISIBLE_NOTIFICATION_SQL = `NOT (n.Type = 'Message' AND
+  (COALESCE(n.Link, '') REGEXP '^/chat[?]([^#]*&)?channel=Staff(&|$)' OR n.Title LIKE '% \u2014 Supervisor & Examiner' OR n.Title LIKE '% - Supervisor & Examiner'))`;
+
 // Converts the TINYINT IsRead flag to true/false
 function formatNotification(row) {
   return { ...row, isRead: toBool(row.isRead) };
@@ -22,9 +21,8 @@ function formatNotification(row) {
 
 // Number of unread notifications of one user (also used by the dashboard)
 export async function countUnread(userId) {
-  const rows = await query('SELECT COUNT(*) AS count FROM notification WHERE UserID = ? AND IsRead = 0', [
-    userId,
-  ]);
+  const rows = await query(`SELECT COUNT(*) AS count FROM notification n
+    WHERE n.UserID = ? AND n.IsRead = 0 AND ${VISIBLE_NOTIFICATION_SQL}`, [userId]);
   return rows[0].count;
 }
 
@@ -34,9 +32,9 @@ export async function emitNotificationSync(userId) {
   emitToUser(userId, 'notification:sync', { unreadCount: await countUnread(userId) });
 }
 
-// Loads one notification that belongs to the logged-in user, or throws 404
 async function findOwnNotification(userId, id) {
-  const rows = await query(`SELECT ${NOTIFICATION_COLUMNS} FROM notification n WHERE n.NotificationID = ? AND n.UserID = ?`, [
+  const rows = await query(`SELECT ${NOTIFICATION_COLUMNS} FROM notification n
+    WHERE n.NotificationID = ? AND n.UserID = ? AND ${VISIBLE_NOTIFICATION_SQL}`, [
     id,
     userId,
   ]);
@@ -44,10 +42,8 @@ async function findOwnNotification(userId, id) {
   return rows[0];
 }
 
-/**
- * GET /api/notifications?unread=true&limit=50
- * The user's notifications, newest first. unread=true returns only unread ones.
- */
+/* GET /api/notifications?unread=true&limit=50
+ * The user's notifications, newest first. unread=true returns only unread ones. */
 export async function listNotifications(req, res) {
   const limit = req.query.limit ? toInt(req.query.limit, 'Limit', { min: 1, max: 200 }) : 50;
   const onlyUnread = toBool(req.query.unread);
@@ -55,7 +51,7 @@ export async function listNotifications(req, res) {
   const rows = await query(
     `SELECT ${NOTIFICATION_COLUMNS}
        FROM notification n
-      WHERE n.UserID = ? ${onlyUnread ? 'AND n.IsRead = 0' : ''}
+      WHERE n.UserID = ? AND ${VISIBLE_NOTIFICATION_SQL} ${onlyUnread ? 'AND n.IsRead = 0' : ''}
       ORDER BY n.CreatedAt DESC, n.NotificationID DESC
       LIMIT ?`,
     [req.user.id, limit]
@@ -82,12 +78,12 @@ export async function markAsRead(req, res) {
 
 // PATCH /api/notifications/read-all -> { message, updated }
 export async function markAllAsRead(req, res) {
-  const result = await query('UPDATE notification SET IsRead = 1 WHERE UserID = ? AND IsRead = 0', [req.user.id]);
+  const result = await query(`UPDATE notification n SET IsRead = 1
+    WHERE n.UserID = ? AND n.IsRead = 0 AND ${VISIBLE_NOTIFICATION_SQL}`, [req.user.id]);
   await emitNotificationSync(req.user.id);
   res.json({ message: 'All notifications marked as read', updated: result.affectedRows });
 }
 
-// DELETE /api/notifications/:id -> { message }
 export async function deleteNotification(req, res) {
   const id = toInt(req.params.id, 'Notification id');
   await findOwnNotification(req.user.id, id);

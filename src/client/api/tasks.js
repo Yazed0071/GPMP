@@ -1,4 +1,3 @@
-// API functions for tasks, milestones and progress (FR-14, UC15). Backend: /api/tasks
 import { api } from './client.js';
 
 // params: { groupId?, status?, milestone? }

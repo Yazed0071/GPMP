@@ -1,22 +1,13 @@
-// ChatMessage: one message bubble in a conversation (UI fig 48).
-// Own messages are on the right (dark bubble); other people's on the left with their avatar.
-// The first message of a "run" (same sender, close in time) shows the name, role and time.
-//
-// Props:
-//   message     object    { id, text, date, sender: { id, name, role } }
-//   isOwn       boolean   true when the logged-in user sent it
-//   showHeader  boolean   show avatar + name + role + time (first message of a run)
-//   onDelete    function  optional; shows a delete button on own messages (UC6 alternative flow)
 import { useState } from 'react';
 import Avatar from '../common/Avatar.jsx';
 import Icon from '../common/Icon.jsx';
 import StatusBadge from '../common/StatusBadge.jsx';
 import ConfirmButton from '../common/ConfirmButton.jsx';
+import EmailOptions from '../common/EmailOptions.jsx';
 import { formatTime, formatDateTime } from '../../utils/format.js';
 import ChatAttachment from './ChatAttachment.jsx';
 import { MAX_MESSAGE_LENGTH } from './chatUtils.js';
 
-// Turns web addresses in the text into clickable links (React escapes everything else)
 function renderText(text) {
   const parts = text.split(/(https?:\/\/[^\s]+)/g);
   return parts.map((part, index) => {
@@ -39,17 +30,23 @@ function renderText(text) {
 }
 
 export default function ChatMessage({ message, isOwn, showHeader, onEdit, onDelete }) {
-  const { sender, date, text, editedAt, attachments = [] } = message;
+  const { sender, date, text, channel, editedAt, attachments = [] } = message;
   const [draft, setDraft] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [email, setEmail] = useState('none');
+
+  function closeEdit() {
+    setDraft(null);
+    setEmail('none');
+  }
 
   async function saveEdit(event) {
     event.preventDefault();
     if (saving || (!draft.trim() && !attachments.length)) return;
     setSaving(true);
     try {
-      await onEdit(message, draft);
-      setDraft(null);
+      await onEdit(message, draft, email);
+      closeEdit();
     } catch {
       // Keep the draft open when saving fails.
     } finally {
@@ -99,11 +96,13 @@ export default function ChatMessage({ message, isOwn, showHeader, onEdit, onDele
                 <textarea aria-label="Edit message text" rows={3} value={draft} readOnly={saving}
                   maxLength={MAX_MESSAGE_LENGTH} autoFocus onChange={(event) => setDraft(event.target.value)}
                   onKeyDown={(event) => {
-                    if (event.key === 'Escape' && !saving) setDraft(null);
+                    if (event.key === 'Escape' && !saving) closeEdit();
                   }} />
-                <div>
+                <EmailOptions role={sender.role} value={email} onChange={setEmail} disabled={saving}
+                  idPrefix={`chat-edit-email-${message.id}`} allowSupervisorAudience={channel !== 'Students'} />
+                <div className="chat-edit-actions">
                   <button type="button" className="btn btn-secondary btn-small" disabled={saving}
-                    onClick={() => setDraft(null)}>Cancel</button>
+                    onClick={closeEdit}>Cancel</button>
                   <button type="submit" className="btn btn-primary btn-small"
                     disabled={saving || (!draft.trim() && !attachments.length)}>
                     {saving ? 'Saving…' : 'Save'}

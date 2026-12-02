@@ -1,12 +1,3 @@
-// UserFormModal: the "Add user" and "Edit user" form for administrators.
-// When adding, the administrator picks the role first and the fields of that role appear:
-// major and GPA for students, department for staff, capacity and availability for supervisors.
-// The role of an existing user cannot be changed (the backend refuses it too).
-//
-// Props:
-//   user     object|null  the user to edit, or null to add a new user
-//   onClose  function     closes the modal
-//   onSaved  function     called with the saved user returned by the server
 import { useState } from 'react';
 import Modal from '../common/Modal.jsx';
 import FormField from '../common/FormField.jsx';

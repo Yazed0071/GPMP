@@ -1,32 +1,5 @@
 // Modal: a pop-up dialog shown on top of the page (for forms and confirmations).
 // It closes with the Escape key, the X button, or a click on the dark background.
-//
-// Props:
-//   open             boolean   show or hide the modal (required)
-//   onClose          function  called when the user closes it (required)
-//   title            string    heading of the dialog
-//   children         node      the content (usually a <form>)
-//   footer           node      optional buttons at the bottom (e.g. Cancel / Save)
-//   size             string    "small" (420px), "medium" (560px, default), "large" (820px)
-//   closeOnBackdrop  boolean   false = clicking outside does NOT close it (default true).
-//                              Use false for dialogs with a form, so typed text is not lost.
-//
-// Focus: the dialog first focuses the element marked with data-autofocus, else the first field
-// of the content, else the first footer button. Add data-autofocus to a safe button (e.g. Close)
-// when the first button would be a destructive one such as Delete.
-//
-// Modals can open on top of each other (e.g. the "Are you sure?" dialog inside the event details).
-// Only the top one reacts to Escape and Tab, and the page scrolls again when the LAST one closes.
-//
-// Example:
-//   <Modal open={showForm} onClose={() => setShowForm(false)} title="Add Task">
-//     <form className="form" onSubmit={handleSubmit}> ...
-//       <div className="form-actions">
-//         <button type="button" className="btn btn-secondary" onClick={() => setShowForm(false)}>Cancel</button>
-//         <button type="submit" className="btn btn-primary">Save</button>
-//       </div>
-//     </form>
-//   </Modal>
 import { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import Icon from './Icon.jsx';

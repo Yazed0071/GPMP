@@ -1,7 +1,3 @@
-// Supervisors list and supervisor selection (FR-5, UC11 Choose Supervisor).
-// Students request supervisors; only administrators assign them and manage
-// each supervisor's availability, maximum number of groups and department.
-
 import { query, withTransaction } from '../config/db.js';
 import { HttpError } from '../utils/HttpError.js';
 import { toInt, toBool, trimOrNull, checkMaxLength } from '../utils/validate.js';
@@ -15,11 +11,6 @@ const SUPERVISOR_SELECT = `
     FROM supervisor sp
     JOIN \`user\` u ON u.UserID = sp.UserID`;
 
-// ---------------------------------------------------------------------
-// Helpers (countSupervisorGroups is also used by the groups controller)
-// ---------------------------------------------------------------------
-
-// Turns a row into the API shape. currentSupervisorId marks the student's current choice.
 function toSupervisor(row, currentSupervisorId = null) {
   const isAvailable = Boolean(row.isAvailable);
   const isActive = Boolean(row.isActive);
@@ -45,10 +36,8 @@ async function findSupervisor(supervisorId) {
   return rows[0] || null;
 }
 
-/**
- * How many groups a supervisor has. excludeGroupId leaves one group out of the count
- * (used when an existing group is edited and keeps its supervisor).
- */
+/* How many groups a supervisor has. excludeGroupId leaves one group out of the count
+ * (used when an existing group is edited and keeps its supervisor). */
 export async function countSupervisorGroups(supervisorId, excludeGroupId = null) {
   const rows = await query(
     'SELECT COUNT(*) AS total FROM project_group WHERE SupervisorID = ? AND GroupID <> ?',
@@ -57,15 +46,9 @@ export async function countSupervisorGroups(supervisorId, excludeGroupId = null)
   return rows[0].total;
 }
 
-// ---------------------------------------------------------------------
-// Endpoints
-// ---------------------------------------------------------------------
-
-/**
- * GET /api/supervisors
+/* GET /api/supervisors
  * Every supervisor with their capacity (e.g. 2 of 3 groups) and availability.
- * Administrators also see deactivated accounts; students see which one is their current choice.
- */
+ * Administrators also see deactivated accounts; students see which one is their current choice. */
 export async function listSupervisors(req, res) {
   const isAdmin = req.user.role === 'Administrator';
   const where = isAdmin ? '' : 'WHERE u.IsActive = 1';
@@ -82,20 +65,16 @@ export async function listSupervisors(req, res) {
   res.json(rows.map((row) => ({ ...toSupervisor(row, currentSupervisorId), isRequested: row.id === requestedSupervisorId })));
 }
 
-/**
- * GET /api/supervisors/my-choice   (Student)
- * { groupId, groupName, supervisorId, canChange, message } for the supervisor selection page.
- */
+/* GET /api/supervisors/my-choice   (Student)
+ * { groupId, groupName, supervisorId, canChange, message } for the supervisor selection page. */
 export async function getMyChoice(req, res) {
   res.json(await studentSupervisorChoice(req.user));
 }
 
 export { requestSupervisor as chooseSupervisor } from './supervisor-requests.controller.js';
 
-/**
- * PATCH /api/supervisors/:id  { numberOfGroups?, isAvailable?, department? }   (Administrator)
- * FR-5: the administrator manages the list of available supervisors.
- */
+/* PATCH /api/supervisors/:id  { numberOfGroups?, isAvailable?, department? }   (Administrator)
+ * the administrator manages the list of available supervisors. */
 export async function updateSupervisor(req, res) {
   const supervisorId = toInt(req.params.id, 'Supervisor id');
   const current = await findSupervisor(supervisorId);

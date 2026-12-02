@@ -1,20 +1,14 @@
-// TaskFormModal: the pop-up form to add a new task or edit an existing one (UC15 Add Tasks).
-// Fields: title, description, due date, "milestone" checkbox and the student it is assigned to.
-//
-// Props:
-//   open     boolean   show or hide the form
-//   onClose  function  called when the form is closed without saving
-//   groupId  number    the group the task belongs to
-//   task     object    the task to edit, or null/undefined to add a new one
-//   onSaved  function  called with the saved task after a successful save
 import { useState } from 'react';
 import Modal from '../common/Modal.jsx';
 import FormField from '../common/FormField.jsx';
+import EmailOptions from '../common/EmailOptions.jsx';
 import { useApi } from '../../hooks/useApi.js';
+import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { createTask, getAssignees, updateTask } from '../../api/tasks.js';
 import { todayISO } from '../../utils/format.js';
 import { useSavedDraft } from '../../hooks/useSavedDraft.js';
+import { emailPayload, emailResultMessage } from '../../utils/emailOptions.js';
 
 export default function TaskFormModal({ open, onClose, groupId, task, onSaved }) {
   return (
@@ -26,6 +20,7 @@ export default function TaskFormModal({ open, onClose, groupId, task, onSaved })
 }
 
 function TaskForm({ groupId, task, onClose, onSaved }) {
+  const { user } = useAuth();
   const toast = useToast();
   const isEdit = Boolean(task);
 
@@ -39,6 +34,7 @@ function TaskForm({ groupId, task, onClose, onSaved }) {
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [emailChoice, setEmailChoice] = useState('none');
   const draft = useSavedDraft('task', groupId, (data) => {
     setValues({ title: data?.title ?? '', description: data?.description ?? '', dueDate: data?.dueDate ?? '',
       isMilestone: data?.isMilestone ?? false, assignedToStudentId: data?.assignedToStudentId ?? '' });
@@ -63,6 +59,7 @@ function TaskForm({ groupId, task, onClose, onSaved }) {
     try {
       await draft.discard();
       setValues({ title: '', description: '', dueDate: '', isMilestone: false, assignedToStudentId: '' });
+      setEmailChoice('none');
       setFormError('');
     } catch (err) {
       setFormError(err.message);
@@ -102,13 +99,17 @@ function TaskForm({ groupId, task, onClose, onSaved }) {
       dueDate: values.dueDate || null,
       isMilestone: values.isMilestone,
       assignedToStudentId: values.assignedToStudentId ? Number(values.assignedToStudentId) : null,
+      ...emailPayload(emailChoice),
     };
 
     setSaving(true);
     try {
       const saved = isEdit ? await updateTask(task.id, data) : await createTask({ ...data, groupId, ...draft.publishFields });
       draft.published();
+      setEmailChoice('none');
       toast.success(isEdit ? 'Task updated' : 'Task created and the team was notified');
+      const emailMessage = emailResultMessage(saved.emailAnnouncement);
+      if (emailMessage) toast.info(emailMessage);
       onSaved?.(saved);
     } catch (err) {
       setFormError(err.message);
@@ -191,6 +192,9 @@ function TaskForm({ groupId, task, onClose, onSaved }) {
         />
         This is a milestone (a key moment of the project)
       </label>
+
+      <EmailOptions role={user?.role} value={emailChoice} onChange={setEmailChoice} disabled={saving}
+        idPrefix="task-email" staffHint="Emails the team members and their supervisor." />
 
       <div className="form-actions">
         <button type="button" className="btn btn-secondary" onClick={onClose} disabled={saving}>

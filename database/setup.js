@@ -56,8 +56,6 @@ async function waitForMysqlCleanup(connection) {
   }
 }
 
-// Deletes every file in uploads/ (keeps .gitkeep, so the empty folder stays in Git).
-// Called right after the tables were re-created, when no row points to these files any more.
 async function clearUploads() {
   let removed = 0;
   for (const name of await fs.readdir(UPLOAD_DIR)) {

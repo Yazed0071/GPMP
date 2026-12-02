@@ -1,8 +1,6 @@
-/* ==========================================================================
-   User management styles: the users page and its modals. Every class starts with "users-".
-   global.css is loaded first (main.jsx), so this file wins ties. Rules that change a global
-   class (e.g. .table td) also use a more specific selector such as ".table.users-table td".
-   ========================================================================== */
+/* User management styles: the users page and its modals. Every class starts with "users-".
+global.css is loaded first (main.jsx), so this file wins ties. Rules that change a global
+class (e.g. .table td) also use a more specific selector such as ".table.users-table td". */
 
 /* ----- Filters above the table ----- */
 .users-toolbar {
@@ -102,7 +100,7 @@
 }
 
 /* Inactive rows are told apart by colour and background, not opacity: fading the whole row
-   made its text unreadable (it failed the WCAG contrast check). */
+made its text unreadable (it failed the WCAG contrast check). */
 .users-row-inactive .users-person strong {
   color: var(--color-muted);
 }

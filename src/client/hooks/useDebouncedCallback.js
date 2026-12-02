@@ -1,5 +1,3 @@
-// useDebouncedCallback: returns a function that waits until it has not been called for `delay`
-// milliseconds, then runs `callback` once. Used to batch bursts of live events into one reload.
 import { useCallback, useEffect, useRef } from 'react';
 
 export function useDebouncedCallback(callback, delay = 300) {

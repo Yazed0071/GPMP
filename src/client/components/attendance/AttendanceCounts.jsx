@@ -1,8 +1,3 @@
-// AttendanceCounts: small colored badges like "3 present · 1 late · 2 not recorded".
-// Statuses with a count of 0 are hidden to keep the row short.
-//
-// Props:
-//   counts  object  { present, absent, late, excused, notRecorded }
 import StatusBadge from '../common/StatusBadge.jsx';
 
 const PARTS = [

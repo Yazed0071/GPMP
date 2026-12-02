@@ -1,10 +1,3 @@
-// useBlobUrl: loads a PROTECTED file (image, video, PDF) and returns a temporary local URL
-// that <img>, <video> or <iframe> can use. Needed because uploaded files are only served
-// through authenticated API endpoints, and <video src="/api/..."> cannot send the login token.
-//
-// Usage:
-//   const { url, loading, error } = useBlobUrl(showcase ? `/showcase/${id}/video` : null);
-//   {url && <video src={url} controls />}
 import { useEffect, useState } from 'react';
 import { api } from '../api/client.js';
 

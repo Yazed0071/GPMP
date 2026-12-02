@@ -1,8 +1,3 @@
-// AnnouncementList: the latest announcements the user can see (FR-12), each linking to the
-// Announcements page.
-//
-// Props:
-//   items  array  announcements from GET /api/dashboard: { id, title, excerpt, date, publisherName, groupName }
 import { Link } from 'react-router-dom';
 import Icon from '../common/Icon.jsx';
 import EmptyState from '../common/EmptyState.jsx';

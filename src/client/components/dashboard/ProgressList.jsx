@@ -1,17 +1,3 @@
-// ProgressList: rows with an icon tile, a title, a details line, a status badge and a progress bar
-// ("Project Progress" on the dashboard, UI fig 47).
-//
-// Props:
-//   items  array of {
-//     key          unique key
-//     icon         Icon name for the tile (e.g. "project")
-//     color        tile and bar color: teal (default), blue, green, amber, red, purple
-//     title        bold first line
-//     meta         small grey details line
-//     progress     0-100
-//     status       optional status for a StatusBadge (e.g. "In Progress")
-//     to           optional page the row links to
-//   }
 import { Link } from 'react-router-dom';
 import Icon from '../common/Icon.jsx';
 import ProgressBar from '../common/ProgressBar.jsx';

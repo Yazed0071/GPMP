@@ -1,11 +1,3 @@
-// Demo-mode stand-in for the GPMP backend. It answers the website's /api requests from
-// sample data recorded from a real GPMP server (demo/data.json, loaded once), so the
-// published demo works without any server or database.
-//
-// - Signing in works with the demo accounts and the demo password.
-// - Reading works on every page that was recorded.
-// - Changes (create, edit, delete, upload) are refused with a friendly "demo" message.
-// Only loaded when IS_DEMO is true (see main.jsx).
 import { BASE_URL, DEMO_PASSWORD_HINT } from '../config/demo.js';
 
 const TOKEN_PREFIX = 'demo:';
@@ -53,6 +45,23 @@ function findRecorded(book, method, key) {
   return sameAddress ? book[sameAddress] : null;
 }
 
+function demoChatChannels(book, role) {
+  if (role !== 'Student' && role !== 'Supervisor') return [];
+  const records = book?.['GET /api/chat/channels']?.body || [];
+  const channels = records.filter(({ channel }) => channel === 'Group' || (role === 'Student' && channel === 'Students'));
+  if (role === 'Supervisor') return channels;
+  return channels.flatMap((entry) => {
+    if (entry.channel !== 'Group' || channels.some((other) => other.groupId === entry.groupId && other.channel === 'Students')) {
+      return [entry];
+    }
+    return [entry, { ...entry, channel: 'Students', label: `${entry.groupName} - Students only`,
+      members: entry.members.filter(({ role: memberRole }) => memberRole === 'Student'), lastMessage: null, unreadCount: 0 }];
+  });
+}
+
+const isRetiredChatNotification = ({ type, link, title }) => type === 'Message' &&
+  (/^\/chat\?(?:[^#]*&)?channel=Staff(?:&|$)/i.test(link || '') || / [-\u2014] Supervisor & Examiner$/.test(title || ''));
+
 // The posters search runs on the recorded list, so any search word works
 function searchPosters(recorded, key) {
   const params = new URL(key, 'http://demo').searchParams;
@@ -92,8 +101,39 @@ async function handle(method, key, init) {
   // ----- Reading -----
   if (method === 'GET') {
     if (key === '/api/auth/me') return userKey ? json(data.users[userKey].me) : error('Please sign in to continue.', 401);
+    const url = new URL(key, 'http://demo');
+    const role = data.users[userKey]?.me.role;
+    if (url.pathname === '/api/chat/channels') return json(demoChatChannels(book, role));
+    if (url.pathname === '/api/chat/unread-count') {
+      return json({ count: demoChatChannels(book, role).reduce((sum, entry) => sum + entry.unreadCount, 0) });
+    }
+    if (url.pathname === '/api/chat/messages') {
+      const channel = url.searchParams.get('channel');
+      const groupId = Number(url.searchParams.get('groupId'));
+      const allowed = demoChatChannels(book, role).some((entry) => entry.channel === channel && entry.groupId === groupId);
+      if (!allowed) return error('You do not have access to this chat.', 403);
+      const messages = book?.[`GET /api/chat/messages?${new URLSearchParams({ channel, groupId })}`];
+      return json(messages?.body || [], messages?.status || 200);
+    }
     const recorded = findRecorded(book, 'GET', key) || (userKey ? null : findRecorded(data.public, 'GET', key));
     if (recorded && key.startsWith('/api/posters?')) return searchPosters(recorded, key);
+    if (recorded && url.pathname === '/api/notifications') {
+      return json(recorded.body.filter((entry) => !isRetiredChatNotification(entry)), recorded.status);
+    }
+    if (recorded?.status === 200 && role === 'Administrator') {
+      const excludeAdminExaminerReview = (proposal) => proposal.status === 'Pending Examiner'
+        ? { ...proposal, canReview: false }
+        : proposal;
+      if (url.pathname === '/api/proposals') {
+        return json(recorded.body.map(excludeAdminExaminerReview), recorded.status);
+      }
+      if (/^\/api\/proposals\/\d+$/.test(url.pathname)) {
+        return json(excludeAdminExaminerReview(recorded.body), recorded.status);
+      }
+      if (/^\/api\/groups\/\d+$/.test(url.pathname) && recorded.body.proposals) {
+        return json({ ...recorded.body, proposals: recorded.body.proposals.map(excludeAdminExaminerReview) }, recorded.status);
+      }
+    }
     if (recorded) return json(recorded.body, recorded.status);
     if (/\/(download|video|image)(\?|$)/.test(key)) return error('Files cannot be downloaded in the demo.', 404);
     return error('This part has no sample data in the demo.', 404);
@@ -108,6 +148,14 @@ async function handle(method, key, init) {
     const body = JSON.parse(init.body || '{}');
     const params = Object.entries(body).filter(([name, value]) => name !== 'unread' && name !== 'title' && value !== undefined);
     const itemKey = normalise(`${key}?${new URLSearchParams(params.map(([n, v]) => [n, String(v)])).toString()}`);
+    if (key === '/api/ai/chat-summary') {
+      const channels = demoChatChannels(book, data.users[userKey]?.me.role);
+      if (!channels.some((entry) => entry.channel === body.channel && entry.groupId === Number(body.groupId))) {
+        return error('You do not have access to this chat.', 403);
+      }
+      const summary = book?.[`POST ${itemKey}`];
+      return summary ? json(summary.body, summary.status) : json({ source: 'basic', empty: true, messageCount: 0, unread: 0 });
+    }
     const recorded = book?.[`POST ${itemKey}`] || findRecorded(book, 'POST', key);
     if (recorded) return json(recorded.body, recorded.status);
     return error('The AI helper has no sample answer for this item in the demo.');

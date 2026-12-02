@@ -1,8 +1,3 @@
-// DocumentsPage: a group's project documents and submitted files (FR-16, FR-4, UC4).
-// - Students always see their own group; staff choose a group (kept in the URL as ?groupId=).
-// - Everyone except examiners can upload documents; everyone in the group can download.
-// - An archived project (FR-8) is read-only: only an administrator can still upload or delete.
-// - Files can be filtered by category and searched by name.
 import { useState } from 'react';
 import PageHeader from '../components/common/PageHeader.jsx';
 import GroupSelect from '../components/common/GroupSelect.jsx';
@@ -31,7 +26,7 @@ export default function DocumentsPage() {
   const [paramGroupId, setGroupId] = useGroupParam();
   const groupId = student ? user.groupId : paramGroupId;
 
-  // An archived project is kept as it is (FR-8): only an administrator may still change it
+  // An archived project is kept as it is: only an administrator may still change it
   const { groups } = useMyGroups();
   const isArchived =
     !isAdmin(user.role) && groups.find((group) => group.id === groupId)?.projectStatus === 'Archived';

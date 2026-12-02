@@ -1,16 +1,7 @@
-// AnnouncementFormModal: the pop-up form to publish a new announcement or edit one (UC7).
-// Administrators choose the audience: everyone, one role, or one group.
-// Supervisors always post to one of their own groups.
-// New announcement drafts are private to the author and saved in the database.
-//
-// Props:
-//   open          boolean
-//   onClose       function
-//   announcement  object|null   null = new announcement, otherwise the one being edited
-//   onSaved       function(savedAnnouncement, isNew)
 import { useEffect, useState } from 'react';
 import Modal from '../common/Modal.jsx';
 import FormField from '../common/FormField.jsx';
+import EmailOptions from '../common/EmailOptions.jsx';
 import GroupSelect from '../common/GroupSelect.jsx';
 import Icon from '../common/Icon.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
@@ -19,6 +10,7 @@ import { useMyGroups } from '../../hooks/useMyGroups.js';
 import { createAnnouncement, updateAnnouncement } from '../../api/announcements.js';
 import { TARGET_ROLE_LABELS } from './audience.js';
 import { useSavedDraft } from '../../hooks/useSavedDraft.js';
+import { emailPayload, emailResultMessage } from '../../utils/emailOptions.js';
 
 const EMPTY_FORM = { title: '', content: '', audience: 'everyone', groupId: null, groupRole: 'All' };
 
@@ -76,6 +68,7 @@ export default function AnnouncementFormModal({ open, onClose, announcement, onS
   const isNew = !announcement;
 
   const [form, setForm] = useState(EMPTY_FORM);
+  const [emailChoice, setEmailChoice] = useState('none');
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -93,6 +86,7 @@ export default function AnnouncementFormModal({ open, onClose, announcement, onS
     if (!open) return;
     setErrors({});
     setFormError('');
+    setEmailChoice('none');
     if (announcement) {
       setForm(formFromAnnouncement(announcement));
       setDraftRestored(false);
@@ -104,6 +98,7 @@ export default function AnnouncementFormModal({ open, onClose, announcement, onS
 
   function setField(name, value) {
     setForm((old) => ({ ...old, [name]: value }));
+    if (['audience', 'groupId', 'groupRole'].includes(name)) setEmailChoice('none');
     setErrors((old) => ({ ...old, [name]: undefined }));
   }
 
@@ -115,7 +110,7 @@ export default function AnnouncementFormModal({ open, onClose, announcement, onS
     ? GROUP_ROLE_OPTIONS
     : [...GROUP_ROLE_OPTIONS, { value: form.groupRole, label: `${TARGET_ROLE_LABELS[form.groupRole]} only` }];
 
-  // UC7 exceptional flow: incomplete content -> ask for a correction
+  // exceptional flow: incomplete content -> ask for a correction
   function validate() {
     const found = {};
     if (!form.title.trim()) found.title = 'Title is required';
@@ -127,7 +122,7 @@ export default function AnnouncementFormModal({ open, onClose, announcement, onS
 
   // Form values -> the body the API expects
   function buildPayload() {
-    const base = { title: form.title.trim(), content: form.content.trim() };
+    const base = { title: form.title.trim(), content: form.content.trim(), ...emailPayload(emailChoice) };
     if (toGroup) return { ...base, targetRole: form.groupRole, groupId: form.groupId };
     return { ...base, targetRole: form.audience === 'everyone' ? 'All' : form.audience, groupId: null };
   }
@@ -147,6 +142,8 @@ export default function AnnouncementFormModal({ open, onClose, announcement, onS
         draft.published();
       }
       onSaved(saved, isNew);
+      const delivery = emailResultMessage(saved.emailAnnouncement);
+      if (delivery) toast.info(delivery);
     } catch (err) {
       setFormError(err.message);
     } finally {
@@ -175,6 +172,7 @@ export default function AnnouncementFormModal({ open, onClose, announcement, onS
       await draft.discard();
       removeDraft(user.id);
       setForm(isAdmin ? EMPTY_FORM : { ...EMPTY_FORM, audience: 'group' });
+      setEmailChoice('none');
       setDraftRestored(false);
       setFormError('');
     } catch (err) {
@@ -267,9 +265,16 @@ export default function AnnouncementFormModal({ open, onClose, announcement, onS
           </div>
         )}
 
-        <p className="field-hint ann-email-hint">
-          <Icon name="mail" size={14} /> Everyone in the audience receives a notification and an email.
-        </p>
+        <EmailOptions
+          role={user.role}
+          value={emailChoice}
+          onChange={setEmailChoice}
+          idPrefix="announcement"
+          disabled={saving}
+          staffHint={toGroup || form.audience !== 'everyone'
+            ? 'Active recipients in the selected audience will receive this announcement by email.'
+            : 'All other active accounts will receive this announcement by email.'}
+        />
 
         <div className="form-actions">
           <button type="button" className="btn btn-secondary" onClick={onClose} disabled={saving}>

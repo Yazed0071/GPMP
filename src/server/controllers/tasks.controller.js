@@ -1,15 +1,3 @@
-// Tasks and milestones (FR-14, UC15 Add Tasks) and the progress summary (UI fig 46).
-//
-// Who may do what (the same rules are used for the "permissions" sent to the page):
-//   - The group's supervisor and administrators manage every task of the group.
-//   - Students of the group may add tasks for their own team, edit the tasks they created,
-//     and delete them while they have no submissions.
-//   - Students move tasks between 'To Do' and 'In Progress'. 'Submitted' is set automatically
-//     by a submission (UC5); 'Completed' is set by the supervisor or by an Approved feedback.
-//   - Examiners can view tasks but not change them.
-//   - The tasks of an archived project (FR-8) are kept as they are: only an administrator
-//     can still change them.
-
 import { query, withTransaction } from '../config/db.js';
 import { HttpError } from '../utils/HttpError.js';
 import {
@@ -31,6 +19,7 @@ import {
   assertGroupNotArchived,
 } from '../services/access.js';
 import { notify } from '../services/notify.js';
+import { readEmailOptions, sendOptionalUpdateEmail } from '../services/optionalUpdateEmail.js';
 import { dateInAppZone } from '../services/reminders.js';
 import { consumeDraft, getSubmissionDraftPaths, lockDraftForPublishing, lockWritableDraftGroup } from '../services/drafts.js';
 import { groupCondition, removeStoredFiles } from './files.controller.js';
@@ -59,16 +48,11 @@ const TASK_SELECT = `
 // Earliest due date first; tasks without a due date go last
 const TASK_ORDER = 'ORDER BY t.DueDate IS NULL, t.DueDate, t.TaskID';
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
 // A task is overdue when its due date has passed and nobody has submitted or finished it
 function isTaskOverdue(dueDate, status, today) {
   return Boolean(dueDate) && dueDate < today && STUDENT_STATUSES.includes(status);
 }
 
-// Turns a database row into the JSON shape the frontend uses
 function shapeTask(row, today = dateInAppZone()) {
   return {
     id: row.id,
@@ -89,14 +73,12 @@ function shapeTask(row, today = dateInAppZone()) {
   };
 }
 
-// Loads one task (API shape) or throws 404
 async function findTask(taskId) {
   const rows = await query(`${TASK_SELECT} WHERE t.TaskID = ?`, [taskId]);
   if (rows.length === 0) throw new HttpError(404, 'Task not found');
   return shapeTask(rows[0]);
 }
 
-// Loads a task from the URL (:id) and checks that the user may access its group
 async function findAccessibleTask(req) {
   const task = await findTask(toInt(req.params.id, 'Task id'));
   await assertGroupAccess(req.user, task.groupId);
@@ -112,7 +94,7 @@ async function getGroupRole(user, groupId) {
 
 // What this user may do with this task (sent to the page and used by the endpoints)
 async function getTaskPermissions(user, task) {
-  // FR-8: an archived project is read-only for everyone except administrators
+  // an archived project is read-only for everyone except administrators
   if (user.role !== 'Administrator' && (await isGroupArchived(task.groupId))) {
     return {
       canEdit: false,
@@ -142,7 +124,7 @@ async function getTaskPermissions(user, task) {
   };
 }
 
-// UC15 exceptional flow: required task details must be present
+// exceptional flow: required task details must be present
 function readTitle(value) {
   if (isBlank(value)) throw new HttpError(400, 'Task title is required', { field: 'title' });
   const title = String(value).trim();
@@ -195,14 +177,8 @@ async function notifyGroup(groupId, actorId, notification) {
   );
 }
 
-// ---------------------------------------------------------------------------
-// Endpoints
-// ---------------------------------------------------------------------------
-
-/**
- * GET /api/tasks?groupId=&status=&milestone=
- * Tasks of one group, or of every group the user can access (a student sees their group's).
- */
+/* GET /api/tasks?groupId=&status=&milestone=
+ * Tasks of one group, or of every group the user can access (a student sees their group's). */
 export async function listTasks(req, res) {
   const scope = await groupCondition(req.user, req.query.groupId, 't.GroupID');
   if (!scope) return res.json([]);
@@ -224,10 +200,8 @@ export async function listTasks(req, res) {
   res.json(rows.map((row) => shapeTask(row, today)));
 }
 
-/**
- * GET /api/tasks/progress?groupId=
- * FR-14: how far the group is - counts per status, percent completed and the milestones.
- */
+/* GET /api/tasks/progress?groupId=
+ * how far the group is - counts per status, percent completed and the milestones. */
 export async function getProgress(req, res) {
   const groupId = await assertGroupAccess(req.user, requestedGroupId(req));
   const today = dateInAppZone();
@@ -263,10 +237,8 @@ export async function getProgress(req, res) {
   });
 }
 
-/**
- * GET /api/tasks/assignees?groupId=
- * The students of a group, for the "Assign to" drop-down of the task form.
- */
+/* GET /api/tasks/assignees?groupId=
+ * The students of a group, for the "Assign to" drop-down of the task form. */
 export async function listAssignees(req, res) {
   const groupId = await assertGroupAccess(req.user, requestedGroupId(req));
   const rows = await query(
@@ -279,10 +251,8 @@ export async function listAssignees(req, res) {
   res.json(rows);
 }
 
-/**
- * GET /api/tasks/:id
- * One task with its submissions (newest first, with files and feedback) and what the user may do.
- */
+/* GET /api/tasks/:id
+ * One task with its submissions (newest first, with files and feedback) and what the user may do. */
 export async function getTask(req, res) {
   const task = await findAccessibleTask(req);
   const submissions = await getSubmissionsForTask(task.id);
@@ -290,25 +260,25 @@ export async function getTask(req, res) {
   res.json({ ...task, submissions, permissions });
 }
 
-/**
- * POST /api/tasks { groupId, title, description?, dueDate?, isMilestone?, assignedToStudentId? }
- * UC15: the supervisor (or an admin, or a student for their own team) adds a task.
- */
+/* POST /api/tasks { groupId, title, description?, dueDate?, isMilestone?, assignedToStudentId? }
+ * the supervisor (or an admin, or a student for their own team) adds a task. */
 export async function createTask(req, res) {
   requireFields(req.body, { groupId: 'Group', title: 'Task title' });
   const groupId = await assertGroupAccess(req.user, req.body.groupId);
-  await assertGroupNotArchived(req.user, groupId); // FR-8
+  await assertGroupNotArchived(req.user, groupId);
 
   const { isManager, isMember } = await getGroupRole(req.user, groupId);
   if (!isManager && !isMember) {
     throw new HttpError(403, "Only the group's supervisor or its students can add tasks.");
   }
 
+  const choice = readEmailOptions(req);
   const title = readTitle(req.body.title);
   const description = trimOrNull(req.body.description);
   const dueDate = readDueDate(req.body.dueDate);
   const isMilestone = toBool(req.body.isMilestone);
   const assignedTo = await readAssignee(req.body.assignedToStudentId, groupId);
+  const recipientIds = await getGroupUserIds(groupId, { students: true, supervisor: true });
 
   const taskId = await withTransaction(async (conn) => {
     // The task keeps a link to the group's current supervisor (task.SupervisorID).
@@ -325,27 +295,32 @@ export async function createTask(req, res) {
   });
   const task = await findTask(taskId);
 
-  // UC15: "the system stores the task and notifies students"
-  await notifyGroup(groupId, req.user.id, {
+  // "the system stores the task and notifies students"
+  const notification = {
+    type: 'Task',
     title: `New ${isMilestone ? 'milestone' : 'task'}: ${title}`,
     message: `${req.user.name} added "${title}"${dueDate ? ` (due ${dueDate})` : ''}.`,
     link: `/tasks/${task.id}`,
+  };
+  await notify(recipientIds.filter((id) => id !== req.user.id), notification);
+  const emailAnnouncement = await sendOptionalUpdateEmail({
+    actor: req.user, choice, groupId, recipientIds,
+    subject: notification.title, text: notification.message, link: notification.link,
   });
 
-  res.status(201).json(task);
+  res.status(201).json(emailAnnouncement ? { ...task, emailAnnouncement } : task);
 }
 
-/**
- * PUT /api/tasks/:id { title?, description?, dueDate?, isMilestone?, assignedToStudentId? }
- * Fields that are not sent keep their current value. The status is changed with PATCH /status.
- */
+/* PUT /api/tasks/:id { title?, description?, dueDate?, isMilestone?, assignedToStudentId? }
+ * Fields that are not sent keep their current value. The status is changed with PATCH /status. */
 export async function updateTask(req, res) {
   const current = await findAccessibleTask(req);
-  await assertGroupNotArchived(req.user, current.groupId); // FR-8
+  await assertGroupNotArchived(req.user, current.groupId);
   const permissions = await getTaskPermissions(req.user, current);
   if (!permissions.canEdit) throw new HttpError(403, 'You can only edit tasks you created.');
 
   const body = req.body;
+  const choice = readEmailOptions(req);
   const title = body.title === undefined ? current.title : readTitle(body.title);
   const description = body.description === undefined ? current.description : trimOrNull(body.description);
   // Keeping the old due date is always fine (even if it has passed); a NEW date must not be in the past
@@ -356,6 +331,10 @@ export async function updateTask(req, res) {
     body.assignedToStudentId === undefined
       ? current.assignedTo?.studentId ?? null
       : await readAssignee(body.assignedToStudentId, current.groupId);
+  const dateChanged = dueDate !== current.dueDate;
+  const recipientIds = dateChanged || (choice.enabled && req.user.role !== 'Student')
+    ? await getGroupUserIds(current.groupId, { students: true, supervisor: true })
+    : [];
 
   await query(
     `UPDATE task SET Title = ?, Description = ?, DueDate = ?, IsMilestone = ?, AssignedToStudentID = ?
@@ -364,24 +343,31 @@ export async function updateTask(req, res) {
   );
 
   // A changed deadline matters to the whole team
-  if (dueDate !== current.dueDate) {
-    await notifyGroup(current.groupId, req.user.id, {
+  const link = `/tasks/${current.id}`;
+  if (dateChanged) {
+    await notify(recipientIds.filter((id) => id !== req.user.id), {
+      type: 'Task',
       title: `Due date changed: ${title}`,
       message: dueDate ? `"${title}" is now due on ${dueDate}.` : `"${title}" no longer has a due date.`,
-      link: `/tasks/${current.id}`,
+      link,
     });
   }
 
-  res.json(await findTask(current.id));
+  const task = await findTask(current.id);
+  const emailAnnouncement = await sendOptionalUpdateEmail({
+    actor: req.user, choice, groupId: current.groupId, recipientIds,
+    subject: `Task updated: ${title}`,
+    text: `${req.user.name} updated "${title}"${dueDate ? ` (due ${dueDate})` : ''}.`,
+    link,
+  });
+  res.json(emailAnnouncement ? { ...task, emailAnnouncement } : task);
 }
 
-/**
- * PATCH /api/tasks/:id/status { status }
- * Students: 'To Do' <-> 'In Progress'. Supervisor/admin: 'To Do', 'In Progress' or 'Completed'.
- */
+/* PATCH /api/tasks/:id/status { status }
+ * Students: 'To Do' <-> 'In Progress'. Supervisor/admin: 'To Do', 'In Progress' or 'Completed'. */
 export async function updateTaskStatus(req, res) {
   const task = await findAccessibleTask(req);
-  await assertGroupNotArchived(req.user, task.groupId); // FR-8
+  await assertGroupNotArchived(req.user, task.groupId);
   requireFields(req.body, ['status']);
   const status = oneOf(req.body.status, TASK_STATUSES, 'Status');
 
@@ -416,14 +402,12 @@ export async function updateTaskStatus(req, res) {
   res.json(await findTask(task.id));
 }
 
-/**
- * DELETE /api/tasks/:id
+/* DELETE /api/tasks/:id
  * The supervisor or an admin, or the student who created it while it has no submissions.
- * Its submissions, their feedback and files are deleted too (database cascade + disk).
- */
+ * Its submissions, their feedback and files are deleted too (database cascade + disk). */
 export async function deleteTask(req, res) {
   const task = await findAccessibleTask(req);
-  await assertGroupNotArchived(req.user, task.groupId); // FR-8
+  await assertGroupNotArchived(req.user, task.groupId);
   const permissions = await getTaskPermissions(req.user, task);
   if (!permissions.canDelete) {
     const isCreator = task.createdBy?.id === req.user.id;

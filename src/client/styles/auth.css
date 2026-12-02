@@ -1,9 +1,7 @@
-/* ==========================================================================
-   Auth styles: landing page (UI fig 42), sign-in and password pages (UI fig 41)
-   and the shared password widgets. Every class starts with "auth-".
-   global.css is loaded first (main.jsx), so this file wins ties. Rules that change
-   a global class (e.g. .btn) also use a more specific selector such as ".btn.auth-cta".
-   ========================================================================== */
+/* Auth styles: landing page, sign-in and password pages
+and the shared password widgets. Every class starts with "auth-".
+global.css is loaded first (main.jsx), so this file wins ties. Rules that change
+a global class (e.g. .btn) also use a more specific selector such as ".btn.auth-cta". */
 
 /* ----- Shared pieces ----- */
 

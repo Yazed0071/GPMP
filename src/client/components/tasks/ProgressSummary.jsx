@@ -1,9 +1,3 @@
-// ProgressSummary: the group's overall progress - a ring with the percent completed
-// and the number of tasks in each status (FR-14, "Overall Progress" in UI fig 46).
-//
-// Props:
-//   progress  object  from GET /api/tasks/progress
-//                     { total, toDo, inProgress, submitted, completed, overdue, percent }
 import ProgressRing from '../common/ProgressRing.jsx';
 import Icon from '../common/Icon.jsx';
 import { plural } from '../../utils/format.js';

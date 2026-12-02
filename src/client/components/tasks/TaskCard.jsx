@@ -1,8 +1,3 @@
-// TaskCard: one task on the board (title, milestone tag, assignee and due date).
-// The whole card is a link to the task's detail page.
-//
-// Props:
-//   task  object  a task from GET /api/tasks
 import { Link } from 'react-router-dom';
 import Avatar from '../common/Avatar.jsx';
 import Icon from '../common/Icon.jsx';

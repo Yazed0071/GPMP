@@ -1,11 +1,3 @@
-// NotificationItem: one notification row (icon by type, title, message, time, unread dot).
-// Used in the navbar bell dropdown and on the notifications page.
-//
-// Props:
-//   notification  object    { id, type, title, message, link, isRead, createdAt }
-//   onOpen        function  called with the notification when the row is clicked
-//   actions       node      optional buttons on the right (e.g. "mark as read", "delete")
-//   compact       boolean   smaller layout for the dropdown (message on one line)
 import Icon from '../common/Icon.jsx';
 import StatusBadge from '../common/StatusBadge.jsx';
 import { timeAgo, formatDateTime } from '../../utils/format.js';

@@ -5,7 +5,7 @@ This part of GPMP covers how people talk to each other and where students find h
 | Feature | Requirements | Backend | Frontend page |
 | --- | --- | --- | --- |
 | Group chat (students + supervisor) | FR-9, UC6 | `/api/chat` | `/chat` (ChatPage) |
-| Supervisor–examiner chat | FR-10, UC12 | `/api/chat` | `/chat` (ChatPage) |
+| Students-only chat | FR-9, UC6 | `/api/chat` | `/chat` (ChatPage) |
 | Announcements (+ email) | FR-12, UC7, UC8 | `/api/announcements` | `/announcements` (AnnouncementsPage) |
 | Notifications | FR-20 | `/api/notifications` | navbar bell + `/notifications` (NotificationsPage) |
 | Learning resources | FR-17 | `/api/resources` | `/resources` (ResourcesPage) |
@@ -43,7 +43,7 @@ src/client/styles/chat.css, announcements.css, notifications.css, resources.css 
 
 ---
 
-## 2. Chat — `/api/chat`
+## 2. Chat - `/api/chat`
 
 ### Channels
 
@@ -52,13 +52,13 @@ A **channel** is one group plus one type (`chat_message.MsgType`):
 | Channel | Members | Socket.IO room |
 | --- | --- | --- |
 | `Group` | the group's students + its supervisor | `group:<groupId>` |
-| `Staff` | the group's supervisor + its examiner | `staff:<groupId>` |
+| `Students` | the group's students | `students:<groupId>` |
 
-- Students have the `Group` channel of their own group.
-- Supervisors have the `Group` channel of every group they supervise, and its `Staff` channel when the
-  group has an examiner.
-- Examiners have the `Staff` channel of every group they examine that has a supervisor.
-- Administrators have no chat channels (they get an empty list and 403 on messages).
+- Students have the `Group` and `Students` channels of their own group.
+- Supervisors have the `Group` channel of every group they supervise.
+- Examiners and administrators have no chat channels. They get an empty list and 403 on messages.
+
+Legacy `Staff` messages and attachments are retained in the database. Their message, attachment, and chat summary routes return 403.
 
 A user who is removed from a group loses access immediately (UC6 exceptional flow): every request
 checks membership again, and the answer is 403 `"You do not have access to this chat."`.
@@ -71,6 +71,8 @@ checks membership again, and the answer is 403 `"You do not have access to this 
 | `GET /api/chat/unread-count` | everyone | `{ count }` of unread chat messages (all channels) |
 | `GET /api/chat/messages?groupId=&channel=&before=&limit=` | channel members | one page of messages, oldest first |
 | `POST /api/chat/messages` | channel members | send a message |
+| `PATCH /api/chat/messages/:id` | the sender | edit your own message text |
+| `GET /api/chat/attachments/:id/download` | channel members | download a chat attachment |
 | `DELETE /api/chat/messages/:id` | the sender | delete your own message (UC6 alternative flow) |
 | `PATCH /api/chat/read` | channel members | mark the channel's message notifications as read |
 
@@ -79,31 +81,30 @@ checks membership again, and the answer is 403 `"You do not have access to this 
 ```json
 [{
   "groupId": 1, "groupName": "Team Alpha", "channel": "Group",
-  "label": "Team Alpha — Group chat",
+  "label": "Team Alpha - Group chat",
   "members": [{ "id": 2, "name": "Dr. Ahmed Alotaibi", "role": "Supervisor" }, { "id": 8, "name": "Abdullah Alrashid", "role": "Student" }],
   "lastMessage": { "text": "Yes, a short live demo...", "senderId": 2, "senderName": "Dr. Ahmed Alotaibi", "date": "2026-09-28T14:08:00.000Z" },
   "unreadCount": 3
 }]
 ```
 
-Ordered by group name; a group's `Group` channel comes before its `Staff` channel. The Staff label is
-`"Team Alpha — Supervisor & Examiner"`. `lastMessage` is `null` when nobody has written yet.
+Results are ordered by group name, with `Group` before `Students`. `lastMessage` is `null` for an empty channel.
 
-**GET /api/chat/messages?groupId=1&channel=Group** → `[{ id, groupId, channel, text, date, sender: { id, name, role } }]`
+**GET /api/chat/messages?groupId=1&channel=Group** → `[{ id, groupId, channel, text, date, editedAt, attachments, sender: { id, name, role } }]`
 
 - Returns the newest `limit` messages (default 50, max 100) in **ascending** order.
 - To load older messages send `before=<id of the oldest message you have>`. Fewer than `limit`
   results means there is nothing older.
-- 400 bad/missing `groupId` or `channel` (`"Group is required"`, `"Channel must be one of: Group, Staff"`),
+- 400 bad/missing `groupId` or `channel` (`"Group is required"`, `"Channel must be one of: Group, Students"`),
   404 `"Group not found"`, 403 `"You do not have access to this chat."`.
 - A deleted user shows as `sender: { id: null, name: "Former user", role: null }`.
 
 **POST /api/chat/messages** `{ "groupId": 1, "channel": "Group", "text": "Hello team" }` → 201 the message
 
-1. The text is trimmed; empty → 400 `"Message cannot be empty."`; more than 2000 characters → 400.
-2. The message is saved (`Staff` messages also store `ReceiverUserID` = the other person).
+1. The text is trimmed. A message needs text or an attachment, and text is limited to 2000 characters.
+2. A multipart POST includes `groupId` and `channel` in the URL and `text` and up to five `files` in the form. Each file may be up to 20 MB.
 3. The sender's own unread message notifications for this channel are marked read.
-4. The other members are notified (type `Message`, link `/chat?groupId=1&channel=Group`) — see
+4. The other members are notified (type `Message`, link `/chat?groupId=1&channel=Group`) - see
    *collapsing* below.
 5. Socket event `chat:message` (the message object) is sent to the channel's room.
 
@@ -119,26 +120,24 @@ still a member). Sends socket event `chat:deleted` `{ id, groupId, channel }` to
 A busy chat must not flood the notification list. For each recipient:
 
 - If they have **no unread** `Message` notification with the channel link → a new one is created with
-  `notify()`: title `"New message in Team Alpha — Group chat"`, message `"<sender>: <text>"`.
+  `notify()`: title `"New message in Team Alpha - Group chat"`, message `"<sender>: <text>"`.
 - If they **already have an unread one** → that row is updated instead: title
-  `"3 new messages in Team Alpha — Group chat"`, the newest text, and `CreatedAt = now` (so it moves to the
+  `"3 new messages in Team Alpha - Group chat"`, the newest text, and `CreatedAt = now` (so it moves to the
   top). The update is sent live as `notification:updated`.
 
 The number in the title is what `unreadCount` (per channel) and `/api/chat/unread-count` add up.
 Opening the channel (PATCH `/read`) marks it read, so the next message starts a new notification.
 
-Links without a channel (`/chat?groupId=1`) open the user's *default*
-channel of that group — `Staff` for examiners, `Group` for everyone else — and are counted/marked read
-for that channel.
+Links without a channel (`/chat?groupId=1`) open Group chat. Retired Staff previews are excluded from notification lists and unread counts.
 
 ---
 
-## 3. Announcements — `/api/announcements`
+## 3. Announcements - `/api/announcements`
 
 | Method & path | Who | What it does |
 | --- | --- | --- |
 | `GET /api/announcements?limit=` | everyone | visible announcements, newest first (default limit 200) |
-| `POST /api/announcements` | Supervisor, Administrator | publish (+ notification and email to the audience) |
+| `POST /api/announcements` | Supervisor, Administrator | publish and notify the audience, with optional email |
 | `PUT /api/announcements/:id` | the publisher or an Administrator | edit (sets `AnnouncementEditDate`) |
 | `DELETE /api/announcements/:id` | the publisher or an Administrator | delete |
 
@@ -147,7 +146,7 @@ for that channel.
 `AND (GroupID IS NULL OR the user can access that group)`. The publisher always sees their own.
 
 Example: supervisor1's announcement to Team Alpha is visible to Alpha's students and examiner, to
-supervisor1 and to administrators — **not** to student4 (Team Beta).
+supervisor1 and to administrators - **not** to student4 (Team Beta).
 
 **Response item**
 
@@ -161,7 +160,7 @@ supervisor1 and to administrators — **not** to student4 (Team Beta).
 }
 ```
 
-**POST / PUT body**: `{ title, content, targetRole?, groupId? }`
+**POST / PUT body**: `{ title, content, targetRole?, groupId?, sendEmailAnnouncement? }`
 
 - `title` and `content` are required: 400 `"Title is required"`, `"Content is required"` (UC7
   exceptional flow). Title ≤ 200 characters, content ≤ 10,000.
@@ -171,12 +170,15 @@ supervisor1 and to administrators — **not** to student4 (Team Beta).
   `"You can only post announcements to the groups you supervise."`.
 - On PUT, fields that are not sent keep their old value.
 - In-app recipients (type `Announcement`, link `/announcements`): with a group, the group's students,
-  supervisor and examiner who match `targetRole`. Without a group, every active user with the target
+  supervisor and examiners who match `targetRole`. Without a group, every active user with the target
   role receives the notification, or all active users when the target is `All`. The publisher is excluded.
+- Pass `sendEmailAnnouncement: true` to send the published or edited announcement to its active
+  audience by email. Opt-in applies once and is never stored in drafts. The publishing or editing
+  user receives a copy. The response adds `emailAnnouncement: { sent, failed, skipped }`.
 
 ---
 
-## 4. Notifications — `/api/notifications`
+## 4. Notifications - `/api/notifications`
 
 Users only ever see and change **their own** notifications (another user's id → 404).
 
@@ -193,7 +195,7 @@ Message, Feedback, Task, Proposal, System.
 
 ---
 
-## 5. Resources — `/api/resources`
+## 5. Resources - `/api/resources`
 
 | Method & path | Who | What it does |
 | --- | --- | --- |
@@ -216,11 +218,12 @@ Body: `{ title, description?, url, category }`. Item: `{ id, title, description,
 
 | Event | Sent to | Data | Used by |
 | --- | --- | --- | --- |
-| `chat:message` | `group:<gid>` / `staff:<gid>` | the message | ChatPage (list preview, unread badge), ChatConversation |
-| `chat:deleted` | `group:<gid>` / `staff:<gid>` | `{ id, groupId, channel }` | ChatConversation, ChatPage |
+| `chat:message` | `group:<gid>` / `students:<gid>` | the message | ChatPage (list preview, unread badge), ChatConversation |
+| `chat:updated` | `group:<gid>` / `students:<gid>` | the edited message | ChatConversation, ChatPage |
+| `chat:deleted` | `group:<gid>` / `students:<gid>` | `{ id, groupId, channel }` | ChatConversation, ChatPage |
 | `notification:new` | `user:<id>` | the notification | bell (+1, toast), NotificationsPage, AnnouncementsPage (reload) |
 | `notification:updated` | `user:<id>` | the collapsed chat notification | bell, NotificationsPage (move to top) |
-| `notification:sync` | `user:<id>` | `{ unreadCount }` | bell, NotificationsPage, ChatPage — sent after read / read-all / delete / chat read, so all open tabs agree |
+| `notification:sync` | `user:<id>` | `{ unreadCount }` | bell, NotificationsPage, ChatPage - sent after read / read-all / delete / chat read, so all open tabs agree |
 
 ---
 
@@ -267,10 +270,10 @@ Supervisors/admins add resources; edit/delete buttons appear only where `canEdit
 
 `npm run test:smoke` (see the main README) covers this area: the chat channels of each role, sending
 a message and receiving it live over Socket.IO (and not in another group), unread counts and marking a
-channel read, 403 for student→Staff / examiner→Group / another group / admin, deleting your own
+channel read, 403 for retired Staff requests / examiner / another group / admin, deleting your own
 message, announcement visibility for every role, notifications (read-all, someone else's → 404) and
 adding, editing and deleting resources (including a non-http link → 400).
 
 Handy demo steps: sign in as **student1** and **student2** in two browsers, open `/chat` in both and
-type — messages appear instantly and the other user's bell shows "New message in Team Alpha — Group chat",
+type - messages appear instantly and the other user's bell shows "New message in Team Alpha - Group chat",
 which becomes "2 new messages ..." instead of a second notification.

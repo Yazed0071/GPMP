@@ -1,5 +1,3 @@
-// Routes for /api/ai: the AI helpers. All need a signed-in user and are rate-limited per user.
-
 import { Router } from 'express';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { aiLimiter } from '../middleware/rateLimit.js';

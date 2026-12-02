@@ -1,12 +1,3 @@
-// ProjectForm: the title / description / academic year form used to create a project
-// (inside a card) and to edit it (inside a modal) - FR-3.
-//
-// Props:
-//   initialValues  object    { title, description, academicYear } (empty for a new project)
-//   submitLabel    string    text of the submit button
-//   onSubmit       function  async ({ title, description, academicYear }) => ...; a thrown
-//                            error's message is shown at the top of the form
-//   onCancel       function  optional; shows a Cancel button
 import { useState } from 'react';
 import FormField from '../common/FormField.jsx';
 
@@ -24,7 +15,6 @@ export default function ProjectForm({ initialValues = {}, submitLabel = 'Save', 
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
 
-  // Returns an object of field -> message for every problem (empty when all is fine)
   function validate() {
     const found = {};
     if (!title.trim()) found.title = 'Please enter the project title';

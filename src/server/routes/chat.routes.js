@@ -1,6 +1,3 @@
-// Routes for /api/chat: group chat (FR-9, UC6) and supervisor–examiner chat (FR-10, UC12).
-// Channel membership is checked inside the controller (administrators have no channels).
-
 import { Router } from 'express';
 import { requireAuth } from '../middleware/auth.js';
 import {

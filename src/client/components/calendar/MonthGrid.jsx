@@ -1,14 +1,3 @@
-// MonthGrid: the month view of the calendar (FR-13). 7 columns (Sunday to Saturday), one cell per
-// day with colored chips for the day's items and "+N more" when a day is busy.
-// On phones the chips are replaced by small colored dots (see calendar.css).
-//
-// Props:
-//   month         Date      first day of the month to show
-//   itemsByDay    object    { 'YYYY-MM-DD': [items] } from groupItemsByDay()
-//   onDayClick    function  called with the day ('YYYY-MM-DD') when a day is clicked
-//   onItemClick   function  called with an item when its chip is clicked
-//   onMoreClick   function  called with the day when "+N more" is clicked
-//   highlightDay  string    optional day to highlight (e.g. opened from a notification link)
 import EventChip from './EventChip.jsx';
 import { statusColor } from '../common/StatusBadge.jsx';
 import { formatLongDate, todayISO, plural } from '../../utils/format.js';

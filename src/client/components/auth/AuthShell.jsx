@@ -1,12 +1,4 @@
-// AuthShell: the frame of the sign-in and password pages (UI fig 41).
-// Desktop: a navy brand panel on the left and the form on the right.
-// Phones: the brand panel shrinks to a small top bar with the logo.
-//
-// Props:
-//   title     string  big heading above the form, e.g. "Sign in to GPMP"
-//   subtitle  string  one line under the heading
-//   children  node    the form (or message) of the page
-//   footer    node    optional small text under the form
+// AuthShell: the frame of the sign-in and password pages.
 import { Link } from 'react-router-dom';
 import Icon from '../common/Icon.jsx';
 import '../../styles/auth.css';

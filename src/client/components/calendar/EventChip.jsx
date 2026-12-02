@@ -1,10 +1,3 @@
-// EventChip: a small colored label for one calendar item inside a day cell of the month grid.
-// The color shows the type (Deadline red, Meeting blue, Presentation purple, Academic green, Task amber).
-//
-// Props:
-//   item      object    a calendar item from GET /api/events
-//   onClick   function  called with the item when the chip is clicked
-//   showTime  boolean   show the start time before the title (false on the later days of a long event)
 import { statusColor } from '../common/StatusBadge.jsx';
 import { isFinishedTask, shortTime } from './calendarUtils.js';
 

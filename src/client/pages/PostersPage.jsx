@@ -1,6 +1,3 @@
-// PostersPage: the public wall of project posters. Everyone can open it, also without
-// signing in. Students see a "Your team's poster" card to post or replace their poster;
-// the group's students, its supervisor and administrators can remove a poster.
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from '../components/common/Icon.jsx';

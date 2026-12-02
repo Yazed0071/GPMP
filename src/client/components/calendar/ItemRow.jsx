@@ -1,11 +1,3 @@
-// ItemRow: one calendar item as a clickable row (time, colored bar, title, details, badges).
-// Used by the agenda view and by the "items of this day" dialog.
-//
-// Props:
-//   item     object    a calendar item from GET /api/events
-//   day      string    optional day ('YYYY-MM-DD') the row is listed under; on the later days of a
-//                      multi-day event the time is replaced by "Ongoing"
-//   onClick  function  called with the item when the row is clicked
 import StatusBadge, { statusColor } from '../common/StatusBadge.jsx';
 import Icon from '../common/Icon.jsx';
 import { itemTimeLabel, itemDayKeys, isFinishedTask } from './calendarUtils.js';

@@ -1,11 +1,3 @@
-// AuthContext: remembers who is logged in and shares it with every page (FR-1, FR-2).
-// The login token (JWT) is saved in localStorage under 'gpmp_token'. When the app starts
-// with a saved token, it asks the backend "who am I?" (GET /api/auth/me).
-//
-// Usage:
-//   const { user, loading, login, logout, refreshUser, hasRole } = useAuth();
-//   (signedOut is also available: true right after the user pressed "Sign out")
-//   if (hasRole('Supervisor', 'Administrator')) { ...show a button... }
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api, clearToken, getToken, setToken } from '../api/client.js';
 import { useToast } from './ToastContext.jsx';
@@ -89,7 +81,6 @@ export function AuthProvider({ children }) {
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
-// Returns { user, loading, signedOut, login, logout, refreshUser, hasRole }
 export function useAuth() {
   const context = useContext(AuthContext);
   if (!context) throw new Error('useAuth must be used inside <AuthProvider>');

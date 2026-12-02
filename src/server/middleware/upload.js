@@ -1,13 +1,3 @@
-// File-upload middlewares (built on multer). They save uploaded files into
-// uploads/ with a random unique name and reject wrong types or sizes.
-//   uploadFile  -> one document in the form field "file"   (max 20 MB)
-//   uploadFiles -> up to 5 documents in the field "files"   (max 20 MB each)
-//   uploadVideo -> one video in the field "video"           (max 200 MB, mp4/webm/mov)
-//   uploadPoster -> one image in the field "poster"         (max 10 MB, png/jpg/webp)
-// After the middleware, the file details are in req.file (or req.files for uploadFiles).
-// Empty (0-byte) files are refused as damaged (UC5 exceptional flow).
-// Uploaded files are never public: they are downloaded only through checked endpoints.
-
 import crypto from 'node:crypto';
 import path from 'node:path';
 import multer from 'multer';
@@ -36,7 +26,6 @@ const storage = multer.diskStorage({
   },
 });
 
-// Returns a multer file filter that only accepts the given extensions
 function onlyExtensions(allowed, message) {
   return (req, file, cb) => {
     const extension = path.extname(file.originalname).toLowerCase();
@@ -54,7 +43,6 @@ function createUploader({ allowed, typeMessage, maxMb, limits }) {
   });
 }
 
-// Turns multer's technical errors into friendly 400 messages
 function toFriendlyError(err, { maxMb, fieldName, maxCount }) {
   if (!(err instanceof multer.MulterError)) return err;
 
@@ -71,7 +59,6 @@ function toFriendlyError(err, { maxMb, fieldName, maxCount }) {
   }
 }
 
-// Runs a multer middleware and passes any error on in our friendly format
 function withFriendlyErrors(multerMiddleware, options) {
   return (req, res, next) => {
     multerMiddleware(req, res, (err) => {
@@ -79,7 +66,7 @@ function withFriendlyErrors(multerMiddleware, options) {
         next(toFriendlyError(err, options));
         return;
       }
-      // UC5 exceptional flow: an empty (0-byte) file is damaged or was not read correctly.
+      // exceptional flow: an empty (0-byte) file is damaged or was not read correctly.
       // The error handler deletes the stored files for us.
       const uploaded = req.file ? [req.file] : Array.isArray(req.files) ? req.files : [];
       if (uploaded.some((file) => file.size === 0)) {
@@ -101,7 +88,7 @@ const chatUploader = createUploader({
   allowed: [...ALLOWED_DOCUMENT_EXTENSIONS, '.webp'],
   typeMessage: 'This file type is not allowed in chat.',
   maxMb: DOCUMENT_MAX_MB,
-  limits: { fields: 1, fieldSize: 8 * 1024 },
+  limits: { fields: 3, fieldSize: 8 * 1024 },
 });
 
 const videoUploader = createUploader({
@@ -146,12 +133,7 @@ export const uploadVideo = withFriendlyErrors(videoUploader.single('video'), {
   maxCount: 1,
 });
 
-/**
- * Picks the values you need to save a row in the `file` table from a multer file.
- * Example:
- *   const info = getFileInfo(req.file);
- *   // -> { fileName: 'Report.pdf', filePath: '1727...-ab12.pdf', fileSize: 52311, mimeType: 'application/pdf' }
- */
+/* Picks the values you need to save a row in the `file` table from a multer file. */
 export function getFileInfo(file) {
   return {
     fileName: file.originalname.slice(0, 255), // the name shown to users

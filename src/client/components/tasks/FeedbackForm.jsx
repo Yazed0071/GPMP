@@ -1,19 +1,13 @@
-// FeedbackForm: the supervisor's structured feedback on a submission (FR-11, UC13).
-// Decision (Approved / Needs Revision), strengths, improvements and the main comments.
-// Used to give new feedback and to edit earlier feedback (UC13 alternative flow).
-//
-// Props:
-//   submissionId  number    the submission being reviewed
-//   feedback      object    existing feedback to edit, or null for new feedback
-//   onSaved       function  called with the saved feedback
-//   onCancel      function  optional; shows a Cancel button
 import { useId, useState } from 'react';
 import FormField from '../common/FormField.jsx';
+import EmailOptions from '../common/EmailOptions.jsx';
 import Icon from '../common/Icon.jsx';
+import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import AiNote from '../common/AiNote.jsx';
 import { createFeedback, updateFeedback } from '../../api/feedback.js';
 import { draftFeedback } from '../../api/ai.js';
+import { emailPayload, emailResultMessage } from '../../utils/emailOptions.js';
 
 const DECISIONS = [
   { value: 'Approved', icon: 'check', hint: 'The task will be marked as completed.', className: 'task-decision-approved' },
@@ -21,6 +15,7 @@ const DECISIONS = [
 ];
 
 export default function FeedbackForm({ submissionId, feedback, onSaved, onCancel }) {
+  const { user } = useAuth();
   const toast = useToast();
   const idPrefix = useId(); // unique ids, because several forms can be on one page
   const [decision, setDecision] = useState(feedback?.decision || '');
@@ -30,6 +25,7 @@ export default function FeedbackForm({ submissionId, feedback, onSaved, onCancel
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [emailChoice, setEmailChoice] = useState('none');
   const [drafting, setDrafting] = useState(false);
   const [draftInfo, setDraftInfo] = useState(null); // { source, filesRead, filesTotal } of the last AI draft
 
@@ -67,18 +63,21 @@ export default function FeedbackForm({ submissionId, feedback, onSaved, onCancel
     event.preventDefault();
     setFormError('');
 
-    // UC13 exceptional flow: empty feedback is not accepted
+    // exceptional flow: empty feedback is not accepted
     const found = {};
     if (!decision) found.decision = 'Please choose a decision.';
     if (!comments.trim()) found.comments = 'Please enter your feedback comments.';
     setErrors(found);
     if (Object.keys(found).length > 0) return;
 
-    const data = { decision, strengths, improvements, comments };
+    const data = { decision, strengths, improvements, comments, ...emailPayload(emailChoice) };
     setSaving(true);
     try {
       const saved = feedback ? await updateFeedback(feedback.id, data) : await createFeedback({ ...data, submissionId });
+      setEmailChoice('none');
       toast.success(feedback ? 'Feedback updated' : 'Feedback sent to the students');
+      const emailMessage = emailResultMessage(saved.emailAnnouncement);
+      if (emailMessage) toast.info(emailMessage);
       onSaved?.(saved);
     } catch (err) {
       setFormError(err.message);
@@ -180,6 +179,9 @@ export default function FeedbackForm({ submissionId, feedback, onSaved, onCancel
         }}
         error={errors.comments}
       />
+
+      <EmailOptions role={user?.role} value={emailChoice} onChange={setEmailChoice} disabled={saving}
+        idPrefix={`${idPrefix}-email`} staffHint="Emails the students in this group." />
 
       <div className="form-actions">
         {onCancel && (

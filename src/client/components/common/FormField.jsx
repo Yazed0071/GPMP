@@ -1,3 +1,4 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 export default function FormField({
   id,
   label,
@@ -9,6 +10,7 @@ export default function FormField({
   className = '',
   ...rest
 }) {
+  const { t } = useLocale();
   const describedBy = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ');
 
   let control = children;
@@ -29,7 +31,7 @@ export default function FormField({
   return (
     <div className={`form-field ${error ? 'has-error' : ''} ${className}`.trim()}>
       <label htmlFor={id}>
-        {label}
+        {t(label)}
         {required && (
           <span className="required" aria-hidden="true">
             {' '}*
@@ -39,12 +41,12 @@ export default function FormField({
       {control}
       {hint && (
         <p className="field-hint" id={`${id}-hint`}>
-          {hint}
+          {t(hint)}
         </p>
       )}
       {error && (
         <p className="field-error" id={`${id}-error`}>
-          {error}
+          {t(error)}
         </p>
       )}
     </div>

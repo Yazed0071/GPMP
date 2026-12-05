@@ -1,9 +1,11 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 import { useState } from 'react';
 import Avatar from '../common/Avatar.jsx';
 import Icon from '../common/Icon.jsx';
 import { channelKey, channelTitle, chatListTime } from './chatUtils.js';
 
 export default function ChannelList({ channels, selectedKey, onSelect, userId }) {
+  const { t } = useLocale();
   const [search, setSearch] = useState('');
 
   const text = search.trim().toLowerCase();
@@ -31,22 +33,20 @@ export default function ChannelList({ channels, selectedKey, onSelect, userId })
   return (
     <div className="chat-channels">
       <div className="chat-channels-search">
-        <label htmlFor="chat-search" className="sr-only">
-          Search conversations
-        </label>
+        <label htmlFor="chat-search" className="sr-only">{t('Search conversations')}</label>
         <div className="input-with-icon">
           <Icon name="search" size={16} />
           <input
             id="chat-search"
             type="search"
-            placeholder="Search conversations..."
+            placeholder={t('Search conversations...')}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
       </div>
 
-      {teams.length === 0 && <p className="chat-channels-empty">No conversations match your search.</p>}
+      {teams.length === 0 && <p className="chat-channels-empty">{t('No conversations match your search.')}</p>}
 
       {teams.map((team) => (
         <div key={team.groupId} className="chat-team">
@@ -56,7 +56,7 @@ export default function ChannelList({ channels, selectedKey, onSelect, userId })
               const key = channelKey(c.groupId, c.channel);
               const selected = key === selectedKey;
               const last = c.lastMessage;
-              const sender = last && last.senderId === userId ? 'You' : last?.senderName;
+              const sender = last && last.senderId === userId ? t('You') : last?.senderName;
               return (
                 <li key={key}>
                   <button
@@ -78,11 +78,11 @@ export default function ChannelList({ channels, selectedKey, onSelect, userId })
                         {last && <span className="chat-channel-time">{chatListTime(last.date)}</span>}
                       </span>
                       <span className="chat-channel-bottom">
-                        <span className="chat-channel-preview truncate">
-                          {last ? `${sender}: ${last.text}` : 'No messages yet'}
+                        <span className="chat-channel-preview truncate" dir="auto">
+                          {last ? t('{value1}: {value2}', { value1: sender, value2: last.text }) : t('No messages yet')}
                         </span>
                         {c.unreadCount > 0 && (
-                          <span className="chat-unread" aria-label={`${c.unreadCount} unread`}>
+                          <span className="chat-unread" aria-label={t('{value1} unread', { value1: c.unreadCount })}>
                             {c.unreadCount > 99 ? '99+' : c.unreadCount}
                           </span>
                         )}

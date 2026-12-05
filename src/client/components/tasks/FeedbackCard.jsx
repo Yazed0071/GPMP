@@ -1,9 +1,11 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 import Avatar from '../common/Avatar.jsx';
 import Icon from '../common/Icon.jsx';
 import StatusBadge from '../common/StatusBadge.jsx';
 import { formatDateTime } from '../../utils/format.js';
 
 export default function FeedbackCard({ feedback, canEdit = false, onEdit }) {
+  const { locale, t } = useLocale();
   const approved = feedback.decision === 'Approved';
   const author = feedback.givenBy?.name || 'Former user';
 
@@ -14,15 +16,14 @@ export default function FeedbackCard({ feedback, canEdit = false, onEdit }) {
         <div className="task-feedback-author">
           <strong>{author}</strong>
           <span className="tiny muted">
-            {formatDateTime(feedback.createdAt)}
-            {feedback.isEdited && ' · edited'}
+            {formatDateTime(feedback.createdAt, locale)}
+            {feedback.isEdited && t('· edited')}
           </span>
         </div>
         <StatusBadge status={feedback.decision} dot />
         {canEdit && (
           <button type="button" className="btn btn-ghost btn-small" onClick={onEdit}>
-            <Icon name="edit" size={14} /> Edit
-          </button>
+            <Icon name="edit" size={14} />{' ' + t('Edit')}</button>
         )}
       </header>
 
@@ -31,16 +32,14 @@ export default function FeedbackCard({ feedback, canEdit = false, onEdit }) {
           {feedback.strengths && (
             <section className="task-feedback-section task-feedback-strengths">
               <h4>
-                <Icon name="star" size={14} /> Strengths
-              </h4>
+                <Icon name="star" size={14} />{' ' + t('Strengths')}</h4>
               <p>{feedback.strengths}</p>
             </section>
           )}
           {feedback.improvements && (
             <section className="task-feedback-section task-feedback-improvements">
               <h4>
-                <Icon name="trendingUp" size={14} /> Improvements
-              </h4>
+                <Icon name="trendingUp" size={14} />{' ' + t('Improvements')}</h4>
               <p>{feedback.improvements}</p>
             </section>
           )}
@@ -49,8 +48,7 @@ export default function FeedbackCard({ feedback, canEdit = false, onEdit }) {
 
       <section className="task-feedback-section">
         <h4>
-          <Icon name="chat" size={14} /> Comments
-        </h4>
+          <Icon name="chat" size={14} />{' ' + t('Comments')}</h4>
         <p>{feedback.comments}</p>
       </section>
     </article>

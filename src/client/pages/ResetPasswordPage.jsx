@@ -1,4 +1,5 @@
 // ResetPasswordPage: Reset Password, step 2.
+import { useLocale } from '../context/LocaleContext.jsx';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useToast } from '../context/ToastContext.jsx';
@@ -13,6 +14,7 @@ import '../styles/auth.css';
 const INVALID_LINK = 'This reset link is invalid or has expired. Please request a new one.';
 
 export default function ResetPasswordPage() {
+  const { t } = useLocale();
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token') || '';
   const navigate = useNavigate();
@@ -27,14 +29,11 @@ export default function ResetPasswordPage() {
   // Without a token the link is broken, so offer to send a new one
   if (!token) {
     return (
-      <AuthShell title="Reset link not valid" subtitle={INVALID_LINK}>
+      <AuthShell title={t('Reset link not valid')} subtitle={INVALID_LINK}>
         <div className="auth-actions">
           <Link to="/forgot-password" className="btn btn-primary">
-            <Icon name="mail" size={16} /> Request a new link
-          </Link>
-          <Link to="/login" className="btn btn-secondary">
-            Back to sign in
-          </Link>
+            <Icon name="mail" size={16} />{' ' + t('Request a new link')}</Link>
+          <Link to="/login" className="btn btn-secondary">{t('Back to sign in')}</Link>
         </div>
       </AuthShell>
     );
@@ -63,12 +62,11 @@ export default function ResetPasswordPage() {
 
   return (
     <AuthShell
-      title="Choose a new password"
-      subtitle="Pick a password you have not used before. You will use it the next time you sign in."
+      title={t('Choose a new password')}
+      subtitle={t('Pick a password you have not used before. You will use it the next time you sign in.')}
       footer={
         <Link to="/login" className="auth-back-link">
-          <Icon name="arrowLeft" size={16} /> Back to sign in
-        </Link>
+          <Icon name="arrowLeft" size={16} />{' ' + t('Back to sign in')}</Link>
       }
     >
       <form className="form auth-form" onSubmit={handleSubmit} noValidate>
@@ -79,7 +77,7 @@ export default function ResetPasswordPage() {
               <strong>{serverError.message}</strong>
               {linkProblem && (
                 <p className="auth-alert-note">
-                  <Link to="/forgot-password">Request a new reset link</Link>
+                  <Link to="/forgot-password">{t('Request a new reset link')}</Link>
                 </p>
               )}
             </div>
@@ -103,11 +101,10 @@ export default function ResetPasswordPage() {
 
         <button type="submit" className="btn btn-dark btn-large btn-block auth-submit" disabled={saving}>
           {saving ? (
-            <Loading inline text="Saving..." />
+            <Loading inline text={t('Saving...')} />
           ) : (
             <>
-              <Icon name="lock" size={18} /> Save new password
-            </>
+              <Icon name="lock" size={18} />{' ' + t('Save new password')}</>
           )}
         </button>
       </form>

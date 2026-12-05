@@ -4,10 +4,10 @@ import { BrowserRouter } from 'react-router-dom';
 
 // The shared styles are loaded FIRST, so each page's own stylesheet (styles/<page>.css) comes later and wins when both set the same thing.
 import '@fontsource-variable/dm-sans/opsz.css';
-import '@fontsource/playfair-display/latin-600.css';
-import '@fontsource/playfair-display/latin-700.css';
 import './styles/global.css';
+import './styles/preferences.css';
 import App from './App.jsx';
+import { LocaleProvider } from './context/LocaleContext.jsx';
 import { ToastProvider } from './context/ToastContext.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { SocketProvider } from './context/SocketContext.jsx';
@@ -21,14 +21,16 @@ function start() {
   createRoot(document.getElementById('root')).render(
   <StrictMode>
     <BrowserRouter basename={basename}>
-      <ToastProvider>
-        <AuthProvider>
-          <SocketProvider>
-            <App />
-            {IS_DEMO && <DemoBadge />}
-          </SocketProvider>
-        </AuthProvider>
-      </ToastProvider>
+      <LocaleProvider>
+        <ToastProvider>
+          <AuthProvider>
+            <SocketProvider>
+              <App />
+              {IS_DEMO && <DemoBadge />}
+            </SocketProvider>
+          </AuthProvider>
+        </ToastProvider>
+      </LocaleProvider>
     </BrowserRouter>
   </StrictMode>
   );

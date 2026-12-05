@@ -1,5 +1,7 @@
 # Groups, projects, proposals, supervisors, examiners and showcase
 
+Groups expose `projectStage`: `GP1`, `GP2`, or `null` (not set). Administrators can set it through `POST /groups` and `PUT /groups/:id`. Omitting it on an update preserves the current value; `null` clears it. Existing groups remain unset after migration 011. Each group still has at most one supervisor and can have multiple examiners.
+
 This part of GPMP covers **FR-3 to FR-8, FR-18, FR-19** and the use cases **UC10 Manage Groups,
 UC11 Choose Supervisor, UC16 Evaluate Proposal, UC17 Proposal Feedback**.
 

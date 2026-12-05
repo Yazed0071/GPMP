@@ -1,3 +1,4 @@
+import { useLocale } from '../context/LocaleContext.jsx';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import Card from '../components/common/Card.jsx';
@@ -14,6 +15,7 @@ import { plural } from '../utils/format.js';
 import '../styles/showcase.css';
 
 export default function ShowcasePage() {
+  const { t } = useLocale();
   const [searchParams, setSearchParams] = useSearchParams();
   const search = searchParams.get('search') || '';
   const year = searchParams.get('year') || '';
@@ -59,24 +61,22 @@ export default function ShowcasePage() {
   const isFiltered = Boolean(search || year);
 
   let content;
-  if (loading) content = <Loading text="Loading projects..." />;
+  if (loading) content = <Loading text={t('Loading projects...')} />;
   else if (error) content = <ErrorMessage error={error} onRetry={reload} />;
   else if (projects.length === 0) {
     content = (
       <Card>
         <EmptyState
           icon="trophy"
-          title={isFiltered ? 'No projects found' : 'No completed projects yet'}
+          title={isFiltered ? t('No projects found') : t('No completed projects yet')}
           message={
             isFiltered
-              ? 'Try other words or another academic year.'
-              : 'Completed and archived graduation projects will appear here.'
+              ? t('Try other words or another academic year.')
+              : t('Completed and archived graduation projects will appear here.')
           }
           action={
             isFiltered && (
-              <button type="button" className="btn btn-secondary" onClick={clearFilters}>
-                Clear filters
-              </button>
+              <button type="button" className="btn btn-secondary" onClick={clearFilters}>{t('Clear filters')}</button>
             )
           }
         />
@@ -87,14 +87,12 @@ export default function ShowcasePage() {
       <>
         <p className="show-results-line">
           {plural(projects.length, 'project')}
-          {search && ` matching "${search}"`}
-          {year && ` from ${year}`}
+          {search && t('matching "{value1}"', { value1: search })}
+          {year && t('from {value1}', { value1: year })}
           {isFiltered && (
             <>
               {' · '}
-              <button type="button" className="link-button" onClick={clearFilters}>
-                Clear filters
-              </button>
+              <button type="button" className="link-button" onClick={clearFilters}>{t('Clear filters')}</button>
             </>
           )}
         </p>
@@ -114,27 +112,23 @@ export default function ShowcasePage() {
   return (
     <>
       <section className="hero show-hero">
-        <h1>Projects Showcase</h1>
-        <p>Browse completed graduation projects - with final reports, demo videos and team information.</p>
+        <h1>{t('Projects Showcase')}</h1>
+        <p>{t('Browse completed graduation projects - with final reports, demo videos and team information.')}</p>
       </section>
 
       <form className="show-search" role="search" onSubmit={handleSearch}>
         <div className="input-with-icon">
           <Icon name="search" size={18} />
-          <label htmlFor="showcase-search" className="sr-only">
-            Search projects
-          </label>
+          <label htmlFor="showcase-search" className="sr-only">{t('Search projects')}</label>
           <input
             id="showcase-search"
             type="search"
-            placeholder="Search projects by title, topic, or supervisor..."
+            placeholder={t('Search projects by title, topic, or supervisor...')}
             value={searchText}
             onChange={(event) => setSearchText(event.target.value)}
           />
         </div>
-        <button type="submit" className="btn btn-dark">
-          Search
-        </button>
+        <button type="submit" className="btn btn-dark">{t('Search')}</button>
       </form>
 
       <Tabs tabs={yearTabs} active={year} onChange={(value) => updateParams({ year: value })} ariaLabel="Academic year" />

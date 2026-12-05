@@ -11,14 +11,14 @@ Every class starts with "notif-". */
 .notif-bell-count {
   position: absolute;
   top: 3px;
-  right: 2px;
+  inset-inline-end: 2px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-width: 19px;
   height: 19px;
   padding: 0 5px;
-  border: 2px solid #fff;
+  border: 2px solid var(--color-surface);
   border-radius: var(--radius-full);
   background: var(--color-danger);
   color: #fff;
@@ -31,7 +31,7 @@ Every class starts with "notif-". */
 .notif-dropdown {
   position: absolute;
   top: calc(100% + 8px);
-  right: 0;
+  inset-inline-end: 0;
   z-index: 50;
   display: flex;
   flex-direction: column;
@@ -122,7 +122,7 @@ Every class starts with "notif-". */
   border: none;
   background: none;
   color: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 .notif-item .notif-icon {
@@ -177,7 +177,7 @@ Every class starts with "notif-". */
   display: flex;
   flex-shrink: 0;
   gap: 0.25rem;
-  padding-right: 0.9rem;
+  padding-inline-end: 0.9rem;
 }
 .notif-actions .notif-delete:hover {
   background: var(--color-danger-soft);
@@ -222,8 +222,8 @@ Every class starts with "notif-". */
   .notif-dropdown {
     position: fixed;
     top: calc(var(--navbar-height) - 6px);
-    right: 0.75rem;
-    left: 0.75rem;
+    inset-inline-end: 0.75rem;
+    inset-inline-start: 0.75rem;
     width: auto;
     max-height: calc(100vh - var(--navbar-height) - 1.5rem);
   }
@@ -237,6 +237,6 @@ Every class starts with "notif-". */
   }
   .notif-actions {
     flex-direction: column;
-    padding-right: 0.5rem;
+    padding-inline-end: 0.5rem;
   }
 }

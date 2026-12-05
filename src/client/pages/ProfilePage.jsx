@@ -1,3 +1,4 @@
+import { useLocale } from '../context/LocaleContext.jsx';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -21,15 +22,16 @@ import '../styles/profile.css';
 
 // Small grey note for fields only an administrator may change
 function AdminOnlyNote() {
+  const { t } = useLocale();
   return (
     <span className="profile-admin-note">
-      <Icon name="lock" size={12} /> Changed by the administrator
-    </span>
+      <Icon name="lock" size={12} />{' ' + t('Changed by the administrator')}</span>
   );
 }
 
 // ----- Personal details: view mode and edit mode -----
 function PersonalDetailsCard({ profile, onSaved }) {
+  const { t, locale } = useLocale();
   const toast = useToast();
   const isStudent = profile.role === 'Student';
   const [editing, setEditing] = useState(false);
@@ -77,14 +79,13 @@ function PersonalDetailsCard({ profile, onSaved }) {
 
   return (
     <Card
-      title="Personal details"
+      title={t('Personal details')}
       icon="user"
       iconColor="teal"
       actions={
         !editing && (
           <button type="button" className="btn btn-secondary btn-small" onClick={startEditing}>
-            <Icon name="edit" size={14} /> Edit
-          </button>
+            <Icon name="edit" size={14} />{' ' + t('Edit')}</button>
         )
       }
     >
@@ -93,13 +94,13 @@ function PersonalDetailsCard({ profile, onSaved }) {
           {formError && (
             <div className="alert alert-error" role="alert">
               <Icon name="alert" size={18} />
-              <span>{formError}</span>
+              <span>{t(formError)}</span>
             </div>
           )}
           <div className="form-row">
             <FormField
               id="profile-name"
-              label="Full name"
+              label={t('Full name')}
               required
               maxLength={100}
               autoComplete="name"
@@ -111,58 +112,54 @@ function PersonalDetailsCard({ profile, onSaved }) {
               id="profile-extra"
               label={extraLabel}
               maxLength={100}
-              placeholder={isStudent ? 'e.g. Software Engineering' : 'e.g. Computer Science'}
+              placeholder={isStudent ? t('e.g. Software Engineering') : t('e.g. Computer Science')}
               value={extra}
               onChange={(event) => setExtra(event.target.value)}
             />
           </div>
-          <p className="field-hint">
-            Your email address{isStudent ? ' and GPA' : ''} can only be changed by the administrator.
-          </p>
+          <p className="field-hint">{t('Your email address')}{isStudent ? t('and GPA') : ''}{' ' + t('can only be changed by the administrator.')}</p>
           <div className="form-actions">
-            <button type="button" className="btn btn-secondary" onClick={() => setEditing(false)} disabled={saving}>
-              Cancel
-            </button>
+            <button type="button" className="btn btn-secondary" onClick={() => setEditing(false)} disabled={saving}>{t('Cancel')}</button>
             <button type="submit" className="btn btn-primary" disabled={saving}>
-              {saving ? 'Saving...' : 'Save changes'}
+              {saving ? t('Saving...') : t('Save changes')}
             </button>
           </div>
         </form>
       ) : (
         <dl className="profile-details">
           <div>
-            <dt>Full name</dt>
+            <dt>{t('Full name')}</dt>
             <dd>{profile.name}</dd>
           </div>
           <div>
-            <dt>Email</dt>
+            <dt>{t('Email')}</dt>
             <dd>
               {profile.email}
               <AdminOnlyNote />
             </dd>
           </div>
           <div>
-            <dt>Role</dt>
+            <dt>{t('Role')}</dt>
             <dd>
               <StatusBadge status={profile.role} />
             </dd>
           </div>
           <div>
             <dt>{extraLabel}</dt>
-            <dd>{extraValue || <span className="muted">Not set</span>}</dd>
+            <dd>{extraValue || <span className="muted">{t('Not set')}</span>}</dd>
           </div>
           {isStudent && (
             <div>
-              <dt>GPA</dt>
+              <dt>{t('GPA')}</dt>
               <dd>
-                {profile.gpa !== null ? Number(profile.gpa).toFixed(2) : <span className="muted">Not set</span>}
+                {profile.gpa !== null ? Number(profile.gpa).toFixed(2) : <span className="muted">{t('Not set')}</span>}
                 <AdminOnlyNote />
               </dd>
             </div>
           )}
           <div>
-            <dt>Member since</dt>
-            <dd>{formatDate(profile.createdAt)}</dd>
+            <dt>{t('Member since')}</dt>
+            <dd>{formatDate(profile.createdAt, locale)}</dd>
           </div>
         </dl>
       )}
@@ -172,8 +169,9 @@ function PersonalDetailsCard({ profile, onSaved }) {
 
 // ----- Role details: group, supervision, examination or administration -----
 function GroupList({ groups }) {
+  const { t } = useLocale();
   if (groups.length === 0) {
-    return <EmptyState compact icon="users" title="No groups yet" message="Groups you are assigned to appear here." />;
+    return <EmptyState compact icon="users" title={t('No groups yet')} message={t('Groups you are assigned to appear here.')} />;
   }
   return (
     <ul className="list profile-groups">
@@ -187,7 +185,7 @@ function GroupList({ groups }) {
               {group.name}
             </Link>
             <div className="meta">
-              <span>{group.projectTitle || 'No project yet'}</span>
+              <span>{group.projectTitle || t('No project yet')}</span>
               <span>{plural(group.memberCount, 'student')}</span>
             </div>
           </div>
@@ -199,16 +197,16 @@ function GroupList({ groups }) {
 }
 
 function RoleDetailsCard({ profile }) {
+  const { t } = useLocale();
   if (profile.role === 'Student') {
     return (
       <Card
-        title="My group"
+        title={t('My group')}
         icon="users"
         iconColor="blue"
         actions={
           profile.groupId && (
-            <Link to="/project" className="btn btn-ghost btn-small">
-              My project <Icon name="arrowRight" size={14} />
+            <Link to="/project" className="btn btn-ghost btn-small">{t('My project') + ' '}<Icon name="arrowRight" size={14} />
             </Link>
           )
         }
@@ -216,31 +214,31 @@ function RoleDetailsCard({ profile }) {
         {profile.groupId ? (
           <dl className="profile-details">
             <div>
-              <dt>Group</dt>
+              <dt>{t('Group')}</dt>
               <dd>{profile.groupName}</dd>
             </div>
             <div>
-              <dt>Project</dt>
+              <dt>{t('Project')}</dt>
               <dd className="profile-project">
-                {profile.projectTitle || <span className="muted">No project yet</span>}
+                {profile.projectTitle || <span className="muted">{t('No project yet')}</span>}
                 {profile.projectStatus && <StatusBadge status={profile.projectStatus} />}
               </dd>
             </div>
             <div>
-              <dt>Supervisor</dt>
-              <dd>{profile.supervisorName || <span className="muted">Not chosen yet</span>}</dd>
+              <dt>{t('Supervisor')}</dt>
+              <dd>{profile.supervisorName || <span className="muted">{t('Not chosen yet')}</span>}</dd>
             </div>
             <div>
-              <dt>Examiners</dt>
-              <dd>{examinerNames(profile) || <span className="muted">Not assigned yet</span>}</dd>
+              <dt>{t('Examiners')}</dt>
+              <dd>{examinerNames(profile) || <span className="muted">{t('Not assigned yet')}</span>}</dd>
             </div>
           </dl>
         ) : (
           <EmptyState
             compact
             icon="users"
-            title="You are not in a group yet"
-            message="The administrator will add you to a project group."
+            title={t('You are not in a group yet')}
+            message={t('The administrator will add you to a project group.')}
           />
         )}
       </Card>
@@ -252,16 +250,15 @@ function RoleDetailsCard({ profile }) {
     const percent = max > 0 ? Math.min(100, Math.round((profile.groupCount / max) * 100)) : 0;
     return (
       <Card
-        title="Supervision"
-        subtitle="Availability and capacity are managed by the administrator."
+        title={t('Supervision')}
+        subtitle={t('Availability and capacity are managed by the administrator.')}
         icon="supervisor"
         iconColor="purple"
       >
         <div className="profile-capacity">
           <div className="profile-capacity-head">
             <span>
-              <strong>{profile.groupCount}</strong> of {max} groups
-            </span>
+              <strong>{profile.groupCount}</strong>{' ' + t('of') + ' '}{max}{' ' + t('groups')}</span>
             <StatusBadge status={profile.isAvailable ? 'Available' : 'Unavailable'} dot />
           </div>
           <ProgressBar value={percent} color={percent >= 100 ? 'amber' : 'teal'} size="small" />
@@ -273,7 +270,7 @@ function RoleDetailsCard({ profile }) {
 
   if (profile.role === 'Examiner') {
     return (
-      <Card title="Groups I examine" subtitle={plural(profile.groupCount, 'group')} icon="proposal" iconColor="purple">
+      <Card title={t('Groups I examine')} subtitle={plural(profile.groupCount, 'group')} icon="proposal" iconColor="purple">
         <GroupList groups={profile.currentGroups} />
       </Card>
     );
@@ -281,15 +278,15 @@ function RoleDetailsCard({ profile }) {
 
   // Administrator: shortcuts to the management pages
   return (
-    <Card title="Administration" icon="shield" iconColor="navy">
+    <Card title={t('Administration')} icon="shield" iconColor="navy">
       <div className="profile-shortcuts">
         <Link to="/users" className="profile-shortcut">
           <span className="icon-tile tile-navy">
             <Icon name="shield" size={18} />
           </span>
           <span>
-            <strong>Manage users</strong>
-            <small>Accounts, roles and passwords</small>
+            <strong>{t('Manage users')}</strong>
+            <small>{t('Accounts, roles and passwords')}</small>
           </span>
         </Link>
         <Link to="/groups" className="profile-shortcut">
@@ -297,8 +294,8 @@ function RoleDetailsCard({ profile }) {
             <Icon name="users" size={18} />
           </span>
           <span>
-            <strong>Manage groups</strong>
-            <small>Members, supervisors and examiners</small>
+            <strong>{t('Manage groups')}</strong>
+            <small>{t('Members, supervisors and examiners')}</small>
           </span>
         </Link>
       </div>
@@ -307,6 +304,7 @@ function RoleDetailsCard({ profile }) {
 }
 
 export default function ProfilePage() {
+  const { t, locale } = useLocale();
   const { refreshUser } = useAuth();
   const { data: profile, loading, error, reload, setData } = useApi(() => getProfile(), []);
 
@@ -318,15 +316,15 @@ export default function ProfilePage() {
 
   return (
     <>
-      <PageHeader title="My Profile" subtitle="Your account details, your role and your password." />
+      <PageHeader title={t('My Profile')} />
 
       {loading ? (
-        <Loading text="Loading your profile..." />
+        <Loading text={t('Loading your profile...')} />
       ) : error ? (
         <ErrorMessage error={error} onRetry={reload} />
       ) : (
         <>
-          <section className="hero profile-hero" aria-label="Account summary">
+          <section className="hero profile-hero" aria-label={t('Account summary')}>
             <Avatar name={profile.name} size="large" />
             <div className="profile-hero-text">
               <h2>{profile.name}</h2>
@@ -335,7 +333,7 @@ export default function ProfilePage() {
                   <Icon name="mail" size={15} /> {profile.email}
                 </span>
                 <span>
-                  <Icon name="calendar" size={15} /> Member since {formatDate(profile.createdAt)}
+                  <Icon name="calendar" size={15} />{' ' + t('Member since') + ' '}{formatDate(profile.createdAt, locale)}
                 </span>
               </div>
             </div>
@@ -348,8 +346,8 @@ export default function ProfilePage() {
               <RoleDetailsCard profile={profile} />
             </div>
             <Card
-              title="Change password"
-              subtitle="Use at least 8 characters with a letter and a number."
+              title={t('Change password')}
+              subtitle={t('Use at least 8 characters with a letter and a number.')}
               icon="lock"
               iconColor="amber"
             >

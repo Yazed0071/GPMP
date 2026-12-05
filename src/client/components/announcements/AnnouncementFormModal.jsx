@@ -1,3 +1,4 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 import { useEffect, useState } from 'react';
 import Modal from '../common/Modal.jsx';
 import FormField from '../common/FormField.jsx';
@@ -61,6 +62,7 @@ function formFromAnnouncement(announcement) {
 }
 
 export default function AnnouncementFormModal({ open, onClose, announcement, onSaved }) {
+  const { t } = useLocale();
   const { user } = useAuth();
   const toast = useToast();
   const { groups, loading: groupsLoading } = useMyGroups();
@@ -186,37 +188,35 @@ export default function AnnouncementFormModal({ open, onClose, announcement, onS
     <Modal
       open={open}
       onClose={onClose}
-      title={isNew ? 'New announcement' : 'Edit announcement'}
+      title={isNew ? t('New announcement') : t('Edit announcement')}
       size="medium"
       closeOnBackdrop={false}
     >
       <form className="form" onSubmit={handleSubmit} noValidate>
-        {formError && <div className="alert alert-error">{formError}</div>}
-        {draft.error && <div className="alert alert-error">Could not load your draft: {draft.error}{' '}
-          <button type="button" className="link-button" onClick={draft.retry}>Retry</button></div>}
-        {draft.loading && <p role="status">Loading saved draft...</p>}
+        {formError && <div className="alert alert-error">{t(formError)}</div>}
+        {draft.error && <div className="alert alert-error">{t('Could not load your draft:') + ' '}{t(draft.error)}{' '}
+          <button type="button" className="link-button" onClick={draft.retry}>{t('Retry')}</button></div>}
+        {draft.loading && <p role="status">{t('Loading saved draft...')}</p>}
         <fieldset className="draft-fields" disabled={saving || draft.loading || Boolean(draft.error)}>
 
         {draftRestored && (
           <div className="alert alert-info ann-draft-note">
             <Icon name="info" size={18} />
-            <span>Your saved draft was restored.</span>
-            <button type="button" className="link-button" onClick={handleDiscardDraft}>
-              Discard draft
-            </button>
+            <span>{t('Your saved draft was restored.')}</span>
+            <button type="button" className="link-button" onClick={handleDiscardDraft}>{t('Discard draft')}</button>
           </div>
         )}
 
         {noGroups && (
-          <div className="alert alert-warning">You can post announcements once you supervise a group.</div>
+          <div className="alert alert-warning">{t('You can post announcements once you supervise a group.')}</div>
         )}
 
         <FormField
           id="ann-title"
-          label="Title"
+          label={t('Title')}
           required
           maxLength={200}
-          placeholder="e.g. Final report submission deadline"
+          placeholder={t('e.g. Final report submission deadline')}
           value={form.title}
           onChange={(e) => setField('title', e.target.value)}
           error={errors.title}
@@ -224,25 +224,25 @@ export default function AnnouncementFormModal({ open, onClose, announcement, onS
 
         <FormField
           id="ann-content"
-          label="Content"
+          label={t('Content')}
           as="textarea"
           required
           rows={6}
           maxLength={10000}
-          placeholder="Write the details your audience needs to know..."
+          placeholder={t('Write the details your audience needs to know...')}
           value={form.content}
           onChange={(e) => setField('content', e.target.value)}
           error={errors.content}
         />
 
         {isAdmin && (
-          <FormField id="ann-audience" label="Who should see it?">
+          <FormField id="ann-audience" label={t('Who should see it?')}>
             <select id="ann-audience" value={form.audience} onChange={(e) => setField('audience', e.target.value)}>
-              <option value="everyone">Everyone</option>
-              <option value="Student">All students</option>
-              <option value="Supervisor">All supervisors</option>
-              <option value="Examiner">All examiners</option>
-              <option value="group">One group</option>
+              <option value="everyone">{t('Everyone')}</option>
+              <option value="Student">{t('All students')}</option>
+              <option value="Supervisor">{t('All supervisors')}</option>
+              <option value="Examiner">{t('All examiners')}</option>
+              <option value="group">{t('One group')}</option>
             </select>
           </FormField>
         )}
@@ -251,13 +251,13 @@ export default function AnnouncementFormModal({ open, onClose, announcement, onS
           <div className="form-row">
             <div className={errors.groupId ? 'form-field has-error' : 'form-field'}>
               <GroupSelect id="ann-group" value={form.groupId} onChange={(id) => setField('groupId', id)} />
-              {errors.groupId && <p className="field-error">{errors.groupId}</p>}
+              {errors.groupId && <p className="field-error">{t(errors.groupId)}</p>}
             </div>
-            <FormField id="ann-group-role" label="Who in the group?">
+            <FormField id="ann-group-role" label={t('Who in the group?')}>
               <select id="ann-group-role" value={form.groupRole} onChange={(e) => setField('groupRole', e.target.value)}>
                 {groupRoleOptions.map((option) => (
                   <option key={option.value} value={option.value}>
-                    {option.label}
+                    {t(option.label)}
                   </option>
                 ))}
               </select>
@@ -277,16 +277,12 @@ export default function AnnouncementFormModal({ open, onClose, announcement, onS
         />
 
         <div className="form-actions">
-          <button type="button" className="btn btn-secondary" onClick={onClose} disabled={saving}>
-            Cancel
-          </button>
+          <button type="button" className="btn btn-secondary" onClick={onClose} disabled={saving}>{t('Cancel')}</button>
           {isNew && (
-            <button type="button" className="btn btn-secondary" onClick={handleSaveDraft} disabled={saving}>
-              Save draft
-            </button>
+            <button type="button" className="btn btn-secondary" onClick={handleSaveDraft} disabled={saving}>{t('Save draft')}</button>
           )}
           <button type="submit" className="btn btn-primary" disabled={saving || noGroups}>
-            {saving ? 'Saving...' : isNew ? 'Publish' : 'Save changes'}
+            {saving ? t('Saving...') : isNew ? t('Publish') : t('Save changes')}
           </button>
         </div>
         </fieldset>

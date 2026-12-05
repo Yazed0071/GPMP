@@ -1,3 +1,4 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 import { useState } from 'react';
 import FileDrop from '../common/FileDrop.jsx';
 import FormField from '../common/FormField.jsx';
@@ -13,6 +14,7 @@ import { downloadDraftFile } from '../../api/drafts.js';
 import { emailPayload, emailResultMessage } from '../../utils/emailOptions.js';
 
 export default function SubmitWorkForm({ task, onSubmitted }) {
+  const { t } = useLocale();
   const toast = useToast();
   const [files, setFiles] = useState([]);
   const [source, setSource] = useState('');
@@ -116,29 +118,26 @@ export default function SubmitWorkForm({ task, onSubmitted }) {
   return (
     <form className="form" onSubmit={handleSubmit} noValidate>
       {isOverdue(task.dueDate) && (
-        <div className="alert alert-warning">
-          The due date has passed. You can still submit, but your submission will be marked as late.
-        </div>
+        <div className="alert alert-warning">{t('The due date has passed. You can still submit, but your submission will be marked as late.')}</div>
       )}
-      {error && <div className="alert alert-error">{error}</div>}
-      {draft.error && <div className="alert alert-error">Could not load your draft: {draft.error}{' '}
-        <button type="button" className="link-button" onClick={draft.retry}>Retry</button></div>}
-      {draft.loading && <p role="status">Loading saved draft...</p>}
+      {error && <div className="alert alert-error">{t(error)}</div>}
+      {draft.error && <div className="alert alert-error">{t('Could not load your draft:') + ' '}{t(draft.error)}{' '}
+        <button type="button" className="link-button" onClick={draft.retry}>{t('Retry')}</button></div>}
+      {draft.loading && <p role="status">{t('Loading saved draft...')}</p>}
       <fieldset className="draft-fields" disabled={saving || draft.loading || Boolean(draft.error)}>
       {draft.draft && (
-        <div className="alert alert-info">
-          Your submission has a saved draft.{' '}
-          <button type="button" className="link-button" onClick={discardDraft}>Discard draft</button>
+        <div className="alert alert-info">{t('Your submission has a saved draft.')}{' '}
+          <button type="button" className="link-button" onClick={discardDraft}>{t('Discard draft')}</button>
         </div>
       )}
       {savedFiles.length > 0 && (
-        <ul aria-label="Saved draft attachments">
+        <ul aria-label={t('Saved draft attachments')}>
           {savedFiles.map((file) => (
             <li key={file.id}>
               <button type="button" className="link-button" onClick={() =>
                 downloadDraftFile(task.id, file).catch((err) => setError(err.message))}>{file.fileName}</button>{' '}
               <button type="button" className="link-button" onClick={() =>
-                setSavedFiles((old) => old.filter((item) => item.id !== file.id))}>Remove</button>
+                setSavedFiles((old) => old.filter((item) => item.id !== file.id))}>{t('Remove')}</button>
             </li>
           ))}
         </ul>
@@ -146,21 +145,21 @@ export default function SubmitWorkForm({ task, onSubmitted }) {
 
       <FileDrop
         id="submission-files"
-        label="Files"
+        label={t('Files')}
         multiple
         files={files}
         onFiles={addFiles}
         onRemove={(index) => setFiles((old) => old.filter((_, n) => n !== index))}
         disabled={saving}
-        hint={`Up to ${MAX_FILES_PER_UPLOAD} files - PDF, Word, PowerPoint, Excel, text, images or ZIP, ${MAX_FILE_MB} MB each`}
+        hint={t('Up to {value1} files - PDF, Word, PowerPoint, Excel, text, images or ZIP, {value2} MB each', { value1: MAX_FILES_PER_UPLOAD, value2: MAX_FILE_MB })}
       />
 
       <FormField
         id="submission-source"
-        label="Link (optional)"
+        label={t('Link (optional)')}
         type="url"
         placeholder="https://github.com/your-team/project"
-        hint="For example a GitHub repository, Figma file or Google Drive folder."
+        hint={t('For example a GitHub repository, Figma file or Google Drive folder.')}
         value={source}
         onChange={(e) => {
           setSource(e.target.value);
@@ -172,10 +171,10 @@ export default function SubmitWorkForm({ task, onSubmitted }) {
 
       <FormField
         id="submission-notes"
-        label="Notes for your supervisor (optional)"
+        label={t('Notes for your supervisor (optional)')}
         as="textarea"
         rows={3}
-        placeholder="What did you change? Anything the supervisor should know?"
+        placeholder={t('What did you change? Anything the supervisor should know?')}
         value={notes}
         onChange={(e) => setNotes(e.target.value)}
         disabled={saving}
@@ -185,10 +184,10 @@ export default function SubmitWorkForm({ task, onSubmitted }) {
         idPrefix="submission-email" />
 
       <div className="form-actions">
-        <button type="button" className="btn btn-secondary" onClick={saveForLater}>Save draft</button>
+        <button type="button" className="btn btn-secondary" onClick={saveForLater}>{t('Save draft')}</button>
         <button type="submit" className="btn btn-primary" disabled={saving}>
           <Icon name="send" size={16} />
-          {saving ? 'Submitting...' : 'Submit work'}
+          {saving ? t('Submitting...') : t('Submit work')}
         </button>
       </div>
       </fieldset>

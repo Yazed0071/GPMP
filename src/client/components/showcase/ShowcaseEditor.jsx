@@ -1,3 +1,4 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import Card from '../common/Card.jsx';
@@ -10,6 +11,7 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { removeShowcaseVideo, updateShowcase } from '../../api/showcase.js';
 
 export default function ShowcaseEditor({ project, onSaved }) {
+  const { t } = useLocale();
   const toast = useToast();
   const [description, setDescription] = useState(project.showcaseDescription || '');
   const [academicYear, setAcademicYear] = useState(project.academicYear || '');
@@ -52,50 +54,47 @@ export default function ShowcaseEditor({ project, onSaved }) {
 
   return (
     <Card
-      title="Project showcase"
-      subtitle="Share your finished project with a video and a written description."
+      title={t('Project showcase')}
+      subtitle={t('Share your finished project with a video and a written description.')}
       icon="trophy"
       iconColor="amber"
       actions={
-        <Link to={`/showcase?search=${encodeURIComponent(project.title)}`} className="btn btn-secondary btn-small">
-          View in showcase
-        </Link>
+        <Link to={`/showcase?search=${encodeURIComponent(project.title)}`} className="btn btn-secondary btn-small">{t('View in showcase')}</Link>
       }
     >
       <form className="form" onSubmit={handleSubmit} noValidate>
-        {error && <div className="alert alert-error">{error}</div>}
+        {error && <div className="alert alert-error">{t(error)}</div>}
 
         {project.hasVideo && (
           <div className="show-editor-video">
-            <span className="label">Current video</span>
+            <span className="label">{t('Current video')}</span>
             <ShowcaseVideo key={videoVersion} projectId={project.id} title={project.title} />
             <div>
               <ConfirmButton
                 className="btn btn-secondary btn-small"
-                confirmLabel="Remove video"
-                message="Remove the showcase video? The description stays."
+                confirmLabel={t('Remove video')}
+                message={t('Remove the showcase video? The description stays.')}
                 onConfirm={handleRemoveVideo}
               >
-                <Icon name="trash" size={16} /> Remove video
-              </ConfirmButton>
+                <Icon name="trash" size={16} />{' ' + t('Remove video')}</ConfirmButton>
             </div>
           </div>
         )}
 
         <FormField
           id="showcase-description"
-          label="Showcase description"
+          label={t('Showcase description')}
           as="textarea"
           rows={6}
           required
           maxLength={5000}
           value={description}
-          hint="What did you build, which technologies did you use and what were the results?"
+          hint={t('What did you build, which technologies did you use and what were the results?')}
           onChange={(event) => setDescription(event.target.value)}
         />
         <FormField
           id="showcase-year"
-          label="Academic year"
+          label={t('Academic year')}
           value={academicYear}
           placeholder="2026-2027"
           onChange={(event) => setAcademicYear(event.target.value)}
@@ -103,7 +102,7 @@ export default function ShowcaseEditor({ project, onSaved }) {
         <FileDrop
           id="showcase-video"
           kind="video"
-          label={project.hasVideo ? 'Replace the video (optional)' : 'Showcase video'}
+          label={project.hasVideo ? t('Replace the video (optional)') : t('Showcase video')}
           files={videoFiles}
           onFiles={(files) => setVideoFiles(files.slice(0, 1))}
           onRemove={() => setVideoFiles([])}
@@ -112,7 +111,7 @@ export default function ShowcaseEditor({ project, onSaved }) {
 
         <div className="form-actions">
           <button type="submit" className="btn btn-primary" disabled={saving}>
-            {saving ? (videoFiles.length > 0 ? 'Uploading video...' : 'Saving...') : 'Save showcase'}
+            {saving ? (videoFiles.length > 0 ? t('Uploading video...') : t('Saving...')) : t('Save showcase')}
           </button>
         </div>
       </form>

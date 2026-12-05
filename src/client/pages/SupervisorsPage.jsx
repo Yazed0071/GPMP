@@ -1,3 +1,4 @@
+import { useLocale } from '../context/LocaleContext.jsx';
 import { Link } from 'react-router-dom';
 import PageHeader from '../components/common/PageHeader.jsx';
 import Card from '../components/common/Card.jsx';
@@ -25,6 +26,7 @@ function sortForStudent(supervisors) {
 }
 
 function StudentSupervisors() {
+  const { t } = useLocale();
   const toast = useToast();
   const { data, loading, error, reload } = useApi(loadStudentData, []);
 
@@ -35,12 +37,12 @@ function StudentSupervisors() {
   }
 
   let content;
-  if (loading) content = <Loading text="Loading supervisors..." />;
+  if (loading) content = <Loading text={t('Loading supervisors...')} />;
   else if (error) content = <ErrorMessage error={error} onRetry={reload} />;
   else if (!data.choice.groupId) {
     content = (
       <Card>
-        <EmptyState icon="users" title="You are not in a group yet" message={data.choice.message} />
+        <EmptyState icon="users" title={t('You are not in a group yet')} message={data.choice.message} />
       </Card>
     );
   } else {
@@ -58,10 +60,10 @@ function StudentSupervisors() {
               choice.message
             ) : (
               <>
-                <strong>{allocation.semesterName}</strong> · Requests {allocation.requestsOpen ? 'open' : 'closed'}.{' '}
-                {requestStatus === 'Pending' && <>Your request for <strong>{request.supervisorName}</strong> is pending review.</>}
-                {requestStatus === 'Rejected' && <>Your request for <strong>{request.supervisorName}</strong> was rejected.</>}
-                {!request && canRequest && 'Submit a request for your group. The administrator assigns your supervisor after review.'}
+                <strong>{allocation.semesterName}</strong>{' ' + t('· Requests') + ' '}{allocation.requestsOpen ? t('open') : t('closed')}.{' '}
+                {requestStatus === 'Pending' && <>{t('Your request for') + ' '}<strong>{request.supervisorName}</strong>{' ' + t('is pending review.')}</>}
+                {requestStatus === 'Rejected' && <>{t('Your request for') + ' '}<strong>{request.supervisorName}</strong>{' ' + t('was rejected.')}</>}
+                {!request && canRequest && t('Submit a request for your group. The administrator assigns your supervisor after review.')}
               </>
             )}
           </span>
@@ -70,13 +72,13 @@ function StudentSupervisors() {
         {canRequest && supervisors.length > 0 && !supervisors.some((supervisor) => supervisor.canBeChosen) && requestStatus !== 'Pending' && (
           <div className="alert alert-warning mb-2">
             <Icon name="alert" size={18} />
-            <span>No supervisors are accepting requests at the moment.</span>
+            <span>{t('No supervisors are accepting requests at the moment.')}</span>
           </div>
         )}
 
         {supervisors.length === 0 ? (
           <Card>
-            <EmptyState icon="supervisor" title="No supervisors are available at the moment." />
+            <EmptyState icon="supervisor" title={t('No supervisors are available at the moment.')} />
           </Card>
         ) : (
           <div className="grid">
@@ -98,12 +100,11 @@ function StudentSupervisors() {
   return (
     <>
       <PageHeader
-        title="Supervisor Requests"
-        subtitle="Request a supervisor for your group and track the administrator’s decision."
+        title={t('Supervisor Requests')}
+        subtitle={t('Request a supervisor for your group and track the administrator’s decision.')}
         actions={
           <Link to="/project" className="btn btn-secondary">
-            <Icon name="project" size={16} /> My Project
-          </Link>
+            <Icon name="project" size={16} />{' ' + t('My Project')}</Link>
         }
       />
       {content}
@@ -112,6 +113,7 @@ function StudentSupervisors() {
 }
 
 function AdminSupervisors() {
+  const { t } = useLocale();
   const { data: supervisors, loading, error, reload, setData } = useApi(getSupervisors, []);
 
   // Replace the saved row in the list without reloading everything
@@ -120,37 +122,35 @@ function AdminSupervisors() {
   }
 
   let content;
-  if (loading) content = <Loading text="Loading supervisors..." />;
+  if (loading) content = <Loading text={t('Loading supervisors...')} />;
   else if (error) content = <ErrorMessage error={error} onRetry={reload} />;
   else if (supervisors.length === 0) {
     content = (
       <Card>
         <EmptyState
           icon="supervisor"
-          title="No supervisors yet"
-          message="Create supervisor accounts on the Users page first."
+          title={t('No supervisors yet')}
+          message={t('Create supervisor accounts on the Users page first.')}
           action={
-            <Link to="/users" className="btn btn-primary">
-              Go to Users
-            </Link>
+            <Link to="/users" className="btn btn-primary">{t('Go to Users')}</Link>
           }
         />
       </Card>
     );
   } else {
     content = (
-      <Card title="Supervisor availability" flush>
+      <Card title={t('Supervisor availability')} flush>
         <div className="table-wrap">
           <table className="table proj-sup-table">
             <thead>
               <tr>
-                <th scope="col">Supervisor</th>
-                <th scope="col">Department</th>
-                <th scope="col">Groups</th>
-                <th scope="col">Max groups</th>
-                <th scope="col">Availability</th>
+                <th scope="col">{t('Supervisor')}</th>
+                <th scope="col">{t('Department')}</th>
+                <th scope="col">{t('Groups')}</th>
+                <th scope="col">{t('Max groups')}</th>
+                <th scope="col">{t('Availability')}</th>
                 <th scope="col" className="actions-cell">
-                  <span className="sr-only">Actions</span>
+                  <span className="sr-only">{t('Actions')}</span>
                 </th>
               </tr>
             </thead>
@@ -168,8 +168,8 @@ function AdminSupervisors() {
   return (
     <>
       <PageHeader
-        title="Supervisors"
-        subtitle="Review supervisor requests and manage each supervisor’s availability and capacity."
+        title={t('Supervisors')}
+        subtitle={t('Review supervisor requests and manage each supervisor’s availability and capacity.')}
       />
       <div className="stack">
         <SupervisorRequestsPanel supervisors={supervisors} onRefreshSupervisors={reload} />

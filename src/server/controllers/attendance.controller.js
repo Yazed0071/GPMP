@@ -253,7 +253,7 @@ export async function getMyAttendance(req, res) {
   }
 
   const [groupRows, records, nextRows] = await Promise.all([
-    query('SELECT GroupID AS id, GroupName AS name FROM project_group WHERE GroupID = ?', [groupId]),
+    query('SELECT GroupID AS id, GroupName AS name, ProjectStage AS projectStage FROM project_group WHERE GroupID = ?', [groupId]),
     query(
       `SELECT d.DeadlineID AS eventId, d.Title AS title, d.DeadlineType AS type,
               d.EventDate AS eventDate, d.EndDate AS endDate, d.Location AS location,

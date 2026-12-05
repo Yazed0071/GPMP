@@ -1,3 +1,4 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 import { useState } from 'react';
 import Modal from './Modal.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
@@ -14,6 +15,7 @@ export default function ConfirmButton({
   disabled = false,
   ariaLabel,
 }) {
+  const { t } = useLocale();
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -41,20 +43,20 @@ export default function ConfirmButton({
         className={className}
         onClick={() => setOpen(true)}
         disabled={disabled}
-        aria-label={ariaLabel}
+        aria-label={t(ariaLabel)}
       >
-        {children}
+        {typeof children === 'string' ? t(children) : children}
       </button>
 
       <Modal
         open={open}
         onClose={handleClose}
-        title={title}
+        title={t(title)}
         size="small"
         footer={
           <>
             <button type="button" className="btn btn-secondary" onClick={handleClose} disabled={busy}>
-              {cancelLabel}
+              {t(cancelLabel)}
             </button>
             <button
               type="button"
@@ -62,12 +64,12 @@ export default function ConfirmButton({
               onClick={handleConfirm}
               disabled={busy}
             >
-              {busy ? 'Please wait...' : confirmLabel}
+              {busy ? t('Please wait...') : t(confirmLabel)}
             </button>
           </>
         }
       >
-        {typeof message === 'string' ? <p className="confirm-message">{message}</p> : message}
+        {typeof message === 'string' ? <p className="confirm-message">{t(message)}</p> : message}
       </Modal>
     </>
   );

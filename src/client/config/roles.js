@@ -19,7 +19,7 @@ export const NAV = [
       { to: '/dashboard', label: 'Dashboard', icon: 'dashboard', roles: ALL_ROLES },
       { to: '/project', label: 'My Project', icon: 'project', roles: [STUDENT] },
       { to: '/groups', label: 'Groups', icon: 'users', roles: STAFF_ROLES },
-      { to: '/chat', label: 'Chat', icon: 'chat', roles: [STUDENT, SUPERVISOR] },
+      { to: '/chat', label: 'Chat', icon: 'chat', roles: [STUDENT, SUPERVISOR, EXAMINER] },
       { to: '/calendar', label: 'Calendar', icon: 'calendar', roles: ALL_ROLES },
       { to: '/announcements', label: 'Announcements', icon: 'megaphone', roles: ALL_ROLES },
     ],
@@ -32,14 +32,20 @@ export const NAV = [
       { to: '/proposals', label: 'Proposals', icon: 'proposal', roles: STAFF_ROLES },
       { to: '/supervisors', label: 'Supervisors', icon: 'supervisor', roles: [STUDENT, ADMIN] },
       { to: '/attendance', label: 'Attendance', icon: 'attendance', roles: [STUDENT, SUPERVISOR, ADMIN] },
-      { to: '/resources', label: 'Resources', icon: 'book', roles: ALL_ROLES },
-      { to: '/showcase', label: 'Projects Showcase', icon: 'trophy', roles: ALL_ROLES },
-      { to: '/posters', label: 'Project Posters', icon: 'image', roles: ALL_ROLES },
     ],
   },
   {
     section: 'Admin',
     items: [{ to: '/users', label: 'Users', icon: 'shield', roles: [ADMIN] }],
+  },
+  {
+    section: 'More',
+    collapsible: true,
+    items: [
+      { to: '/resources', label: 'Resources', icon: 'book', roles: ALL_ROLES },
+      { to: '/showcase', label: 'Projects Showcase', icon: 'trophy', roles: ALL_ROLES },
+      { to: '/posters', label: 'Project Posters', icon: 'image', roles: ALL_ROLES },
+    ],
   },
   {
     section: 'Account',
@@ -64,7 +70,7 @@ export const ROUTE_ROLES = {
   '/documents': ALL_ROLES,
   '/calendar': ALL_ROLES,
   '/attendance': [STUDENT, SUPERVISOR, ADMIN],
-  '/chat': [STUDENT, SUPERVISOR],
+  '/chat': [STUDENT, SUPERVISOR, EXAMINER],
   '/announcements': ALL_ROLES,
   '/notifications': ALL_ROLES,
   '/resources': ALL_ROLES,
@@ -108,4 +114,4 @@ export const canPostAnnouncements = (role) => role === SUPERVISOR || role === AD
 // supervisors record attendance (administrators may correct records)
 export const canTakeAttendance = (role) => role === SUPERVISOR || role === ADMIN;
 
-export const canUseChat = (role) => role === STUDENT || role === SUPERVISOR;
+export const canUseChat = (role) => role === STUDENT || role === SUPERVISOR || role === EXAMINER;

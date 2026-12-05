@@ -18,7 +18,7 @@ Every class starts with "chat-". */
 /* ----- Left: conversation list ----- */
 .chat-sidebar {
   min-height: 0;
-  border-right: 1px solid var(--color-border);
+  border-inline-end: 1px solid var(--color-border);
 }
 .chat-channels {
   height: 100%;
@@ -57,12 +57,13 @@ Every class starts with "chat-". */
   align-items: center;
   gap: 0.75rem;
   width: 100%;
-  padding: 0.75rem 1rem 0.75rem 0.85rem;
+  padding-block: 0.75rem;
+  padding-inline: 0.85rem 1rem;
   border: none;
-  border-left: 3px solid transparent;
+  border-inline-start: 3px solid transparent;
   background: none;
   color: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
   transition: background var(--transition);
 }
@@ -71,7 +72,7 @@ Every class starts with "chat-". */
 }
 .chat-channel-active,
 .chat-channel-active:hover {
-  border-left-color: var(--teal-500);
+  border-inline-start-color: var(--teal-500);
   background: var(--teal-50);
 }
 .chat-channel-text {
@@ -182,7 +183,7 @@ Every class starts with "chat-". */
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  margin-left: 0.25rem;
+  margin-inline-start: 0.25rem;
   font-weight: 600;
 }
 .chat-status::before {
@@ -303,7 +304,8 @@ Every class starts with "chat-". */
   max-width: 100%;
   padding: 0.6rem 0.9rem;
   border: 1px solid var(--color-border);
-  border-radius: 4px 14px 14px 14px;
+  border-radius: 14px;
+  border-start-start-radius: 4px;
   background: var(--color-surface);
   box-shadow: var(--shadow-sm);
   color: var(--color-text);
@@ -314,7 +316,8 @@ Every class starts with "chat-". */
 }
 .chat-msg-own .chat-bubble {
   border-color: var(--navy-900);
-  border-radius: 14px 4px 14px 14px;
+  border-start-start-radius: 14px;
+  border-start-end-radius: 4px;
   background: var(--navy-900);
   color: #fff;
 }
@@ -397,7 +400,7 @@ Every class starts with "chat-". */
   background: none;
   color: inherit;
   font: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 .chat-attachment-download:hover:not(:disabled) .chat-attachment-name {
@@ -494,7 +497,7 @@ Every class starts with "chat-". */
   align-items: center;
   gap: 0.35rem;
   max-width: 100%;
-  padding-left: 0.55rem;
+  padding-inline-start: 0.55rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   font-size: 0.82rem;
@@ -528,7 +531,7 @@ Every class starts with "chat-". */
 .chat-composer-count {
   position: absolute;
   top: -1.15rem;
-  right: 0.9rem;
+  inset-inline-end: 0.9rem;
   color: var(--color-muted);
   font-size: 0.7rem;
 }
@@ -565,11 +568,11 @@ Every class starts with "chat-". */
     display: none;
   }
   .chat-sidebar {
-    border-right: none;
+    border-inline-end: none;
   }
   .chat-back {
     display: inline-flex;
-    margin-left: -0.4rem;
+    margin-inline-start: -0.4rem;
   }
   /* The page title is hidden while a conversation is open, so it can be taller */
   .chat-layout.chat-has-selection {
@@ -607,7 +610,7 @@ Every class starts with "chat-". */
   overflow-y: auto;
   padding: 0.85rem 1.25rem 1rem;
   border-bottom: 1px solid var(--color-border);
-  background: linear-gradient(180deg, var(--color-purple-soft), #fff);
+  background: linear-gradient(180deg, var(--color-purple-soft), var(--color-surface));
 }
 .chat-summary-head {
   display: flex;
@@ -626,7 +629,7 @@ Every class starts with "chat-". */
 .chat-summary-scope {
   padding: 0.1rem 0.5rem;
   border-radius: var(--radius-full);
-  background: #fff;
+  background: var(--color-surface);
   color: var(--gray-600);
   font-size: 0.75rem;
   font-weight: 600;
@@ -667,7 +670,7 @@ Every class starts with "chat-". */
 }
 .chat-summary-block ul {
   margin: 0;
-  padding-left: 1.1rem;
+  padding-inline-start: 1.1rem;
   color: var(--gray-700);
   font-size: 0.86rem;
 }

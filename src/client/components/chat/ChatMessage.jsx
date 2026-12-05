@@ -1,3 +1,4 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 import { useState } from 'react';
 import Avatar from '../common/Avatar.jsx';
 import Icon from '../common/Icon.jsx';
@@ -30,6 +31,7 @@ function renderText(text) {
 }
 
 export default function ChatMessage({ message, isOwn, showHeader, onEdit, onDelete }) {
+  const { t, locale } = useLocale();
   const { sender, date, text, channel, editedAt, attachments = [] } = message;
   const [draft, setDraft] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -61,9 +63,9 @@ export default function ChatMessage({ message, isOwn, showHeader, onEdit, onDele
       <div className="chat-msg-body">
         {showHeader && (
           <div className="chat-msg-header">
-            <span className="chat-msg-name">{isOwn ? 'You' : sender.name}</span>
+            <span className="chat-msg-name">{isOwn ? t('You') : sender.name}</span>
             {!isOwn && sender.role && <StatusBadge status={sender.role} />}
-            <time dateTime={date}>{formatTime(date)}</time>
+            <time dateTime={date}>{formatTime(date, locale)}</time>
           </div>
         )}
 
@@ -72,7 +74,7 @@ export default function ChatMessage({ message, isOwn, showHeader, onEdit, onDele
             <div className="chat-msg-actions">
               {onEdit && (
                 <button type="button" className="btn btn-ghost btn-icon btn-small chat-msg-edit"
-                  aria-label="Edit message" title="Edit message" onClick={() => setDraft(text)}>
+                  aria-label={t('Edit message')} title={t('Edit message')} onClick={() => setDraft(text)}>
                   <Icon name="edit" size={14} />
                 </button>
               )}
@@ -81,19 +83,19 @@ export default function ChatMessage({ message, isOwn, showHeader, onEdit, onDele
                   onConfirm={() => onDelete(message)}
                   className="btn btn-ghost btn-icon btn-small chat-msg-delete"
                   ariaLabel="Delete message"
-                  title="Delete message"
-                  message="Delete this message for everyone in the chat?"
+                  title={t('Delete message')}
+                  message={t('Delete this message for everyone in the chat?')}
                 >
                   <Icon name="trash" size={14} />
                 </ConfirmButton>
               )}
             </div>
           )}
-          <div className="chat-bubble" title={formatDateTime(date)}>
+          <div className="chat-bubble" title={formatDateTime(date, locale)}>
             {draft === null && text && <div className="chat-bubble-text">{renderText(text)}</div>}
             {draft !== null && (
               <form className="chat-edit-form" onSubmit={saveEdit}>
-                <textarea aria-label="Edit message text" rows={3} value={draft} readOnly={saving}
+                <textarea aria-label={t('Edit message text')} rows={3} value={draft} readOnly={saving}
                   maxLength={MAX_MESSAGE_LENGTH} autoFocus onChange={(event) => setDraft(event.target.value)}
                   onKeyDown={(event) => {
                     if (event.key === 'Escape' && !saving) closeEdit();
@@ -102,20 +104,20 @@ export default function ChatMessage({ message, isOwn, showHeader, onEdit, onDele
                   idPrefix={`chat-edit-email-${message.id}`} allowSupervisorAudience={channel !== 'Students'} />
                 <div className="chat-edit-actions">
                   <button type="button" className="btn btn-secondary btn-small" disabled={saving}
-                    onClick={closeEdit}>Cancel</button>
+                    onClick={closeEdit}>{t('Cancel')}</button>
                   <button type="submit" className="btn btn-primary btn-small"
                     disabled={saving || (!draft.trim() && !attachments.length)}>
-                    {saving ? 'Saving…' : 'Save'}
+                    {saving ? t('Saving…') : t('Save')}
                   </button>
                 </div>
               </form>
             )}
             {attachments.length > 0 && (
-              <ul className="chat-attachments" aria-label="Attachments">
+              <ul className="chat-attachments" aria-label={t('Attachments')}>
                 {attachments.map((attachment) => <ChatAttachment key={attachment.id} attachment={attachment} />)}
               </ul>
             )}
-            {editedAt && <small className="chat-edited" title={formatDateTime(editedAt)}>Edited</small>}
+            {editedAt && <small className="chat-edited" title={formatDateTime(editedAt, locale)}>{t('Edited')}</small>}
           </div>
         </div>
       </div>

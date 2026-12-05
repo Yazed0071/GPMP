@@ -1,3 +1,4 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import Card from '../common/Card.jsx';
@@ -49,12 +50,13 @@ function getProposalHint(group) {
 
 // One proposal with its number, date, status and review steps
 function ProposalItem({ proposal, number }) {
+  const { t, locale } = useLocale();
   return (
     <div className="proj-history-item">
       <div className="proj-history-item-head">
         <div>
-          <h3>Proposal #{number}</h3>
-          <span className="meta">Submitted {formatDate(proposal.submittedAt)}</span>
+          <h3>{t('Proposal #')}{number}</h3>
+          <span className="meta">{t('Submitted') + ' '}{formatDate(proposal.submittedAt, locale)}</span>
         </div>
         <StatusBadge status={proposal.status} />
       </div>
@@ -64,6 +66,7 @@ function ProposalItem({ proposal, number }) {
 }
 
 export default function ProposalSection({ group, onChanged, showReviewLink = false }) {
+  const { t } = useLocale();
   const [showSubmit, setShowSubmit] = useState(false);
   const { proposals, permissions, project } = group;
   const hint = getProposalHint(group);
@@ -74,29 +77,26 @@ export default function ProposalSection({ group, onChanged, showReviewLink = fal
     <>
       {permissions.canSubmitProposal && (
         <button type="button" className="btn btn-primary btn-small" onClick={() => setShowSubmit(true)}>
-          <Icon name="send" size={16} /> Submit proposal
-        </button>
+          <Icon name="send" size={16} />{' ' + t('Submit proposal')}</button>
       )}
       {showReviewLink && proposals.length > 0 && (
         <Link to={`/proposals?groupId=${group.id}`} className={needsReview ? 'btn btn-primary btn-small' : 'btn btn-secondary btn-small'}>
-          {needsReview ? 'Review proposal' : 'Open in Proposals'}
+          {needsReview ? t('Review proposal') : t('Open in Proposals')}
         </Link>
       )}
     </>
   );
 
   return (
-    <Card title="Proposal" subtitle="Review by the supervisor, then the assigned examiners" icon="proposal" iconColor="purple" actions={actions}>
+    <Card title={t('Proposal')} subtitle={t('Review by the supervisor, then the assigned examiners')} icon="proposal" iconColor="purple" actions={actions}>
       <div className="stack">
         {hint && (
           <div className={`alert alert-${hint.type}`}>
             <Icon name={hint.type === 'success' ? 'check' : 'info'} size={18} />
             <span>
-              {hint.text}{' '}
+              {t(hint.text)}{' '}
               {!group.supervisor && permissions.canChooseSupervisor && (
-                <Link to="/supervisors" className="bold">
-                  View supervisor requests
-                </Link>
+                <Link to="/supervisors" className="bold">{t('View supervisor requests')}</Link>
               )}
             </span>
           </div>
@@ -105,12 +105,12 @@ export default function ProposalSection({ group, onChanged, showReviewLink = fal
         {latest ? (
           <ProposalItem proposal={latest} number={proposals.length} />
         ) : (
-          <EmptyState compact icon="proposal" title="No proposal yet" message="The proposal history and the reviewers' feedback will appear here." />
+          <EmptyState compact icon="proposal" title={t('No proposal yet')} message={t('The proposal history and the reviewers\' feedback will appear here.')} />
         )}
 
         {earlier.length > 0 && (
           <details>
-            <summary className="link-text">Earlier proposals ({earlier.length})</summary>
+            <summary className="link-text">{t('Earlier proposals (')}{earlier.length})</summary>
             <div className="proj-history mt-2">
               {earlier.map((proposal, index) => (
                 <ProposalItem key={proposal.id} proposal={proposal} number={earlier.length - index} />

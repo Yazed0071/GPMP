@@ -1,3 +1,4 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 import { useState } from 'react';
 import Modal from '../common/Modal.jsx';
 import FormField from '../common/FormField.jsx';
@@ -7,6 +8,7 @@ import { submitProposal } from '../../api/proposals.js';
 import { emailPayload, emailResultMessage } from '../../utils/emailOptions.js';
 
 export default function ProposalSubmitModal({ open, onClose, project, supervisorName, onSubmitted }) {
+  const { t } = useLocale();
   const toast = useToast();
   const [comments, setComments] = useState('');
   const [deadline, setDeadline] = useState('');
@@ -45,43 +47,39 @@ export default function ProposalSubmitModal({ open, onClose, project, supervisor
   }
 
   return (
-    <Modal open={open} onClose={handleClose} title="Submit proposal" closeOnBackdrop={false}>
+    <Modal open={open} onClose={handleClose} title={t('Submit proposal')} closeOnBackdrop={false}>
       <form className="form" onSubmit={handleSubmit} noValidate>
-        {formError && <div className="alert alert-error">{formError}</div>}
+        {formError && <div className="alert alert-error">{t(formError)}</div>}
         <div className="alert alert-info">
           <span>
-            <strong>{project.title}</strong> will be sent to {supervisorName || 'your supervisor'} for review.
-            After the supervisor approves it, every assigned examiner must approve it.
-          </span>
+            <strong>{project.title}</strong>{' ' + t('will be sent to') + ' '}{supervisorName || t('your supervisor')}{' ' + t('for review. After the supervisor approves it, every assigned examiner must approve it.')}</span>
         </div>
 
         <FormField
           id="proposal-comments"
-          label="Comments for the reviewers"
+          label={t('Comments for the reviewers')}
           as="textarea"
           rows={4}
           maxLength={5000}
           value={comments}
-          hint="Optional: what should the reviewers know? Where can they find the full proposal document?"
+          hint={t('Optional: what should the reviewers know? Where can they find the full proposal document?')}
           onChange={(event) => setComments(event.target.value)}
         />
         <FormField
           id="proposal-deadline"
-          label="Proposal deadline"
+          label={t('Proposal deadline')}
           type="date"
           value={deadline}
-          hint="Optional: the deadline announced for proposals."
+          hint={t('Optional: the deadline announced for proposals.')}
           onChange={(event) => setDeadline(event.target.value)}
         />
 
         <EmailOptions role="Student" value={email} onChange={setEmail} disabled={saving} idPrefix="proposal-submit-email" />
 
         <div className="form-actions">
-          <button type="button" className="btn btn-secondary" onClick={handleClose} disabled={saving}>
-            Cancel
-          </button>
+          <button type="button" className="btn btn-secondary" onClick={handleClose} disabled={saving}>{t('Cancel')}</button>
           <button type="submit" className="btn btn-primary" disabled={saving}>
-            {saving ? 'Submitting...' : 'Submit proposal'}
+            {saving ? t('Submitting...') : t('Submit proposal')}
           </button>
         </div>
       </form>

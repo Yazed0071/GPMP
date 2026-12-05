@@ -74,7 +74,7 @@
 .show-year {
   position: absolute;
   top: 0.75rem;
-  right: 0.75rem;
+  inset-inline-end: 0.75rem;
   padding: 0.15rem 0.6rem;
   border-radius: var(--radius-full);
   background: rgba(10, 22, 40, 0.55);
@@ -84,7 +84,7 @@
 }
 .show-play {
   position: absolute;
-  right: 0.9rem;
+  inset-inline-end: 0.9rem;
   bottom: 0.9rem;
   display: inline-flex;
   align-items: center;
@@ -111,7 +111,7 @@
   font-size: 1.02rem;
   font-weight: 700;
   line-height: 1.35;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 .show-card-title:hover {

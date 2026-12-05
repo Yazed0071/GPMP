@@ -1,3 +1,4 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 import Icon from '../common/Icon.jsx';
 import { IS_DEMO, DEMO_PASSWORD_HINT } from '../../config/demo.js';
 import '../../styles/auth.css';
@@ -35,35 +36,33 @@ const DEMO_ACCOUNTS = [
 ];
 
 export default function DemoAccounts({ onPick }) {
+  const { t } = useLocale();
   return (
     <details className="auth-demo" open={IS_DEMO}>
       <summary>
-        <Icon name="info" size={16} />
-        Demo accounts
-        <span className="auth-demo-tag">{IS_DEMO ? 'online demo' : 'development only'}</span>
+        <Icon name="info" size={16} />{t('Demo accounts')}<span className="auth-demo-tag">{IS_DEMO ? t('online demo') : t('development only')}</span>
         <Icon name="chevronDown" size={16} className="auth-demo-chevron" />
       </summary>
 
       <div className="auth-demo-body">
         <p className="auth-demo-hint">
           {IS_DEMO ? (
-            <>
-              Click an account to sign in with it. Every demo account uses the password{' '}
+            <>{t('Click an account to sign in with it. Every demo account uses the password')}{' '}
               <code>{DEMO_PASSWORD_HINT}</code>.
             </>
           ) : (
-            'Click an email to fill it in. See the README for the demo password.'
+            t('Click an email to fill it in. See the README for the demo password.')
           )}
         </p>
         {DEMO_ACCOUNTS.map((section) => (
           <div key={section.role}>
-            <p className="auth-demo-label">{section.role}</p>
+            <p className="auth-demo-label">{t(section.role)}</p>
             <ul className="auth-demo-list">
               {section.accounts.map((account) => (
                 <li key={account.email}>
                   <button type="button" className="auth-demo-account" onClick={() => onPick(account.email)}>
                     <span>{account.email}</span>
-                    <small>{account.note}</small>
+                    <small>{t(account.note)}</small>
                   </button>
                 </li>
               ))}

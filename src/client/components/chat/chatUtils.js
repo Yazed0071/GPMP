@@ -1,3 +1,4 @@
+import { getLocale, translateCurrent } from '../../i18n/locale.js';
 import { useEffect, useState } from 'react';
 import { formatDate, formatTime, toDate } from '../../utils/format.js';
 
@@ -10,7 +11,7 @@ export function channelKey(groupId, channel) {
 
 // Short channel name shown under the team name in the list
 export function channelTitle(channel) {
-  return channel === 'Students' ? 'Students only' : 'Group chat';
+  return translateCurrent({ Group: 'Group chat', Students: 'Students only', Staff: 'Supervisor & Examiners' }[channel] || 'Chat');
 }
 
 export function isSameDay(a, b) {
@@ -25,9 +26,9 @@ export function dayLabel(value) {
   if (!date) return '';
   const yesterday = new Date();
   yesterday.setDate(yesterday.getDate() - 1);
-  if (isSameDay(date, new Date())) return 'Today';
-  if (isSameDay(date, yesterday)) return 'Yesterday';
-  return date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+  if (isSameDay(date, new Date())) return translateCurrent('Today');
+  if (isSameDay(date, yesterday)) return translateCurrent('Yesterday');
+  return date.toLocaleDateString(getLocale(), { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
 }
 
 // Compact time for the channel list: "10:02 AM" today, "Yesterday", "Mon" this week, else the date
@@ -36,8 +37,8 @@ export function chatListTime(value) {
   if (!date) return '';
   const daysAgo = Math.floor((Date.now() - date.getTime()) / 86400000);
   if (isSameDay(date, new Date())) return formatTime(date);
-  if (dayLabel(date) === 'Yesterday') return 'Yesterday';
-  if (daysAgo >= 0 && daysAgo < 7) return date.toLocaleDateString('en-US', { weekday: 'short' });
+  if (dayLabel(date) === translateCurrent('Yesterday')) return translateCurrent('Yesterday');
+  if (daysAgo >= 0 && daysAgo < 7) return date.toLocaleDateString(getLocale(), { weekday: 'short' });
   return formatDate(date);
 }
 

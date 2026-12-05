@@ -1,3 +1,4 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 import { useMemo, useState } from 'react';
 import Modal from '../common/Modal.jsx';
 import FormField from '../common/FormField.jsx';
@@ -23,18 +24,20 @@ async function loadOptions() {
 }
 
 // "Dr. Ahmed Alotaibi (2/3 groups)" + a note when the supervisor cannot take this group
-function supervisorLabel(supervisor, isCurrent) {
-  let label = `${supervisor.name} (${supervisor.currentGroups}/${supervisor.numberOfGroups} groups)`;
-  if (!supervisor.hasCapacity && !isCurrent) label += ' - full';
-  else if (!supervisor.isAvailable) label += ' - not taking new groups';
+function supervisorLabel(supervisor, isCurrent, t) {
+  let label = t('{name} ({current}/{maximum} groups)', { name: supervisor.name, current: supervisor.currentGroups, maximum: supervisor.numberOfGroups });
+  if (!supervisor.hasCapacity && !isCurrent) label += t(' - full');
+  else if (!supervisor.isAvailable) label += t(' - not taking new groups');
   return label;
 }
 
 function GroupForm({ group, onCancel, onSaved }) {
+  const { t } = useLocale();
   const toast = useToast();
   const { data: options, loading, error, reload } = useApi(loadOptions, []);
 
   const [name, setName] = useState(group?.name || '');
+  const [projectStage, setProjectStage] = useState(group?.projectStage || '');
   const [supervisorId, setSupervisorId] = useState(group?.supervisor ? String(group.supervisor.id) : '');
   const assignedExaminers = getExaminers(group);
   const [examinerIds, setExaminerIds] = useState(() => assignedExaminers.map(({ id }) => id));
@@ -88,13 +91,14 @@ function GroupForm({ group, onCancel, onSaved }) {
 
     const data = {
       name: name.trim(),
+      projectStage: projectStage || null,
       supervisorId: supervisorId ? Number(supervisorId) : null,
       examinerIds,
       studentIds: selectedIds,
     };
     try {
       const saved = group ? await updateGroup(group.id, data) : await createGroup(data);
-      toast.success(group ? 'Group saved.' : `Group "${saved.name}" created.`);
+      toast.success(group ? 'Group saved.' : t('Group "{name}" created.', { name: saved.name }));
       onSaved(saved);
     } catch (err) {
       // "A group with this name already exists" belongs next to the name field
@@ -110,22 +114,30 @@ function GroupForm({ group, onCancel, onSaved }) {
 
   return (
     <form className="form" onSubmit={handleSubmit} noValidate>
-      {formError && <div className="alert alert-error">{formError}</div>}
+      {formError && <div className="alert alert-error">{t(formError)}</div>}
 
       <FormField
         id="group-name"
-        label="Group name"
+        label={t('Group name')}
         required
         maxLength={100}
         value={name}
         error={nameError}
-        placeholder="e.g. Team Delta"
+        placeholder={t('e.g. Team Delta')}
         onChange={(event) => setName(event.target.value)}
       />
 
-      <FormField id="group-supervisor" label="Supervisor" hint="Leave unassigned if the group should request a supervisor during the semester request period.">
+      <FormField id="group-project-stage" label={t('Project stage')}>
+        <select id="group-project-stage" value={projectStage} onChange={(event) => setProjectStage(event.target.value)}>
+          <option value="">{t('Not set')}</option>
+          <option value="GP1">GP1</option>
+          <option value="GP2">GP2</option>
+        </select>
+      </FormField>
+
+      <FormField id="group-supervisor" label={t('Supervisor')} hint={t('Leave unassigned if the group should request a supervisor during the semester request period.')}>
         <select id="group-supervisor" value={supervisorId} onChange={(event) => setSupervisorId(event.target.value)}>
-          <option value="">No supervisor yet</option>
+          <option value="">{t('No supervisor yet')}</option>
           {supervisorOptions.map((supervisor) => {
             const isCurrent = group?.supervisor?.id === supervisor.id;
             return (
@@ -134,7 +146,7 @@ function GroupForm({ group, onCancel, onSaved }) {
                 value={String(supervisor.id)}
                 disabled={!supervisor.hasCapacity && !isCurrent}
               >
-                {supervisorLabel(supervisor, isCurrent)}
+                {supervisorLabel(supervisor, isCurrent, t)}
               </option>
             );
           })}
@@ -142,13 +154,11 @@ function GroupForm({ group, onCancel, onSaved }) {
       </FormField>
 
       <fieldset className="form-field proj-fieldset" aria-describedby="group-examiner-hint">
-        <legend className="label mb-1">Examiners</legend>
-        <p id="group-examiner-hint" className="field-hint">
-          Every assigned examiner must approve the proposal after the supervisor.
-        </p>
+        <legend className="label mb-1">{t('Examiners')}</legend>
+        <p id="group-examiner-hint" className="field-hint">{t('Every assigned examiner must approve the proposal after the supervisor.')}</p>
         <div className="proj-member-picker">
           {examinerOptions.length === 0 ? (
-            <p className="muted small text-center mt-1 mb-1">No examiners are available.</p>
+            <p className="muted small text-center mt-1 mb-1">{t('No examiners are available.')}</p>
           ) : (
             examinerOptions.map((examiner) => (
               <label key={examiner.id} className="proj-member-option">
@@ -163,7 +173,7 @@ function GroupForm({ group, onCancel, onSaved }) {
                   <span className="meta">
                     {examiner.department && <span>{examiner.department}</span>}
                     {examiner.groupCount != null && <span>{plural(examiner.groupCount, 'group')}</span>}
-                    {examiner.isActive === false && <span>Inactive</span>}
+                    {examiner.isActive === false && <span>{t('Inactive')}</span>}
                   </span>
                 </span>
               </label>
@@ -174,23 +184,23 @@ function GroupForm({ group, onCancel, onSaved }) {
 
       <div className="form-field">
         <div className="row row-between">
-          <label htmlFor="group-student-search">Members</label>
-          <span className="muted small">{plural(selectedIds.length, 'student')} selected</span>
+          <label htmlFor="group-student-search">{t('Members')}</label>
+          <span className="muted small">{plural(selectedIds.length, 'student')}{' ' + t('selected')}</span>
         </div>
         <div className="input-with-icon">
           <Icon name="search" size={16} />
           <input
             id="group-student-search"
             type="search"
-            placeholder="Search students by name or email"
+            placeholder={t('Search students by name or email')}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
         </div>
-        <div className="proj-member-picker" role="group" aria-label="Students">
+        <div className="proj-member-picker" role="group" aria-label={t('Students')}>
           {visibleCandidates.length === 0 ? (
             <p className="muted small text-center mt-1 mb-1">
-              {candidates.length === 0 ? 'All students are already in a group.' : 'No student matches your search.'}
+              {candidates.length === 0 ? t('All students are already in a group.') : t('No student matches your search.')}
             </p>
           ) : (
             visibleCandidates.map((student) => (
@@ -208,22 +218,18 @@ function GroupForm({ group, onCancel, onSaved }) {
                     {student.major && <span>{student.major}</span>}
                   </span>
                 </span>
-                {student.isMember && <span className="badge badge-teal">Member</span>}
+                {student.isMember && <span className="badge badge-teal">{t('Member')}</span>}
               </label>
             ))
           )}
         </div>
-        <p className="field-hint">
-          Only students without a group are listed. Students you untick leave the group.
-        </p>
+        <p className="field-hint">{t('Only students without a group are listed. Students you untick leave the group.')}</p>
       </div>
 
       <div className="form-actions">
-        <button type="button" className="btn btn-secondary" onClick={onCancel} disabled={saving}>
-          Cancel
-        </button>
+        <button type="button" className="btn btn-secondary" onClick={onCancel} disabled={saving}>{t('Cancel')}</button>
         <button type="submit" className="btn btn-primary" disabled={saving}>
-          {saving ? 'Saving...' : group ? 'Save changes' : 'Create group'}
+          {saving ? t('Saving...') : group ? t('Save changes') : t('Create group')}
         </button>
       </div>
     </form>
@@ -231,11 +237,12 @@ function GroupForm({ group, onCancel, onSaved }) {
 }
 
 export default function GroupFormModal({ open, onClose, group = null, onSaved }) {
+  const { t } = useLocale();
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title={group ? `Edit ${group.name}` : 'New group'}
+      title={group ? t('Edit {value1}', { value1: group.name }) : t('New group')}
       size="large"
       closeOnBackdrop={false}
     >

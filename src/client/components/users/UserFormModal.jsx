@@ -1,3 +1,4 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 import { useState } from 'react';
 import Modal from '../common/Modal.jsx';
 import FormField from '../common/FormField.jsx';
@@ -38,6 +39,7 @@ function initialForm(user) {
 }
 
 export default function UserFormModal({ user, onClose, onSaved }) {
+  const { t, locale } = useLocale();
   const isNew = !user;
   const toast = useToast();
   const [form, setForm] = useState(() => initialForm(user));
@@ -120,20 +122,18 @@ export default function UserFormModal({ user, onClose, onSaved }) {
   }
 
   return (
-    <Modal open onClose={handleClose} title={isNew ? 'Add user' : 'Edit user'} closeOnBackdrop={false}>
+    <Modal open onClose={handleClose} title={isNew ? t('Add user') : t('Edit user')} closeOnBackdrop={false}>
       <form className="form" onSubmit={handleSubmit} noValidate>
         {formError && (
           <div className="alert alert-error" role="alert">
             <Icon name="alert" size={18} />
-            <span>{formError}</span>
+            <span>{t(formError)}</span>
           </div>
         )}
 
         {isNew ? (
           <fieldset className="users-role-picker">
-            <legend className="label">
-              Role
-              <span className="required" aria-hidden="true">
+            <legend className="label">{t('Role')}<span className="required" aria-hidden="true">
                 {' '}*
               </span>
             </legend>
@@ -164,8 +164,7 @@ export default function UserFormModal({ user, onClose, onSaved }) {
         ) : (
           <div className="users-role-fixed">
             <StatusBadge status={user.role} />
-            <span>
-              The role cannot be changed. Account created {formatDate(user.createdAt)}.
+            <span>{t('The role cannot be changed. Account created') + ' '}{formatDate(user.createdAt, locale)}.
             </span>
           </div>
         )}
@@ -173,7 +172,7 @@ export default function UserFormModal({ user, onClose, onSaved }) {
         <div className="form-row">
           <FormField
             id="user-name"
-            label="Full name"
+            label={t('Full name')}
             required
             maxLength={100}
             autoComplete="off"
@@ -183,7 +182,7 @@ export default function UserFormModal({ user, onClose, onSaved }) {
           />
           <FormField
             id="user-email"
-            label="Email"
+            label={t('Email')}
             type="email"
             required
             maxLength={150}
@@ -199,7 +198,7 @@ export default function UserFormModal({ user, onClose, onSaved }) {
         {isNew && (
           <NewPasswordFields
             idPrefix="user"
-            label="Password"
+            label={t('Password')}
             allowGenerate
             requireStrength={false}
             password={form.password}
@@ -214,23 +213,23 @@ export default function UserFormModal({ user, onClose, onSaved }) {
           <div className="form-row">
             <FormField
               id="user-major"
-              label="Major"
+              label={t('Major')}
               maxLength={100}
-              placeholder="e.g. Software Engineering"
+              placeholder={t('e.g. Software Engineering')}
               value={form.major}
               onChange={(event) => setField('major', event.target.value)}
               error={errors.major}
             />
             <FormField
               id="user-gpa"
-              label="GPA"
+              label={t('GPA')}
               type="number"
               inputMode="decimal"
               min="0"
               max="4"
               step="0.01"
-              placeholder="e.g. 3.50"
-              hint="Optional, from 0 to 4."
+              placeholder={t('e.g. 3.50')}
+              hint={t('Optional, from 0 to 4.')}
               value={form.gpa}
               onChange={(event) => setField('gpa', event.target.value)}
               error={errors.gpa}
@@ -239,9 +238,9 @@ export default function UserFormModal({ user, onClose, onSaved }) {
         ) : (
           <FormField
             id="user-department"
-            label="Department"
+            label={t('Department')}
             maxLength={100}
-            placeholder={form.role === 'Administrator' ? 'e.g. Deanship of Academic Affairs' : 'e.g. Software Engineering'}
+            placeholder={form.role === 'Administrator' ? t('e.g. Deanship of Academic Affairs') : t('e.g. Software Engineering')}
             value={form.department}
             onChange={(event) => setField('department', event.target.value)}
             error={errors.department}
@@ -252,46 +251,39 @@ export default function UserFormModal({ user, onClose, onSaved }) {
           <div className="form-row">
             <FormField
               id="user-max-groups"
-              label="Maximum number of groups"
+              label={t('Maximum number of groups')}
               type="number"
               inputMode="numeric"
               required
               min="1"
               max="20"
               step="1"
-              hint={isNew ? 'How many groups this supervisor can accept.' : `Currently supervising ${user.assignedGroups ?? 0}.`}
+              hint={isNew ? t('How many groups this supervisor can accept.') : t('Currently supervising {value1}.', { value1: user.assignedGroups ?? 0 })}
               value={form.numberOfGroups}
               onChange={(event) => setField('numberOfGroups', event.target.value)}
               error={errors.numberOfGroups}
             />
             <div className="form-field">
-              <span className="label">Availability</span>
+              <span className="label">{t('Availability')}</span>
               <label className="checkbox users-available">
                 <input
                   type="checkbox"
                   checked={form.isAvailable}
                   onChange={(event) => setField('isAvailable', event.target.checked)}
-                />
-                Available for new groups
-              </label>
-              <p className="field-hint">Students can request available supervisors with remaining capacity.</p>
+                />{t('Available for new groups')}</label>
+              <p className="field-hint">{t('Students can request available supervisors with remaining capacity.')}</p>
             </div>
           </div>
         )}
 
         {!isNew && user.role === 'Student' && (
-          <p className="field-hint">
-            Group: <strong>{user.groupName || 'not in a group yet'}</strong>. Group membership is
-            managed on the Groups page.
-          </p>
+          <p className="field-hint">{t('Group:') + ' '}<strong>{user.groupName || t('not in a group yet')}</strong>{t('. Group membership is managed on the Groups page.')}</p>
         )}
 
         <div className="form-actions">
-          <button type="button" className="btn btn-secondary" onClick={handleClose} disabled={saving}>
-            Cancel
-          </button>
+          <button type="button" className="btn btn-secondary" onClick={handleClose} disabled={saving}>{t('Cancel')}</button>
           <button type="submit" className="btn btn-primary" disabled={saving}>
-            {saving ? 'Saving...' : isNew ? 'Create user' : 'Save changes'}
+            {saving ? t('Saving...') : isNew ? t('Create user') : t('Save changes')}
           </button>
         </div>
       </form>

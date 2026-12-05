@@ -1,11 +1,13 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 import Icon from './Icon.jsx';
 
 export default function Tabs({ tabs = [], active, onChange, ariaLabel = 'Views' }) {
+  const { t } = useLocale();
   // Allow plain strings as a shortcut: 'All' -> { value: 'All', label: 'All' }
   const items = tabs.map((tab) => (typeof tab === 'string' ? { value: tab, label: tab } : tab));
 
   return (
-    <div className="tabs" role="tablist" aria-label={ariaLabel}>
+    <div className="tabs" role="tablist" aria-label={t(ariaLabel)}>
       {items.map((tab) => {
         const selected = tab.value === active;
         return (
@@ -18,7 +20,7 @@ export default function Tabs({ tabs = [], active, onChange, ariaLabel = 'Views' 
             onClick={() => onChange(tab.value)}
           >
             {tab.icon && <Icon name={tab.icon} size={16} />}
-            {tab.label}
+            {t(tab.label)}
             {tab.count !== undefined && tab.count !== null && (
               <span className="tab-count">{tab.count}</span>
             )}

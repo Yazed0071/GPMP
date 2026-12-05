@@ -1,3 +1,4 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 import { useId, useState } from 'react';
 import FormField from '../common/FormField.jsx';
 import EmailOptions from '../common/EmailOptions.jsx';
@@ -15,6 +16,7 @@ const DECISIONS = [
 ];
 
 export default function FeedbackForm({ submissionId, feedback, onSaved, onCancel }) {
+  const { t } = useLocale();
   const { user } = useAuth();
   const toast = useToast();
   const idPrefix = useId(); // unique ids, because several forms can be on one page
@@ -88,30 +90,27 @@ export default function FeedbackForm({ submissionId, feedback, onSaved, onCancel
 
   return (
     <form className="form task-feedback-form" onSubmit={handleSubmit} noValidate>
-      {formError && <div className="alert alert-error">{formError}</div>}
+      {formError && <div className="alert alert-error">{t(formError)}</div>}
 
       <div className="task-feedback-ai">
         <button type="button" className="btn btn-secondary btn-small ai-button" onClick={handleDraft} disabled={drafting || saving}>
           <Icon name="sparkles" size={15} />
-          {drafting ? 'Reading the submission…' : 'Draft with AI'}
+          {drafting ? t('Reading the submission…') : t('Draft with AI')}
         </button>
         {draftInfo ? (
           <AiNote source={draftInfo.source}>
             {draftInfo.filesTotal > 0 &&
-              `It could read ${draftInfo.filesRead} of ${draftInfo.filesTotal} attached file${draftInfo.filesTotal === 1 ? '' : 's'}.`}
-            {!draftInfo.decision && ' Choose the decision yourself.'}{' '}
-            <button type="button" className="link-button" onClick={undoDraft}>
-              Undo
-            </button>
+              t('It could read {value1} of {value2} attached file{value3}.', { value1: draftInfo.filesRead, value2: draftInfo.filesTotal, value3: draftInfo.filesTotal === 1 ? '' : 's' })}
+            {!draftInfo.decision && t('Choose the decision yourself.')}{' '}
+            <button type="button" className="link-button" onClick={undoDraft}>{t('Undo')}</button>
           </AiNote>
         ) : (
-          <span className="muted small">Get a first draft from the task, the submission and earlier feedback.</span>
+          <span className="muted small">{t('Get a first draft from the task, the submission and earlier feedback.')}</span>
         )}
       </div>
 
       <fieldset className="task-fieldset">
-        <legend>
-          Decision <span className="required" aria-hidden="true">*</span>
+        <legend>{t('Decision') + ' '}<span className="required" aria-hidden="true">*</span>
         </legend>
         <div className="task-decision">
           {DECISIONS.map((option) => {
@@ -141,25 +140,25 @@ export default function FeedbackForm({ submissionId, feedback, onSaved, onCancel
             );
           })}
         </div>
-        {errors.decision && <p className="field-error">{errors.decision}</p>}
+        {errors.decision && <p className="field-error">{t(errors.decision)}</p>}
       </fieldset>
 
       <div className="form-row">
         <FormField
           id={`${idPrefix}-strengths`}
-          label="Strengths"
+          label={t('Strengths')}
           as="textarea"
           rows={3}
-          placeholder="What was done well?"
+          placeholder={t('What was done well?')}
           value={strengths}
           onChange={(e) => setStrengths(e.target.value)}
         />
         <FormField
           id={`${idPrefix}-improvements`}
-          label="Improvements"
+          label={t('Improvements')}
           as="textarea"
           rows={3}
-          placeholder="What should be improved?"
+          placeholder={t('What should be improved?')}
           value={improvements}
           onChange={(e) => setImprovements(e.target.value)}
         />
@@ -167,11 +166,11 @@ export default function FeedbackForm({ submissionId, feedback, onSaved, onCancel
 
       <FormField
         id={`${idPrefix}-comments`}
-        label="Comments"
+        label={t('Comments')}
         required
         as="textarea"
         rows={4}
-        placeholder="Your overall feedback for the students"
+        placeholder={t('Your overall feedback for the students')}
         value={comments}
         onChange={(e) => {
           setComments(e.target.value);
@@ -185,13 +184,11 @@ export default function FeedbackForm({ submissionId, feedback, onSaved, onCancel
 
       <div className="form-actions">
         {onCancel && (
-          <button type="button" className="btn btn-secondary" onClick={onCancel} disabled={saving}>
-            Cancel
-          </button>
+          <button type="button" className="btn btn-secondary" onClick={onCancel} disabled={saving}>{t('Cancel')}</button>
         )}
         <button type="submit" className="btn btn-primary" disabled={saving}>
           <Icon name="send" size={16} />
-          {saving ? 'Saving...' : feedback ? 'Save feedback' : 'Send feedback'}
+          {saving ? t('Saving...') : feedback ? t('Save feedback') : t('Send feedback')}
         </button>
       </div>
     </form>

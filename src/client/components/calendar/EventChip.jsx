@@ -1,7 +1,9 @@
+import { useCalendarText } from './calendarText.js';
 import { statusColor } from '../common/StatusBadge.jsx';
 import { isFinishedTask, shortTime } from './calendarUtils.js';
 
 export default function EventChip({ item, onClick, showTime = true }) {
+  const { t } = useCalendarText();
   const classes = ['cal-chip', `cal-chip-${statusColor(item.type)}`];
   if (isFinishedTask(item)) classes.push('cal-chip-done');
 
@@ -11,7 +13,7 @@ export default function EventChip({ item, onClick, showTime = true }) {
   }
 
   return (
-    <button type="button" className={classes.join(' ')} onClick={handleClick} title={`${item.title} (${item.type})`}>
+    <button type="button" className={classes.join(' ')} onClick={handleClick} title={`${item.title} (${t(item.type)})`}>
       {showTime && !item.allDay && <span className="cal-chip-time">{shortTime(item.eventDate)}</span>}
       <span className="cal-chip-title">{item.title}</span>
     </button>

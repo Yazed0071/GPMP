@@ -1,6 +1,8 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 import Icon from '../common/Icon.jsx';
 
 export default function PosterCard({ poster, onOpen }) {
+  const { t } = useLocale();
   const ratio = poster.width && poster.height ? `${poster.width} / ${poster.height}` : '1 / 1.414';
 
   return (
@@ -9,8 +11,7 @@ export default function PosterCard({ poster, onOpen }) {
       <div className="poster-card-media" style={{ aspectRatio: ratio }} onClick={onOpen} aria-hidden="true">
         <img src={poster.imageUrl} alt="" loading="lazy" width={poster.width || undefined} height={poster.height || undefined} />
         <span className="poster-card-zoom">
-          <Icon name="search" size={16} /> View
-        </span>
+          <Icon name="search" size={16} />{' ' + t('View')}</span>
       </div>
       <div className="poster-card-body">
         <div className="poster-card-meta">

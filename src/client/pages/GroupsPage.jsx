@@ -1,3 +1,4 @@
+import { useLocale } from '../context/LocaleContext.jsx';
 import { useState } from 'react';
 import PageHeader from '../components/common/PageHeader.jsx';
 import Card from '../components/common/Card.jsx';
@@ -41,6 +42,7 @@ function countStats(groups) {
 }
 
 export default function GroupsPage() {
+  const { t } = useLocale();
   const { user } = useAuth();
   const toast = useToast();
   const isAdmin = user.role === 'Administrator';
@@ -52,7 +54,7 @@ export default function GroupsPage() {
 
   async function handleDelete(group) {
     await deleteGroup(group.id);
-    toast.success(`Group "${group.name}" deleted.`);
+    toast.success(t('Group "{value1}" deleted.', { value1: group.name }));
     reload();
   }
 
@@ -68,20 +70,19 @@ export default function GroupsPage() {
       : 'The groups you examine.';
 
   let content;
-  if (loading) content = <Loading text="Loading groups..." />;
+  if (loading) content = <Loading text={t('Loading groups...')} />;
   else if (error) content = <ErrorMessage error={error} onRetry={reload} />;
   else if (groups.length === 0) {
     content = (
       <Card>
         <EmptyState
           icon="users"
-          title="No groups yet"
-          message={isAdmin ? 'Create the first group and add students to it.' : 'You are not assigned to any group yet.'}
+          title={t('No groups yet')}
+          message={isAdmin ? t('Create the first group and add students to it.') : t('You are not assigned to any group yet.')}
           action={
             isAdmin && (
               <button type="button" className="btn btn-primary" onClick={() => setEditing('new')}>
-                <Icon name="plus" size={16} /> New group
-              </button>
+                <Icon name="plus" size={16} />{' ' + t('New group')}</button>
             )
           }
         />
@@ -93,28 +94,26 @@ export default function GroupsPage() {
     content = (
       <>
         <div className="stats-grid">
-          <StatCard icon="users" color="teal" value={stats.total} label="Groups" />
-          <StatCard icon="trendingUp" color="amber" value={stats.inProgress} label="Projects in progress" />
-          <StatCard icon="proposal" color="purple" value={stats.pendingProposals} label="Proposals under review" />
+          <StatCard icon="users" color="teal" value={stats.total} label={t('Groups')} />
+          <StatCard icon="trendingUp" color="amber" value={stats.inProgress} label={t('Projects in progress')} />
+          <StatCard icon="proposal" color="purple" value={stats.pendingProposals} label={t('Proposals under review')} />
           <StatCard
             icon="supervisor"
             color={stats.withoutSupervisor > 0 ? 'red' : 'green'}
             value={stats.withoutSupervisor}
-            label="Groups without a supervisor"
+            label={t('Groups without a supervisor')}
           />
         </div>
 
         <div className="proj-toolbar">
           <div className="form-field proj-search">
-            <label htmlFor="group-search" className="sr-only">
-              Search groups
-            </label>
+            <label htmlFor="group-search" className="sr-only">{t('Search groups')}</label>
             <div className="input-with-icon">
               <Icon name="search" size={16} />
               <input
                 id="group-search"
                 type="search"
-                placeholder="Search by group, project, student or staff name"
+                placeholder={t('Search by group, project, student or staff name')}
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
               />
@@ -124,7 +123,7 @@ export default function GroupsPage() {
 
         {visible.length === 0 ? (
           <Card>
-            <EmptyState icon="search" title="No group matches your search" message="Try another name." compact />
+            <EmptyState icon="search" title={t('No group matches your search')} message={t('Try another name.')} compact />
           </Card>
         ) : (
           <div className="grid">
@@ -146,13 +145,12 @@ export default function GroupsPage() {
   return (
     <>
       <PageHeader
-        title="Groups"
-        subtitle={subtitle}
+        title={t('Groups')}
+        subtitle={t(subtitle)}
         actions={
           isAdmin && (
             <button type="button" className="btn btn-primary" onClick={() => setEditing('new')}>
-              <Icon name="plus" size={16} /> New group
-            </button>
+              <Icon name="plus" size={16} />{' ' + t('New group')}</button>
           )
         }
       />

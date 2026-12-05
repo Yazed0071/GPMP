@@ -1,3 +1,4 @@
+import { useCalendarText } from './calendarText.js';
 import { Link } from 'react-router-dom';
 import DateTile from './DateTile.jsx';
 import EmptyState from '../common/EmptyState.jsx';
@@ -11,13 +12,14 @@ function whenText(item) {
 }
 
 export default function UpcomingList({ items, onSelect, emptyText = 'Nothing coming up' }) {
+  const { t } = useCalendarText();
   if (!items || items.length === 0) {
     return (
       <EmptyState
         compact
         icon="calendar"
-        title={emptyText}
-        message="New meetings and deadlines will show up here."
+        title={t(emptyText)}
+        message={t("New meetings and deadlines will show up here.")}
       />
     );
   }
@@ -32,7 +34,7 @@ export default function UpcomingList({ items, onSelect, emptyText = 'Nothing com
               <strong>{item.title}</strong>
               <span className="meta">
                 <span>{whenText(item)}</span>
-                <span>{item.isShared ? 'Academic calendar' : item.groupName}</span>
+                <span>{item.isShared ? t('Academic calendar') : item.groupName}</span>
               </span>
             </span>
             <StatusBadge status={item.type} className="cal-upcoming-badge" />

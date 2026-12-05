@@ -1,3 +1,4 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 import Modal from '../common/Modal.jsx';
 import Loading from '../common/Loading.jsx';
 import ErrorMessage from '../common/ErrorMessage.jsx';
@@ -15,6 +16,7 @@ import { getExaminers } from '../../utils/examiners.js';
 
 // The content of the modal (only rendered while the modal is open)
 function ShowcaseDetail({ projectId }) {
+  const { t, locale } = useLocale();
   const toast = useToast();
   const { data: project, loading, error, reload } = useApi(() => getShowcaseProject(projectId), [projectId]);
 
@@ -35,7 +37,7 @@ function ShowcaseDetail({ projectId }) {
         <StatusBadge status={project.status} dot />
         {project.academicYear && <span className="badge badge-navy">{project.academicYear}</span>}
         <span className="muted small">{project.groupName}</span>
-        {project.completedAt && <span className="muted small">· Completed {formatDate(project.completedAt)}</span>}
+        {project.completedAt && <span className="muted small">{t('· Completed') + ' '}{formatDate(project.completedAt, locale)}</span>}
       </div>
 
       {project.hasVideo ? (
@@ -44,17 +46,16 @@ function ShowcaseDetail({ projectId }) {
       ) : (
         <div className="show-video-placeholder">
           <span className="muted small">
-            <Icon name="video" size={18} /> No demo video was uploaded for this project.
-          </span>
+            <Icon name="video" size={18} />{' ' + t('No demo video was uploaded for this project.')}</span>
         </div>
       )}
 
       <section>
-        <p className="show-label">About the project</p>
+        <p className="show-label">{t('About the project')}</p>
         <p className="show-detail-text">{project.showcaseDescription || project.description}</p>
         {project.showcaseDescription && project.description && (
           <details className="mt-1">
-            <summary className="link-text small">Original project description</summary>
+            <summary className="link-text small">{t('Original project description')}</summary>
             <p className="show-detail-text small mt-1">{project.description}</p>
           </details>
         )}
@@ -62,7 +63,7 @@ function ShowcaseDetail({ projectId }) {
 
       <div className="show-detail-columns">
         <section>
-          <p className="show-label">Team</p>
+          <p className="show-label">{t('Team')}</p>
           <ul className="show-people">
             {project.memberDetails.map((member, index) => (
               <li key={`${member.name}-${index}`}>
@@ -76,13 +77,13 @@ function ShowcaseDetail({ projectId }) {
           </ul>
         </section>
         <section>
-          <p className="show-label">Supervision</p>
+          <p className="show-label">{t('Supervision')}</p>
           <ul className="show-people">
             <li>
               <Avatar name={project.supervisorName || '?'} size="small" />
               <div>
-                {project.supervisorName || 'Not recorded'}
-                <span>Supervisor</span>
+                {project.supervisorName || t('Not recorded')}
+                <span>{t('Supervisor')}</span>
               </div>
             </li>
             {getExaminers(project).map((examiner) => (
@@ -90,7 +91,7 @@ function ShowcaseDetail({ projectId }) {
                 <Avatar name={examiner.name} size="small" />
                 <div>
                   {examiner.name}
-                  <span>Examiner</span>
+                  <span>{t('Examiner')}</span>
                 </div>
               </li>
             ))}
@@ -99,9 +100,9 @@ function ShowcaseDetail({ projectId }) {
       </div>
 
       <section>
-        <p className="show-label">Final documents</p>
+        <p className="show-label">{t('Final documents')}</p>
         {project.documents.length === 0 ? (
-          <EmptyState compact icon="document" title="No documents" message="This project has no final documents yet." />
+          <EmptyState compact icon="document" title={t('No documents')} message={t('This project has no final documents yet.')} />
         ) : (
           <ul className="show-docs">
             {project.documents.map((document) => (
@@ -117,9 +118,9 @@ function ShowcaseDetail({ projectId }) {
                   type="button"
                   className="btn btn-secondary btn-small"
                   onClick={() => handleDownload(document)}
-                  aria-label={`Download ${document.name}`}
+                  aria-label={t('Download {value1}', { value1: document.name })}
                 >
-                  <Icon name="download" size={16} /> <span className="hide-mobile">Download</span>
+                  <Icon name="download" size={16} /> <span className="hide-mobile">{t('Download')}</span>
                 </button>
               </li>
             ))}
@@ -131,8 +132,9 @@ function ShowcaseDetail({ projectId }) {
 }
 
 export default function ShowcaseDetailModal({ projectId, title, onClose }) {
+  const { t } = useLocale();
   return (
-    <Modal open={projectId !== null} onClose={onClose} title={title || 'Project details'} size="large">
+    <Modal open={projectId !== null} onClose={onClose} title={title || t('Project details')} size="large">
       {projectId !== null && <ShowcaseDetail projectId={projectId} />}
     </Modal>
   );

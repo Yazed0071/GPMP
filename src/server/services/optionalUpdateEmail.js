@@ -4,6 +4,7 @@ import { HttpError } from '../utils/HttpError.js';
 import { isEmail } from '../utils/validate.js';
 import { getGroupUserIds } from './access.js';
 import { isEmailConfigured, sendEmail } from './email.js';
+import { STAFF_CHAT_MEMBERSHIP } from './staffChat.js';
 
 const STAFF_ROLES = ['Administrator', 'Supervisor', 'Examiner'];
 const STUDENT_AUDIENCES = ['members', 'members-supervisor'];
@@ -49,7 +50,7 @@ async function resolveAudience(actor, choice, groupId, recipientIds) {
   return [...recipients, actor.id];
 }
 
-export async function sendOptionalUpdateEmail({ actor, choice, groupId, recipientIds, subject, text, link }) {
+export async function sendOptionalUpdateEmail({ actor, choice, groupId, recipientIds, subject, text, link, staffChat = false }) {
   if (choice?.enabled !== true) return null;
   const summary = { sent: 0, failed: 0, skipped: 0 };
   let ids = [];
@@ -60,7 +61,15 @@ export async function sendOptionalUpdateEmail({ actor, choice, groupId, recipien
     if (!isEmailConfigured()) return { ...summary, skipped: ids.length };
 
     const studentScope = actor.role === 'Student' ? "AND Role <> 'Administrator'" : '';
-    const recipients = await query(`SELECT Email FROM \`user\` WHERE UserID IN (?) AND IsActive = 1 ${studentScope}`, [ids]);
+    const recipients = staffChat
+      ? await query(
+        `SELECT u.Email FROM ${STAFF_CHAT_MEMBERSHIP} staff JOIN \`user\` u ON u.UserID = staff.UserID
+          WHERE staff.GroupID = ? AND staff.UserID IN (?) AND EXISTS (
+            SELECT 1 FROM ${STAFF_CHAT_MEMBERSHIP} sender WHERE sender.GroupID = ? AND sender.UserID = ?
+          )`,
+        [groupId, ids, groupId, actor.id]
+      )
+      : await query(`SELECT Email FROM \`user\` WHERE UserID IN (?) AND IsActive = 1 ${studentScope}`, [ids]);
     const addresses = recipients.map(({ Email }) => Email.trim()).filter((email) => isEmail(email) && !/[<>,;:"()[\]\\]/.test(email));
     const cleanSubject = subject.replace(/\s+/g, ' ').trim();
     const body = link ? `${text}\n\nOpen GPMP: ${config.clientUrl.replace(/\/+$/, '')}${link}` : text;

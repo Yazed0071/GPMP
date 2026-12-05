@@ -1,3 +1,4 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 import { useEffect } from 'react';
 import { useMyGroups } from '../../hooks/useMyGroups.js';
 
@@ -12,6 +13,7 @@ export default function GroupSelect({
   hideLabel = false,
   disabled = false,
 }) {
+  const { t } = useLocale();
   const { groups, loading, error } = useMyGroups();
   const hasValue = value !== null && value !== undefined && value !== '';
 
@@ -35,7 +37,7 @@ export default function GroupSelect({
   return (
     <div className="form-field group-select">
       <label htmlFor={id} className={hideLabel ? 'sr-only' : undefined}>
-        {label}
+        {t(label)}
       </label>
       <select
         id={id}
@@ -43,12 +45,12 @@ export default function GroupSelect({
         onChange={handleChange}
         disabled={disabled || Boolean(placeholder)}
       >
-        {placeholder && <option value="">{placeholder}</option>}
-        {!placeholder && includeAll && <option value="">{allLabel}</option>}
-        {!placeholder && !includeAll && !hasValue && <option value="">Select a group</option>}
+        {placeholder && <option value="">{t(placeholder)}</option>}
+        {!placeholder && includeAll && <option value="">{t(allLabel)}</option>}
+        {!placeholder && !includeAll && !hasValue && <option value="">{t('Select a group')}</option>}
         {groups.map((group) => (
           <option key={group.id} value={String(group.id)}>
-            {group.projectTitle ? `${group.name} - ${group.projectTitle}` : group.name}
+            {group.name + ' (' + (group.projectStage || t('Not set')) + ')' + (group.projectTitle ? ' - ' + group.projectTitle : '')}
           </option>
         ))}
       </select>

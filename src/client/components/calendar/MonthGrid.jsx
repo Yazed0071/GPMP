@@ -1,3 +1,4 @@
+import { useCalendarText } from './calendarText.js';
 import EventChip from './EventChip.jsx';
 import { statusColor } from '../common/StatusBadge.jsx';
 import { formatLongDate, todayISO, plural } from '../../utils/format.js';
@@ -6,6 +7,7 @@ import { WEEKDAYS, monthGridDays, dayKey, itemDayKeys } from './calendarUtils.js
 const MAX_CHIPS = 3; // chips shown per day before "+N more"
 
 export default function MonthGrid({ month, itemsByDay, onDayClick, onItemClick, onMoreClick, highlightDay }) {
+  const { t } = useCalendarText();
   const today = todayISO();
   const days = monthGridDays(month);
 
@@ -13,8 +15,8 @@ export default function MonthGrid({ month, itemsByDay, onDayClick, onItemClick, 
     <div className="cal-grid">
       <div className="cal-weekdays" aria-hidden="true">
         {WEEKDAYS.map((name) => (
-          <div key={name} className="cal-weekday">
-            {name}
+          <div key={t(name)} className="cal-weekday">
+            {t(name)}
           </div>
         ))}
       </div>
@@ -65,8 +67,7 @@ export default function MonthGrid({ month, itemsByDay, onDayClick, onItemClick, 
                       onMoreClick(key);
                     }}
                   >
-                    +{hiddenCount} more
-                  </button>
+                    {t('+{count} more', { count: hiddenCount })} </button>
                 )}
               </div>
 

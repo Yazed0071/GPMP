@@ -63,6 +63,17 @@ try {
   const inactiveUser = await student('inactive', groupId, false);
   const outsiderUser = await student('outsider', otherGroupId);
 
+  const stageColumn = () => sql(`SELECT COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT, ORDINAL_POSITION
+    FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'project_group' AND COLUMN_NAME = 'ProjectStage'`);
+  const freshStageColumn = await stageColumn();
+  assert.equal(freshStageColumn[0].COLUMN_TYPE, "enum('GP1','GP2')");
+  assert.equal(freshStageColumn[0].IS_NULLABLE, 'YES');
+  const stageMigration = await fs.readFile(new URL('../database/migrations/011_group_project_stage.sql', import.meta.url), 'utf8');
+  await sql('ALTER TABLE project_group DROP COLUMN ProjectStage');
+  await sql(stageMigration);
+  assert.deepEqual(await stageColumn(), freshStageColumn);
+
   ({ pool } = await import('../src/server/config/db.js'));
   const { signToken } = await import('../src/server/middleware/auth.js');
   const { errorHandler } = await import('../src/server/middleware/errorHandler.js');
@@ -71,12 +82,14 @@ try {
   const { default: attendanceRoutes } = await import('../src/server/routes/attendance.routes.js');
   const { default: dashboardRoutes } = await import('../src/server/routes/dashboard.routes.js');
   const { default: groupRoutes } = await import('../src/server/routes/groups.routes.js');
+  const { default: metaRoutes } = await import('../src/server/routes/meta.routes.js');
+  const { default: profileRoutes } = await import('../src/server/routes/profile.routes.js');
   const { readEmailOptions, sendOptionalUpdateEmail } = await import('../src/server/services/optionalUpdateEmail.js');
   const { runReminders } = await import('../src/server/services/reminders.js');
   const app = express().use(express.json())
     .use('/api/events', routes).use('/api/announcements', announcementRoutes)
     .use('/api/attendance', attendanceRoutes).use('/api/dashboard', dashboardRoutes)
-    .use('/api/groups', groupRoutes).use(errorHandler);
+    .use('/api/groups', groupRoutes).use('/api/meta', metaRoutes).use('/api/profile', profileRoutes).use(errorHandler);
   server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
 
@@ -94,6 +107,30 @@ try {
   function request(userId, payload, status, id, resource = 'events') {
     return call(userId, id ? `${resource}/${id}` : resource, status, id ? 'PUT' : 'POST', payload);
   }
+
+  assert.equal((await call(studentUser, 'meta/my-groups', 200))[0].projectStage, null);
+  const stagedGroup = await request(administratorUser, { name: 'Stage test group', projectStage: 'GP1' }, 201, null, 'groups');
+  assert.equal(stagedGroup.projectStage, 'GP1');
+  const renamed = await request(administratorUser, { name: 'Renamed stage group' }, 200, stagedGroup.id, 'groups');
+  assert.equal(renamed.projectStage, 'GP1');
+  assert.equal((await request(administratorUser, { projectStage: null }, 200, stagedGroup.id, 'groups')).projectStage, null);
+  await request(administratorUser, { name: 'Invalid stage group', projectStage: 'GP' }, 400, null, 'groups');
+  await request(studentUser, { name: 'Unauthorized stage group', projectStage: 'GP1' }, 403, null, 'groups');
+  assert.equal((await request(administratorUser, { projectStage: 'GP2' }, 200, groupId, 'groups')).projectStage, 'GP2');
+  await request(supervisorUser, { projectStage: 'GP1' }, 403, groupId, 'groups');
+  for (const projectStage of ['gp2', '', 2, ['GP2']]) {
+    await request(administratorUser, { projectStage }, 400, groupId, 'groups');
+  }
+  await sql(stageMigration);
+  assert.equal((await call(studentUser, `groups/${groupId}`, 200)).projectStage, 'GP2');
+  assert.equal((await call(studentUser, 'groups', 200))[0].projectStage, 'GP2');
+  assert.equal((await call(studentUser, 'meta/my-groups', 200))[0].projectStage, 'GP2');
+  assert.equal((await call(studentUser, 'dashboard', 200)).group.projectStage, 'GP2');
+  assert.equal((await call(supervisorUser, 'dashboard', 200)).groups.find(({ id }) => id === groupId).projectStage, 'GP2');
+  assert.equal((await call(administratorUser, 'dashboard', 200)).attention.find(({ id }) => id === groupId).projectStage, 'GP2');
+  assert.equal((await call(studentUser, 'profile', 200)).projectStage, 'GP2');
+  assert.equal((await call(supervisorUser, 'profile', 200)).currentGroups.find(({ id }) => id === groupId).projectStage, 'GP2');
+  assert.equal((await call(studentUser, 'attendance/me', 200)).group.projectStage, 'GP2');
 
   const defaultEvent = await request(supervisorUser, event, 201);
   assert.equal(defaultEvent.emailAnnouncement, undefined);
@@ -205,6 +242,98 @@ try {
   const supervisorSummary = await call(supervisorUser, `attendance/summary?groupId=${groupId}`, 200);
   assert.ok(supervisorSummary.some(({ userId, sessions, present }) => userId === studentUser && sessions === 2 && present === 1));
 
+  const anotherSupervisedGroup = (name) => insert(
+    'INSERT INTO project_group (GroupName, SupervisorID, ExaminerID) VALUES (?, ?, ?)', [name, supervisor, examiner]
+  );
+  const secondGroupId = await anotherSupervisedGroup('Team C');
+  const secondStudentUser = await student('second-student', secondGroupId);
+  const archivedGroupId = await anotherSupervisedGroup('Archived team');
+  await sql("INSERT INTO graduation_project (GroupID, ProjectTitle, Status) VALUES (?, 'Archived project', 'Archived')", [archivedGroupId]);
+  const multiEvent = {
+    title: 'Multi-group presentation', type: 'Presentation', groupIds: [groupId, secondGroupId],
+    eventDate: new Date(Date.now() + 3 * 86400000).toISOString(),
+  };
+
+  deliveries.length = 0;
+  const countEvents = async () => (await sql('SELECT COUNT(*) AS count FROM important_date'))[0].count;
+  const initialEventCount = await countEvents();
+  for (const groupIds of [[], null, String(groupId), [groupId, null], [groupId, 0], [groupId, 'shared'], [groupId, 1.5]]) {
+    await request(supervisorUser, { ...multiEvent, groupIds }, 400);
+  }
+  await request(supervisorUser, { ...multiEvent, groupId: null }, 400);
+  await request(supervisorUser, { ...multiEvent, groupIds: [groupId, otherGroupId], sendEmailAnnouncement: true }, 403);
+  await request(supervisorUser, { ...multiEvent, groupIds: [groupId, archivedGroupId] }, 409);
+  await request(studentUser, { ...multiEvent, type: 'Meeting' }, 403);
+  await request(examinerUser, multiEvent, 403);
+  assert.equal(await countEvents(), initialEventCount);
+  assert.deepEqual(deliveries, []);
+
+  const { groupIds, ...eventDetails } = multiEvent;
+  const secondGroupConflict = await request(administratorUser, { ...eventDetails, title: 'Second group only', groupId: secondGroupId }, 201);
+  const conflictPath = `events/conflicts?eventDate=${encodeURIComponent(multiEvent.eventDate)}`;
+  assert.deepEqual((await call(administratorUser, `${conflictPath}&groupId=${groupId}`, 200)).conflicts, []);
+  await call(supervisorUser, `${conflictPath}&groupIds=${groupId},${otherGroupId}`, 403);
+  await call(supervisorUser, `${conflictPath}&groupIds=${groupId},`, 400);
+  await call(supervisorUser, `${conflictPath}&groupIds=${groupId},null`, 400);
+  await call(supervisorUser, `${conflictPath}&groupIds=${groupId}&groupId=${secondGroupId}`, 400);
+  const conflictCheck = await call(administratorUser, `${conflictPath}&groupIds=${groupIds},${secondGroupId}`, 200);
+  assert.deepEqual(conflictCheck.conflicts.map(({ id }) => id), [secondGroupConflict.id]);
+
+  const createdMulti = await request(supervisorUser, {
+    ...multiEvent, groupIds: [secondGroupId, groupId, secondGroupId], sendEmailAnnouncement: true,
+  }, 201);
+  assert.equal(createdMulti.id, createdMulti.events[0].id);
+  assert.equal(createdMulti.eventDate, secondGroupConflict.eventDate);
+  assert.deepEqual(createdMulti.events.map(({ groupId: id }) => id), [secondGroupId, groupId]);
+  assert.deepEqual(createdMulti.conflicts.map(({ id }) => id), [secondGroupConflict.id]);
+  assert.deepEqual(createdMulti.emailAnnouncement, { sent: 4, failed: 1, skipped: 0 });
+  assert.deepEqual(deliveries.map((mail) => mail.to).sort(), [
+    'examiner@example.test', 'reject@example.test', 'second-student@example.test', 'student@example.test', 'supervisor@example.test',
+  ]);
+  for (const mail of deliveries) {
+    assert.ok(mail.text.includes('Selected group calendars'));
+    assert.ok(mail.text.includes('https://calendar-test.invalid/calendar?date='));
+    assert.doesNotMatch(mail.text, /Team A|Team C/);
+  }
+  const privateCopies = await sql('SELECT IsGroupPrivate FROM important_date WHERE DeadlineID IN (?)', [createdMulti.events.map(({ id }) => id)]);
+  assert.deepEqual(privateCopies.map(({ IsGroupPrivate }) => IsGroupPrivate), [1, 1]);
+  for (const { id } of createdMulti.events) await call(administratorUser, `events/${id}`, 404);
+  await call(studentUser, `events/${createdMulti.events[0].id}`, 403);
+  await call(secondStudentUser, `events/${createdMulti.events[1].id}`, 403);
+  const title = 'New presentation: Multi-group presentation';
+  const notices = await sql('SELECT UserID FROM notification WHERE Title = ? ORDER BY UserID', [title]);
+  assert.equal(notices.filter(({ UserID }) => UserID === examinerUser).length, 1);
+  assert.equal(notices.filter(({ UserID }) => UserID === supervisorUser).length, 0);
+
+  deliveries.length = 0;
+  const silentMulti = await request(administratorUser, { ...multiEvent, title: 'Silent copies' }, 201);
+  assert.deepEqual(silentMulti.events.map(({ groupId: id }) => id), groupIds);
+  assert.equal(silentMulti.emailAnnouncement, undefined);
+  assert.deepEqual(silentMulti.conflicts.map(({ id }) => id), [secondGroupConflict.id]);
+  const [editedCopy, sibling] = silentMulti.events;
+  await request(administratorUser, { title: 'Edited copy', groupId: secondGroupId }, 200, editedCopy.id);
+  assert.equal((await call(administratorUser, `events/${editedCopy.id}`, 200)).groupId, groupId);
+  assert.equal((await call(administratorUser, `events/${sibling.id}`, 200)).title, 'Silent copies');
+  assert.deepEqual(deliveries, []);
+  assert.equal(defaultEvent.events, undefined);
+  assert.equal(shared.events, undefined);
+
+  const rollbackGroupId = await anotherSupervisedGroup('Rollback team');
+  await sql(`CREATE TRIGGER reject_event_copy BEFORE INSERT ON important_date FOR EACH ROW
+    BEGIN
+      IF NEW.Title = 'Rollback event' AND (SELECT GroupID FROM calendar WHERE CalendarID = NEW.CalendarID) = ? THEN
+        SIGNAL SQLSTATE '22001' SET MYSQL_ERRNO = 1406;
+      END IF;
+    END`, [rollbackGroupId]);
+  const beforeRollback = await countEvents();
+  await request(supervisorUser, {
+    ...multiEvent, title: 'Rollback event', groupIds: [groupId, rollbackGroupId], sendEmailAnnouncement: true,
+  }, 400);
+  assert.equal(await countEvents(), beforeRollback);
+  assert.deepEqual(await sql('SELECT CalendarID FROM calendar WHERE GroupID = ?', [rollbackGroupId]), []);
+  assert.deepEqual(await sql("SELECT UserID FROM notification WHERE Title = 'New presentation: Rollback event'"), []);
+  assert.deepEqual(deliveries, []);
+
   await sql('DELETE FROM `user` WHERE UserID = ?', [studentUser]);
   const [orphaned] = await sql('SELECT CreatedByUserID, IsGroupPrivate FROM important_date WHERE DeadlineID = ?', [membersMeeting.id]);
   assert.deepEqual(orphaned, { CreatedByUserID: null, IsGroupPrivate: 1 });
@@ -234,7 +363,7 @@ try {
   }), { enabled: true, audience: 'members' });
   assert.deepEqual(await sql('SELECT EmailDeliveryID FROM notification_email_delivery'), []);
   assert.ok((await sql('SELECT COUNT(*) AS count FROM notification'))[0].count > 0);
-  console.log('Calendar privacy, attendance, opt-in email, and in-app reminders checks passed.');
+  console.log('Group stages, multi-group events, calendar privacy, attendance, opt-in email, and in-app reminders checks passed.');
 } finally {
   nodemailer.createTransport = originalTransport;
   if (server) {

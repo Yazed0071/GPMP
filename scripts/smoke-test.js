@@ -656,7 +656,7 @@ async function stepChat() {
   const stu = tokens.student1;
   const created = [];
   cleanup.push(async () => {
-    for (const id of created) await del(`/chat/messages/${id}`, stu);
+    for (const { id, token } of created) await del(`/chat/messages/${id}`, token);
   });
 
   const channels = await get('/chat/channels', stu);
@@ -682,7 +682,7 @@ async function stepChat() {
   const text = `Hello from the smoke test ${TAG}`;
   const sent = await post('/chat/messages', stu, { groupId: ALPHA, channel: 'Group', text });
   check('student1 sends a group message', sent.status === 201 && sent.data?.text === text, `status ${sent.status}`);
-  if (sent.data?.id) created.push(sent.data.id);
+  if (sent.data?.id) created.push({ id: sent.data.id, token: stu });
 
   if (student2Socket && student4Socket) {
     await wait(700);
@@ -706,19 +706,24 @@ async function stepChat() {
   check('opening the channel marks it read', alphaGroup?.unreadCount === 0);
 
   checkStatus('an empty message -> 400', await post('/chat/messages', stu, { groupId: ALPHA, channel: 'Group', text: '   ' }), 400);
-  checkStatus('the retired Staff channel cannot be read -> 403', await get(`/chat/messages?groupId=${ALPHA}&channel=Staff`, stu), 403);
+  checkStatus('a student cannot read the Staff channel -> 403', await get(`/chat/messages?groupId=${ALPHA}&channel=Staff`, stu), 403);
   checkStatus('an examiner cannot read the Group channel -> 403', await get(`/chat/messages?groupId=${ALPHA}&channel=Group`, tokens.examiner1), 403);
   checkStatus('a student of another group cannot read it -> 403', await get(`/chat/messages?groupId=${ALPHA}&channel=Group`, tokens.student4), 403);
   checkStatus('an administrator has no chat access -> 403', await get(`/chat/messages?groupId=${ALPHA}&channel=Group`, tokens.admin), 403);
 
   const examinerChats = await get('/chat/channels', tokens.examiner1);
-  check('examiner1 has no chat channels', examinerChats.status === 200 && examinerChats.data.length === 0);
-  checkStatus('the retired Staff channel rejects new messages',
-    await post('/chat/messages', tokens.examiner1, { groupId: ALPHA, channel: 'Staff', text: `Staff note ${TAG}` }), 403);
+  check('examiner1 has only assigned Staff chats', examinerChats.status === 200 &&
+    examinerChats.data.some((chat) => chat.groupId === ALPHA && chat.channel === 'Staff') &&
+    examinerChats.data.every((chat) => chat.channel === 'Staff'));
+  checkStatus('the assigned supervisor can read Staff messages', await get(`/chat/messages?groupId=${ALPHA}&channel=Staff`, tokens.supervisor1), 200);
 
   const removed = await del(`/chat/messages/${sent.data?.id}`, stu);
   checkStatus('student1 deletes their own message', removed, 200);
   if (removed.status === 200) created.pop();
+
+  const staff = await post('/chat/messages', tokens.examiner1, { groupId: ALPHA, channel: 'Staff', text: `Staff note ${TAG}` });
+  checkStatus('the assigned examiner can post Staff messages', staff, 201);
+  if (staff.status === 201) created.push({ id: staff.data.id, token: tokens.examiner1 });
 }
 
 // A deleted message only lowers the unread count of people who had NOT read it yet

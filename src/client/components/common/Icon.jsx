@@ -280,6 +280,8 @@ const ICONS = {
       <circle cx="12" cy="19" r="1" />
     </>
   ),
+  sun: <path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42m0-14.14-1.42 1.42m-11.3 11.3-1.42 1.42M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z" />,
+  moon: <path d="M20.9 13.3A9 9 0 1 1 10.7 3.1 7 7 0 0 0 20.9 13.3Z" />,
   arrowRight: <path d="M5 12h14M13 5l7 7-7 7" />,
   arrowLeft: <path d="M19 12H5M11 19l-7-7 7-7" />,
   chevronDown: <path d="m6 9 6 6 6-6" />,
@@ -300,6 +302,7 @@ export default function Icon({ name, size = 20, strokeWidth = 2, className = '',
   return (
     <svg
       className={`icon ${className}`.trim()}
+      data-icon={name}
       width={size}
       height={size}
       viewBox="0 0 24 24"

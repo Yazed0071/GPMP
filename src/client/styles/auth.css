@@ -96,7 +96,7 @@ a global class (e.g. .btn) also use a more specific selector such as ".btn.auth-
   color: #fff;
 }
 .auth-topnav .btn {
-  margin-left: 0.5rem;
+  margin-inline-start: 0.5rem;
 }
 
 /* Hero: navy gradient with the big serif headline */
@@ -113,7 +113,7 @@ a global class (e.g. .btn) also use a more specific selector such as ".btn.auth-
   content: '';
   position: absolute;
   top: 30px;
-  right: -140px;
+  inset-inline-end: -140px;
   width: 560px;
   height: 560px;
   border: 1px solid rgba(94, 234, 212, 0.08);
@@ -317,7 +317,7 @@ a global class (e.g. .btn) also use a more specific selector such as ".btn.auth-
 .auth-section-alt {
   border-top: 1px solid var(--color-border);
   border-bottom: 1px solid var(--color-border);
-  background: #fff;
+  background: var(--color-surface);
 }
 .auth-section-head {
   max-width: 660px;
@@ -351,7 +351,7 @@ a global class (e.g. .btn) also use a more specific selector such as ".btn.auth-
   padding: 1.5rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  background: #fff;
+  background: var(--color-surface);
   box-shadow: var(--shadow);
   transition: transform var(--transition), box-shadow var(--transition);
 }
@@ -454,7 +454,7 @@ a global class (e.g. .btn) also use a more specific selector such as ".btn.auth-
   display: grid;
   grid-template-columns: minmax(340px, 5fr) 7fr;
   min-height: 100vh;
-  background: #fff;
+  background: var(--color-surface);
 }
 
 .auth-brand {
@@ -472,7 +472,7 @@ a global class (e.g. .btn) also use a more specific selector such as ".btn.auth-
 .auth-brand::after {
   content: '';
   position: absolute;
-  right: -160px;
+  inset-inline-end: -160px;
   bottom: -160px;
   width: 420px;
   height: 420px;
@@ -529,7 +529,7 @@ a global class (e.g. .btn) also use a more specific selector such as ".btn.auth-
 }
 .auth-title {
   margin: 0 0 0.5rem;
-  color: var(--navy-900);
+  color: var(--color-heading);
   font-family: var(--font-display);
   font-size: clamp(2rem, 4vw, 2.6rem);
   letter-spacing: -0.01em;
@@ -612,7 +612,7 @@ a global class (e.g. .btn) also use a more specific selector such as ".btn.auth-
   width: 48px;
   height: 48px;
   border-radius: 14px;
-  background: #fff;
+  background: var(--color-surface);
   color: var(--teal-600);
 }
 .auth-sent p {
@@ -745,7 +745,7 @@ a global class (e.g. .btn) also use a more specific selector such as ".btn.auth-
   font-weight: 600;
 }
 .icon.auth-demo-chevron {
-  margin-left: auto;
+  margin-inline-start: auto;
   color: var(--gray-500);
   transition: transform var(--transition);
 }
@@ -784,10 +784,10 @@ a global class (e.g. .btn) also use a more specific selector such as ".btn.auth-
   padding: 0.45rem 0.7rem;
   border: 1px solid var(--color-border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--color-surface);
   color: var(--color-heading);
   font-size: 0.84rem;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
   transition: border-color var(--transition), background var(--transition);
 }
@@ -798,7 +798,7 @@ a global class (e.g. .btn) also use a more specific selector such as ".btn.auth-
 .auth-demo-account small {
   color: var(--color-muted);
   font-size: 0.74rem;
-  text-align: right;
+  text-align: end;
 }
 
 /* ----- Responsive (NFR-13) ----- */
@@ -879,6 +879,6 @@ a global class (e.g. .btn) also use a more specific selector such as ".btn.auth-
     gap: 0.1rem;
   }
   .auth-demo-account small {
-    text-align: left;
+    text-align: start;
   }
 }

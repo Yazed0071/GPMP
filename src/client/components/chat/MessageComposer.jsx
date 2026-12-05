@@ -1,3 +1,4 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Icon from '../common/Icon.jsx';
 import EmailOptions from '../common/EmailOptions.jsx';
@@ -9,16 +10,18 @@ const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024;
 const FILE_TYPES = '.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.csv,.zip,.rar,.png,.jpg,.jpeg,.gif,.webp';
 
 function DraftImage({ file }) {
+  const { t } = useLocale();
   const [src, setSrc] = useState(null);
   useEffect(() => {
     const url = URL.createObjectURL(file);
     setSrc(url);
     return () => URL.revokeObjectURL(url);
   }, [file]);
-  return src && <img className="chat-composer-thumbnail" src={src} alt={`Preview of ${file.name}`} />;
+  return src && <img className="chat-composer-thumbnail" src={src} alt={t('Preview of {value1}', { value1: file.name })} />;
 }
 
 export default function MessageComposer({ onSend, role, channel, placeholder = 'Type a message...', disabled = false }) {
+  const { t } = useLocale();
   const [text, setText] = useState('');
   const [files, setFiles] = useState([]);
   const [fileError, setFileError] = useState('');
@@ -105,17 +108,17 @@ export default function MessageComposer({ onSend, role, channel, placeholder = '
       <input type="file" ref={imageInput} accept={CHAT_IMAGE_TYPES} multiple hidden onChange={handlePick} />
       <div className="chat-compose-pickers">
         <button type="button" className="btn btn-ghost btn-icon chat-attach" disabled={disabled || sending}
-          aria-label="Attach files" title="Attach files (up to 20 MB each)" onClick={() => fileInput.current?.click()}>
+          aria-label={t('Attach files')} title={t('Attach files (up to 20 MB each)')} onClick={() => fileInput.current?.click()}>
           <Icon name="paperclip" size={18} />
         </button>
         <button type="button" className="btn btn-ghost btn-icon chat-attach" disabled={disabled || sending}
-          aria-label="Choose images" title="Choose images (up to 20 MB each)" onClick={() => imageInput.current?.click()}>
+          aria-label={t('Choose images')} title={t('Choose images (up to 20 MB each)')} onClick={() => imageInput.current?.click()}>
           <Icon name="image" size={18} />
         </button>
       </div>
       <div className="chat-composer-box">
         {files.length > 0 && (
-          <ul className="chat-composer-files" aria-label="Selected attachments">
+          <ul className="chat-composer-files" aria-label={t('Selected attachments')}>
             {files.map((file, index) => (
               <li key={`${file.name}-${file.lastModified}-${index}`} title={file.name}>
                 {isChatImageFile(file) && <DraftImage file={file} />}
@@ -123,7 +126,7 @@ export default function MessageComposer({ onSend, role, channel, placeholder = '
                 <button
                   type="button"
                   className="btn btn-ghost btn-icon btn-small"
-                  aria-label={`Remove ${file.name}`}
+                  aria-label={t('Remove {value1}', { value1: file.name })}
                   disabled={disabled || sending}
                   onClick={() => {
                     setFiles(files.filter((_, fileIndex) => fileIndex !== index));
@@ -137,9 +140,7 @@ export default function MessageComposer({ onSend, role, channel, placeholder = '
           </ul>
         )}
         {fileError && <small className="chat-composer-error" role="alert">{fileError}</small>}
-        <label htmlFor="chat-message" className="sr-only">
-          Message
-        </label>
+        <label htmlFor="chat-message" className="sr-only">{t('Message')}</label>
         <textarea
           id="chat-message"
           ref={textareaRef}
@@ -162,8 +163,8 @@ export default function MessageComposer({ onSend, role, channel, placeholder = '
         type="submit"
         className="btn btn-primary btn-icon chat-send"
         disabled={disabled || sending || (!text.trim() && !files.length)}
-        aria-label={sending ? 'Sending message' : 'Send message'}
-        title="Send (Enter)"
+        aria-label={sending ? t('Sending message') : t('Send message')}
+        title={t('Send (Enter)')}
       >
         {sending ? <span className="spinner spinner-small" aria-hidden="true" /> : <Icon name="send" size={18} />}
       </button>

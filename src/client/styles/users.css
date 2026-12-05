@@ -72,7 +72,7 @@ class (e.g. .table td) also use a more specific selector such as ".table.users-t
   gap: 0.35rem;
 }
 .table.users-table th.users-actions-head {
-  text-align: right;
+  text-align: end;
 }
 .users-actions {
   display: inline-flex;
@@ -236,7 +236,7 @@ made its text unreadable (it failed the WCAG contrast check). */
   }
   .table.users-table .actions-cell {
     padding-top: 0.6rem;
-    text-align: left;
+    text-align: start;
     white-space: normal;
   }
   .users-person,

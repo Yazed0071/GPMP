@@ -99,7 +99,8 @@ async function buildProfile(user) {
 // Major, GPA, group, supervisor, examiner and project of a student
 async function getStudentDetails(userId) {
   const rows = await query(
-    `SELECT s.GroupID AS groupId, s.StudentMajor AS major, s.GPA AS gpa, g.GroupName AS groupName,
+    `SELECT s.GroupID AS groupId, s.StudentMajor AS major, s.GPA AS gpa,
+            g.GroupName AS groupName, g.ProjectStage AS projectStage,
             su.Name AS supervisorName, eu.Name AS examinerName,
             p.ProjectTitle AS projectTitle, p.Status AS projectStatus
        FROM student s
@@ -118,6 +119,7 @@ async function getStudentDetails(userId) {
     major: row.major ?? null,
     gpa: row.gpa ?? null,
     groupName: row.groupName ?? null,
+    projectStage: row.projectStage ?? null,
     supervisorName: row.supervisorName ?? null,
     examiners,
     examinerName: examiners.map(e => e.name).join(', ') || null,
@@ -171,7 +173,7 @@ async function getAdminDetails(userId) {
 // Groups (with their project) matching a fixed condition, e.g. 'g.SupervisorID = ?'
 function getGroupsWhere(condition, value) {
   return query(
-    `SELECT g.GroupID AS id, g.GroupName AS name,
+    `SELECT g.GroupID AS id, g.GroupName AS name, g.ProjectStage AS projectStage,
             p.ProjectTitle AS projectTitle, p.Status AS projectStatus,
             (SELECT COUNT(*) FROM student s WHERE s.GroupID = g.GroupID) AS memberCount
        FROM project_group g

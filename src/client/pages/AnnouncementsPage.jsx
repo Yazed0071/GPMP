@@ -1,3 +1,4 @@
+import { useLocale } from '../context/LocaleContext.jsx';
 import { useState } from 'react';
 import PageHeader from '../components/common/PageHeader.jsx';
 import Loading from '../components/common/Loading.jsx';
@@ -16,6 +17,7 @@ import { getAnnouncements, deleteAnnouncement } from '../api/announcements.js';
 import '../styles/announcements.css';
 
 export default function AnnouncementsPage() {
+  const { t } = useLocale();
   const { user } = useAuth();
   const toast = useToast();
   const canPost = canPostAnnouncements(user.role);
@@ -35,7 +37,8 @@ export default function AnnouncementsPage() {
   useSocketEvent('announcement:changed', () => reload());
 
   // ----- Filtering (on this page, the list is small) -----
-  const audiences = sortAudiences([...new Set(announcements.map(audienceLabel))]);
+  const audiences = sortAudiences([...new Set(announcements.map((announcement) => audienceLabel(announcement)))]);
+  const audienceNames = new Map(announcements.map((announcement) => [audienceLabel(announcement), audienceLabel(announcement, t)]));
   const text = search.trim().toLowerCase();
   const shown = announcements.filter((a) => {
     if (audience !== 'all' && audienceLabel(a) !== audience) return false;
@@ -74,20 +77,19 @@ export default function AnnouncementsPage() {
   // ----- Render -----
   let content;
   if (loading) {
-    content = <Loading text="Loading announcements..." />;
+    content = <Loading text={t('Loading announcements...')} />;
   } else if (error) {
     content = <ErrorMessage error={error} onRetry={reload} />;
   } else if (announcements.length === 0) {
     content = (
       <EmptyState
         icon="megaphone"
-        title="No announcements yet"
-        message={canPost ? 'Share the first update with your students.' : 'New announcements will appear here.'}
+        title={t('No announcements yet')}
+        message={canPost ? t('Share the first update with your students.') : t('New announcements will appear here.')}
         action={
           canPost && (
             <button type="button" className="btn btn-primary" onClick={openNew}>
-              <Icon name="plus" size={18} /> New announcement
-            </button>
+              <Icon name="plus" size={18} />{' ' + t('New announcement')}</button>
           )
         }
       />
@@ -96,12 +98,10 @@ export default function AnnouncementsPage() {
     content = (
       <EmptyState
         icon="search"
-        title="No announcements match your search"
-        message="Try another word or show all announcements."
+        title={t('No announcements match your search')}
+        message={t('Try another word or show all announcements.')}
         action={
-          <button type="button" className="btn btn-secondary" onClick={clearFilters}>
-            Clear filters
-          </button>
+          <button type="button" className="btn btn-secondary" onClick={clearFilters}>{t('Clear filters')}</button>
         }
       />
     );
@@ -123,20 +123,19 @@ export default function AnnouncementsPage() {
   return (
     <>
       <PageHeader
-        title="Announcements"
-        subtitle="Important updates, deadlines and notices from supervisors and the administration."
+        title={t('Announcements')}
+
         actions={
           canPost && (
             <button type="button" className="btn btn-primary" onClick={openNew}>
-              <Icon name="plus" size={18} /> New announcement
-            </button>
+              <Icon name="plus" size={18} />{' ' + t('New announcement')}</button>
           )
         }
       />
 
       {announcements.length > 0 && (
         <div className="ann-toolbar">
-          <div className="ann-filters" role="group" aria-label="Filter by audience">
+          <div className="ann-filters" role="group" aria-label={t('Filter by audience')}>
             {['all', ...audiences].map((value) => {
               const count =
                 value === 'all' ? announcements.length : announcements.filter((a) => audienceLabel(a) === value).length;
@@ -148,7 +147,7 @@ export default function AnnouncementsPage() {
                   onClick={() => setAudience(value)}
                   aria-pressed={audience === value}
                 >
-                  {value === 'all' ? 'All' : value}
+                  {value === 'all' ? t('All') : audienceNames.get(value)}
                   <span className="ann-chip-count">{count}</span>
                 </button>
               );
@@ -156,15 +155,13 @@ export default function AnnouncementsPage() {
           </div>
 
           <div className="ann-search">
-            <label htmlFor="ann-search" className="sr-only">
-              Search announcements
-            </label>
+            <label htmlFor="ann-search" className="sr-only">{t('Search announcements')}</label>
             <div className="input-with-icon">
               <Icon name="search" size={16} />
               <input
                 id="ann-search"
                 type="search"
-                placeholder="Search announcements..."
+                placeholder={t('Search announcements...')}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />

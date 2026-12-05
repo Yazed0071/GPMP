@@ -10,7 +10,7 @@ export const getGroup = (id) => api.get(`/groups/${id}`);
 // Administrator: students who are not in a group yet [{ studentId, userId, name, email, major }]
 export const getAvailableStudents = () => api.get('/groups/available-students');
 
-// Administrator. data: { name, supervisorId?, examinerIds?: [], studentIds: [] }
+// Administrator. data: { name, projectStage?: 'GP1' | 'GP2' | null, supervisorId?, examinerIds?: [], studentIds: [] }
 export const createGroup = (data) => api.post('/groups', data);
 
 // Administrator. Fields that are left out stay the same; studentIds and examinerIds replace their respective lists.

@@ -1,3 +1,4 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 import StatusBadge from '../common/StatusBadge.jsx';
 
 const PARTS = [
@@ -9,14 +10,15 @@ const PARTS = [
 ];
 
 export default function AttendanceCounts({ counts }) {
+  const { t } = useLocale();
   const visible = PARTS.filter((part) => counts[part.key] > 0);
-  if (visible.length === 0) return <span className="muted small">No students</span>;
+  if (visible.length === 0) return <span className="muted small">{t('No students')}</span>;
 
   return (
     <span className="att-counts">
       {visible.map((part) => (
         <StatusBadge key={part.key} status={part.status}>
-          {counts[part.key]} {part.label}
+          {counts[part.key]} {t(part.label)}
         </StatusBadge>
       ))}
     </span>

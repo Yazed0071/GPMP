@@ -1,3 +1,4 @@
+import { useLocale } from '../context/LocaleContext.jsx';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import PageHeader from '../components/common/PageHeader.jsx';
@@ -25,6 +26,7 @@ import '../styles/notifications.css';
 const PAGE_LIMIT = 100;
 
 export default function NotificationsPage() {
+  const { t } = useLocale();
   const navigate = useNavigate();
   const toast = useToast();
   const [tab, setTab] = useState('all');
@@ -85,18 +87,18 @@ export default function NotificationsPage() {
 
   let content;
   if (loading) {
-    content = <Loading text="Loading notifications..." />;
+    content = <Loading text={t('Loading notifications...')} />;
   } else if (error) {
     content = <ErrorMessage error={error} onRetry={reload} />;
   } else if (shown.length === 0) {
     content =
       tab === 'unread' ? (
-        <EmptyState icon="check" title="You're all caught up" message="You have no unread notifications." />
+        <EmptyState icon="check" title={t('You\'re all caught up')} message={t('You have no unread notifications.')} />
       ) : (
         <EmptyState
           icon="bell"
-          title="No notifications yet"
-          message="You will be notified about announcements, deadlines, meetings, messages and feedback."
+          title={t('No notifications yet')}
+          message={t('You will be notified about announcements, deadlines, meetings, messages and feedback.')}
         />
       );
   } else {
@@ -115,8 +117,8 @@ export default function NotificationsPage() {
                       type="button"
                       className="btn btn-ghost btn-icon btn-small"
                       onClick={() => handleMarkRead(notification)}
-                      aria-label="Mark as read"
-                      title="Mark as read"
+                      aria-label={t('Mark as read')}
+                      title={t('Mark as read')}
                     >
                       <Icon name="check" size={16} />
                     </button>
@@ -125,8 +127,8 @@ export default function NotificationsPage() {
                     onConfirm={() => handleDelete(notification)}
                     className="btn btn-ghost btn-icon btn-small notif-delete"
                     ariaLabel="Delete notification"
-                    title="Delete notification"
-                    message="Delete this notification? This cannot be undone."
+                    title={t('Delete notification')}
+                    message={t('Delete this notification? This cannot be undone.')}
                   >
                     <Icon name="trash" size={16} />
                   </ConfirmButton>
@@ -142,8 +144,8 @@ export default function NotificationsPage() {
   return (
     <>
       <PageHeader
-        title="Notifications"
-        subtitle="Announcements, deadlines, meetings, messages and feedback updates in one place."
+        title={t('Notifications')}
+
         actions={
           <button
             type="button"
@@ -151,7 +153,7 @@ export default function NotificationsPage() {
             onClick={handleMarkAll}
             disabled={markingAll || unread.length === 0}
           >
-            <Icon name="check" size={18} /> {markingAll ? 'Marking...' : 'Mark all as read'}
+            <Icon name="check" size={18} /> {markingAll ? t('Marking...') : t('Mark all as read')}
           </button>
         }
       />
@@ -167,7 +169,7 @@ export default function NotificationsPage() {
           onChange={setTab}
         />
         {notifications.length >= PAGE_LIMIT && (
-          <span className="muted small">Showing your latest {PAGE_LIMIT} notifications.</span>
+          <span className="muted small">{t('Showing your latest') + ' '}{PAGE_LIMIT}{' ' + t('notifications.')}</span>
         )}
       </div>
 

@@ -3,6 +3,8 @@ import { config } from './config/env.js';
 import { query } from './config/db.js';
 import { verifyToken } from './middleware/auth.js';
 import { loadUserContext } from './services/access.js';
+import { getStaffChatChannels } from './services/staffChat.js';
+import { emitNotificationSync } from './controllers/notifications.controller.js';
 
 let io = null;
 
@@ -12,12 +14,13 @@ async function getChatRooms(user) {
     return [`group:${user.groupId}`, `students:${user.groupId}`];
   }
 
+  const rooms = (await getStaffChatChannels(user)).map(({ groupId }) => `staff:${groupId}`);
   if (user.role === 'Supervisor' && user.supervisorId) {
     const rows = await query('SELECT GroupID FROM project_group WHERE SupervisorID = ?', [user.supervisorId]);
-    return rows.map((row) => `group:${row.GroupID}`);
+    rooms.push(...rows.map((row) => `group:${row.GroupID}`));
   }
 
-  return [];
+  return rooms;
 }
 
 /* Starts Socket.IO on the same HTTP server as Express (called once in server.js). */
@@ -120,20 +123,25 @@ export async function refreshUserRooms(userId) {
 
     const user = await loadUserContext(userId);
     const newRooms = user ? await getChatRooms(user) : [];
+    let staffChanged = false;
 
     for (const socket of sockets) {
-      // Leave the old chat rooms, then join the current ones
       const currentRooms = Array.isArray(socket.rooms) ? [...socket.rooms] : [...(socket.rooms || [])];
+      staffChanged ||= currentRooms.some((room) => room.startsWith('staff:') && !newRooms.includes(room))
+        || newRooms.some((room) => room.startsWith('staff:') && !currentRooms.includes(room));
       for (const room of currentRooms) {
-        // Include the retired room prefix so a refresh also clears stale membership.
-        if (/^(group|students|staff):/.test(room)) socket.leave(room);
+        if (/^(group|students|staff):/.test(room) && !newRooms.includes(room)) await socket.leave(room);
       }
       if (user) {
-        socket.join(newRooms);
+        await socket.join(newRooms.filter((room) => !currentRooms.includes(room)));
         socket.data.user = user;
       } else {
         socket.disconnect(true); // the account was deactivated or deleted
       }
+    }
+    if (user && staffChanged) {
+      emitToUser(userId, 'chat:channels-changed');
+      await emitNotificationSync(userId);
     }
   } catch (err) {
     console.error('[socket] refreshUserRooms failed:', err.message);

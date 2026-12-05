@@ -1,5 +1,7 @@
 # Calendar, attendance, dashboard and reminders
 
+Event creation accepts multiple selected groups through `groupIds`. See [calendar events](communication.md#9-calendar-events---apievents) for the request, response, and notification rules. Each group receives a separate event; edits and deletion apply to that copy only.
+
 This part of GPMP covers scheduling, attendance and the start page:
 
 | Feature | Requirements | Backend | Frontend page |

@@ -8,10 +8,10 @@ export const EVENT_PRIORITIES = ['Low', 'Medium', 'High'];
 export const getEvents = (params) => api.get('/events', params);
 
 // other events on the same calendar at that time -> { conflicts, warning }
-// params: { eventDate, endDate, groupId, excludeId }
+// params: { eventDate, endDate, groupId or groupIds, excludeId }
 export const checkEventConflicts = (params) => api.get('/events/conflicts', params);
 
-// data: { title, description, type, priority, eventDate, endDate, location, groupId, sendEmailAnnouncement?, emailAudience? }
+// Use groupIds for selected groups, or groupId: null for the shared calendar.
 export const createEvent = (data) => api.post('/events', data);
 
 export const updateEvent = (id, data) => api.put(`/events/${id}`, data);

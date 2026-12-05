@@ -1,3 +1,4 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 import { useState } from 'react';
 import Modal from '../common/Modal.jsx';
 import FormField from '../common/FormField.jsx';
@@ -11,8 +12,9 @@ import { useSavedDraft } from '../../hooks/useSavedDraft.js';
 import { emailPayload, emailResultMessage } from '../../utils/emailOptions.js';
 
 export default function TaskFormModal({ open, onClose, groupId, task, onSaved }) {
+  const { t } = useLocale();
   return (
-    <Modal open={open} onClose={onClose} title={task ? 'Edit task' : 'New task'} closeOnBackdrop={false}>
+    <Modal open={open} onClose={onClose} title={task ? t('Edit task') : t('New task')} closeOnBackdrop={false}>
       {/* The form is created fresh every time the modal opens, so it starts with the right values */}
       {open && <TaskForm key={`${groupId}:${task?.id || 'new'}`} groupId={groupId} task={task} onClose={onClose} onSaved={onSaved} />}
     </Modal>
@@ -20,6 +22,7 @@ export default function TaskFormModal({ open, onClose, groupId, task, onSaved })
 }
 
 function TaskForm({ groupId, task, onClose, onSaved }) {
+  const { t } = useLocale();
   const { user } = useAuth();
   const toast = useToast();
   const isEdit = Boolean(task);
@@ -123,24 +126,23 @@ function TaskForm({ groupId, task, onClose, onSaved }) {
 
   return (
     <form className="form" onSubmit={handleSubmit} noValidate>
-      {formError && <div className="alert alert-error">{formError}</div>}
-      {draft.error && <div className="alert alert-error">Could not load your draft: {draft.error}{' '}
-        <button type="button" className="link-button" onClick={draft.retry}>Retry</button></div>}
-      {draft.loading && <p role="status">Loading saved draft...</p>}
+      {formError && <div className="alert alert-error">{t(formError)}</div>}
+      {draft.error && <div className="alert alert-error">{t('Could not load your draft:') + ' '}{t(draft.error)}{' '}
+        <button type="button" className="link-button" onClick={draft.retry}>{t('Retry')}</button></div>}
+      {draft.loading && <p role="status">{t('Loading saved draft...')}</p>}
       <fieldset className="draft-fields" disabled={saving || draft.loading || Boolean(draft.error)}>
       {draft.draft && (
-        <div className="alert alert-info">
-          Your saved draft was restored.{' '}
-          <button type="button" className="link-button" onClick={discardDraft}>Discard draft</button>
+        <div className="alert alert-info">{t('Your saved draft was restored.')}{' '}
+          <button type="button" className="link-button" onClick={discardDraft}>{t('Discard draft')}</button>
         </div>
       )}
 
       <FormField
         id="task-title"
-        label="Title"
+        label={t('Title')}
         required
         maxLength={200}
-        placeholder="e.g. Chapter 4 - Implementation"
+        placeholder={t('e.g. Chapter 4 - Implementation')}
         value={values.title}
         onChange={(e) => setValue('title', e.target.value)}
         error={errors.title}
@@ -148,10 +150,10 @@ function TaskForm({ groupId, task, onClose, onSaved }) {
 
       <FormField
         id="task-description"
-        label="Description"
+        label={t('Description')}
         as="textarea"
         rows={4}
-        placeholder="What needs to be done?"
+        placeholder={t('What needs to be done?')}
         value={values.description}
         onChange={(e) => setValue('description', e.target.value)}
       />
@@ -159,7 +161,7 @@ function TaskForm({ groupId, task, onClose, onSaved }) {
       <div className="form-row">
         <FormField
           id="task-due-date"
-          label="Due date"
+          label={t('Due date')}
           type="date"
           min={minDate}
           value={values.dueDate}
@@ -167,14 +169,14 @@ function TaskForm({ groupId, task, onClose, onSaved }) {
           error={errors.dueDate}
         />
 
-        <FormField id="task-assignee" label="Assign to">
+        <FormField id="task-assignee" label={t('Assign to')}>
           <select
             id="task-assignee"
             value={values.assignedToStudentId}
             onChange={(e) => setValue('assignedToStudentId', e.target.value)}
             disabled={loadingStudents}
           >
-            <option value="">{loadingStudents ? 'Loading students...' : 'Whole team (not assigned)'}</option>
+            <option value="">{loadingStudents ? t('Loading students...') : t('Whole team (not assigned)')}</option>
             {(students || []).map((student) => (
               <option key={student.studentId} value={String(student.studentId)}>
                 {student.name}
@@ -189,20 +191,16 @@ function TaskForm({ groupId, task, onClose, onSaved }) {
           type="checkbox"
           checked={values.isMilestone}
           onChange={(e) => setValue('isMilestone', e.target.checked)}
-        />
-        This is a milestone (a key moment of the project)
-      </label>
+        />{t('This is a milestone (a key moment of the project)')}</label>
 
       <EmailOptions role={user?.role} value={emailChoice} onChange={setEmailChoice} disabled={saving}
         idPrefix="task-email" staffHint="Emails the team members and their supervisor." />
 
       <div className="form-actions">
-        <button type="button" className="btn btn-secondary" onClick={onClose} disabled={saving}>
-          Cancel
-        </button>
-        {!isEdit && <button type="button" className="btn btn-secondary" onClick={saveForLater}>Save draft</button>}
+        <button type="button" className="btn btn-secondary" onClick={onClose} disabled={saving}>{t('Cancel')}</button>
+        {!isEdit && <button type="button" className="btn btn-secondary" onClick={saveForLater}>{t('Save draft')}</button>}
         <button type="submit" className="btn btn-primary" disabled={saving}>
-          {saving ? 'Saving...' : isEdit ? 'Save changes' : 'Create task'}
+          {saving ? t('Saving...') : isEdit ? t('Save changes') : t('Create task')}
         </button>
       </div>
       </fieldset>

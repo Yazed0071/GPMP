@@ -1,3 +1,4 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import ConfirmButton from '../common/ConfirmButton.jsx';
@@ -20,6 +21,7 @@ function tileColor(fileName) {
 }
 
 export default function FilesTable({ files, onDeleted }) {
+  const { t, locale } = useLocale();
   const toast = useToast();
   const [downloadingId, setDownloadingId] = useState(null);
 
@@ -36,7 +38,7 @@ export default function FilesTable({ files, onDeleted }) {
 
   async function handleDelete(file) {
     await deleteFile(file.id); // ConfirmButton shows the error as a toast if this fails
-    toast.success(`${file.fileName} deleted`);
+    toast.success(t('{value1} deleted', { value1: file.fileName }));
     onDeleted?.(file.id);
   }
 
@@ -45,12 +47,12 @@ export default function FilesTable({ files, onDeleted }) {
       <table className="table doc-table">
         <thead>
           <tr>
-            <th scope="col">Name</th>
-            <th scope="col" className="hide-mobile">Category</th>
-            <th scope="col" className="hide-mobile">Uploaded</th>
-            <th scope="col" className="hide-mobile">Size</th>
+            <th scope="col">{t('Name')}</th>
+            <th scope="col" className="hide-mobile">{t('Category')}</th>
+            <th scope="col" className="hide-mobile">{t('Uploaded')}</th>
+            <th scope="col" className="hide-mobile">{t('Size')}</th>
             <th scope="col" className="actions-cell">
-              <span className="sr-only">Actions</span>
+              <span className="sr-only">{t('Actions')}</span>
             </th>
           </tr>
         </thead>
@@ -65,8 +67,7 @@ export default function FilesTable({ files, onDeleted }) {
                   <div className="doc-name-text">
                     <strong>
                       {file.fileName}
-                      <span className="badge badge-navy doc-version" title={`Version ${file.version}`}>
-                        v{file.version}
+                      <span className="badge badge-navy doc-version" title={t('Version {value1}', { value1: file.version })}>{t('v')}{file.version}
                       </span>
                     </strong>
                     {file.taskId && (
@@ -76,7 +77,7 @@ export default function FilesTable({ files, onDeleted }) {
                     )}
                     {/* Shown only on phones, where the other columns are hidden */}
                     <span className="doc-mobile-meta">
-                      {file.category} · {file.uploadedBy?.name || 'Former user'} · {formatDate(file.uploadDate)} ·{' '}
+                      {file.category} · {file.uploadedBy?.name || t('Former user')} · {formatDate(file.uploadDate, locale)} ·{' '}
                       {formatFileSize(file.fileSize)}
                     </span>
                   </div>
@@ -86,8 +87,8 @@ export default function FilesTable({ files, onDeleted }) {
                 <StatusBadge status={file.category} />
               </td>
               <td className="hide-mobile">
-                <span className="doc-uploader">{file.uploadedBy?.name || 'Former user'}</span>
-                <span className="doc-date">{formatDate(file.uploadDate)}</span>
+                <span className="doc-uploader">{file.uploadedBy?.name || t('Former user')}</span>
+                <span className="doc-date">{formatDate(file.uploadDate, locale)}</span>
               </td>
               <td className="hide-mobile nowrap">{formatFileSize(file.fileSize)}</td>
               <td className="actions-cell">
@@ -97,8 +98,8 @@ export default function FilesTable({ files, onDeleted }) {
                     className="btn btn-ghost btn-icon btn-small"
                     onClick={() => handleDownload(file)}
                     disabled={downloadingId === file.id}
-                    aria-label={`Download ${file.fileName}`}
-                    title="Download"
+                    aria-label={t('Download {value1}', { value1: file.fileName })}
+                    title={t('Download')}
                   >
                     <Icon name="download" size={16} />
                   </button>
@@ -106,9 +107,9 @@ export default function FilesTable({ files, onDeleted }) {
                     <ConfirmButton
                       onConfirm={() => handleDelete(file)}
                       className="btn btn-ghost btn-icon btn-small doc-delete"
-                      ariaLabel={`Delete ${file.fileName}`}
-                      title="Delete this file?"
-                      message={`"${file.fileName}" (v${file.version}) will be deleted for everyone in the group. This cannot be undone.`}
+                      ariaLabel={t('Delete {name}', { name: file.fileName })}
+                      title={t('Delete this file?')}
+                      message={t('"{value1}" (v{value2}) will be deleted for everyone in the group. This cannot be undone.', { value1: file.fileName, value2: file.version })}
                     >
                       <Icon name="trash" size={16} />
                     </ConfirmButton>

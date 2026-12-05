@@ -1,3 +1,5 @@
+import { useLocale } from '../context/LocaleContext.jsx';
+import PreferenceControls from '../components/layout/PreferenceControls.jsx';
 import { Link } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { getPosters } from '../api/posters.js';
@@ -9,6 +11,7 @@ import { asset } from '../config/demo.js';
 
 // "Latest posters": up to 4 posters from the public wall (the section hides when there are none)
 function LatestPosters() {
+  const { t } = useLocale();
   const [posters, setPosters] = useState([]);
   useEffect(() => {
     let active = true;
@@ -25,9 +28,9 @@ function LatestPosters() {
     <section id="posters" className="auth-section" aria-labelledby="posters-title">
       <div className="auth-container">
         <div className="auth-section-head">
-          <p className="auth-eyebrow">Project posters</p>
-          <h2 id="posters-title">See what our teams are building</h2>
-          <p>Every graduation project team can post its poster. The wall is open to everyone.</p>
+          <p className="auth-eyebrow">{t('Project posters')}</p>
+          <h2 id="posters-title">{t('See what our teams are building')}</h2>
+          <p>{t('Every graduation project team can post its poster. The wall is open to everyone.')}</p>
         </div>
         <div className="posters-preview">
           {posters.map((poster) => (
@@ -38,8 +41,7 @@ function LatestPosters() {
           ))}
         </div>
         <p className="posters-preview-more">
-          <Link to="/posters" className="btn btn-secondary">
-            Browse all posters <Icon name="arrowRight" size={16} />
+          <Link to="/posters" className="btn btn-secondary">{t('Browse all posters') + ' '}<Icon name="arrowRight" size={16} />
           </Link>
         </p>
       </div>
@@ -156,16 +158,15 @@ function scrollToSection(id) {
 }
 
 export default function LandingPage() {
+  const { t } = useLocale();
   const { user } = useAuth();
 
   // "Sign in" for visitors, "Go to dashboard" for people who are already signed in
   const mainAction = user ? (
-    <Link to="/dashboard" className="btn btn-primary btn-large auth-cta">
-      Go to dashboard <Icon name="arrowRight" size={18} />
+    <Link to="/dashboard" className="btn btn-primary btn-large auth-cta">{t('Go to dashboard') + ' '}<Icon name="arrowRight" size={18} />
     </Link>
   ) : (
-    <Link to="/login" className="btn btn-primary btn-large auth-cta">
-      Sign in <Icon name="arrowRight" size={18} />
+    <Link to="/login" className="btn btn-primary btn-large auth-cta">{t('Sign in') + ' '}<Icon name="arrowRight" size={18} />
     </Link>
   );
 
@@ -173,25 +174,20 @@ export default function LandingPage() {
     <div className="auth-landing">
       <header className="auth-topbar">
         <div className="auth-container auth-topbar-inner">
-          <Link to="/" className="auth-logo" aria-label="GPMP home page">
+          <Link to="/" className="auth-logo" aria-label={t('GPMP home page')}>
             <img src={asset('logo.jpeg')} alt="" />
             <span>
               <strong>GPMP</strong>
-              <small>Al-Yamamah University</small>
+              <small>{t('Al-Yamamah University')}</small>
             </span>
           </Link>
-          <nav className="auth-topnav" aria-label="Home page sections">
-            <button type="button" className="auth-topnav-link" onClick={() => scrollToSection('features')}>
-              Features
-            </button>
-            <button type="button" className="auth-topnav-link" onClick={() => scrollToSection('how-it-works')}>
-              How it works
-            </button>
-            <Link to="/posters" className="auth-topnav-link">
-              Posters
-            </Link>
+          <nav className="auth-topnav" aria-label={t('Home page sections')}>
+            <button type="button" className="auth-topnav-link" onClick={() => scrollToSection('features')}>{t('Features')}</button>
+            <button type="button" className="auth-topnav-link" onClick={() => scrollToSection('how-it-works')}>{t('How it works')}</button>
+            <Link to="/posters" className="auth-topnav-link">{t('Posters')}</Link>
+            <PreferenceControls />
             <Link to={user ? '/dashboard' : '/login'} className="btn btn-primary btn-small">
-              {user ? 'My workspace' : 'Sign in'}
+              {user ? t('My workspace') : t('Sign in')}
             </Link>
           </nav>
         </div>
@@ -202,29 +198,22 @@ export default function LandingPage() {
           <div className="auth-container auth-hero-inner">
             <div>
               <span className="auth-pill">
-                <span className="auth-pill-dot" aria-hidden="true" />
-                Al-Yamamah University · {academicYear()}
+                <span className="auth-pill-dot" aria-hidden="true" />{t('Al-Yamamah University ·') + ' '}{academicYear()}
               </span>
-              <h1>
-                Manage Your <span>Graduation Project</span> with Confidence
-              </h1>
-              <p className="auth-hero-lead">
-                One platform for students, supervisors, examiners and administrators. Communication,
-                scheduling, document management and progress tracking - all in one organized space.
-              </p>
+              <h1>{t('Manage Your') + ' '}<span>{t('Graduation Project')}</span>{' ' + t('with Confidence')}</h1>
+              <p className="auth-hero-lead">{t('One platform for students, supervisors, examiners and administrators. Communication, scheduling, document management and progress tracking - all in one organized space.')}</p>
               <div className="auth-hero-actions">
                 {mainAction}
                 <button
                   type="button"
                   className="btn btn-large auth-btn-outline"
                   onClick={() => scrollToSection('features')}
-                >
-                  Learn more <Icon name="chevronDown" size={18} />
+                >{t('Learn more') + ' '}<Icon name="chevronDown" size={18} />
                 </button>
               </div>
               {user && (
                 <p className="auth-hero-signed">
-                  <Icon name="check" size={16} /> Signed in as <strong>{user.name}</strong>
+                  <Icon name="check" size={16} />{' ' + t('Signed in as') + ' '}<strong>{user.name}</strong>
                 </p>
               )}
             </div>
@@ -234,14 +223,14 @@ export default function LandingPage() {
               <div className="auth-preview-head">
                 <img src={asset('logo.jpeg')} alt="" />
                 <div>
-                  <strong>Your Project Dashboard</strong>
-                  <span>Student · Graduation Project 2</span>
+                  <strong>{t('Your Project Dashboard')}</strong>
+                  <span>{t('Student · Graduation Project 2')}</span>
                 </div>
               </div>
               {PREVIEW_ROWS.map((row) => (
                 <div key={row.label} className="auth-preview-row">
                   <div className="auth-preview-label">
-                    <span>{row.label}</span>
+                    <span>{t(row.label)}</span>
                     <b>{row.value}%</b>
                   </div>
                   <div className="auth-preview-bar">
@@ -251,14 +240,11 @@ export default function LandingPage() {
               ))}
               <div className="auth-preview-chips">
                 <span>
-                  <Icon name="chat" size={14} /> Group Chat
-                </span>
+                  <Icon name="chat" size={14} />{' ' + t('Group Chat')}</span>
                 <span>
-                  <Icon name="calendar" size={14} /> Calendar
-                </span>
+                  <Icon name="calendar" size={14} />{' ' + t('Calendar')}</span>
                 <span>
-                  <Icon name="folder" size={14} /> Docs
-                </span>
+                  <Icon name="folder" size={14} />{' ' + t('Docs')}</span>
               </div>
             </div>
           </div>
@@ -271,8 +257,8 @@ export default function LandingPage() {
                     <Icon name={role.icon} size={20} />
                   </span>
                   <div className="auth-roles-text">
-                    <strong>{role.title}</strong>
-                    <span>{role.text}</span>
+                    <strong>{t(role.title)}</strong>
+                    <span>{t(role.text)}</span>
                   </div>
                 </li>
               ))}
@@ -283,12 +269,9 @@ export default function LandingPage() {
         <section id="features" className="auth-section" aria-labelledby="features-title">
           <div className="auth-container">
             <div className="auth-section-head">
-              <p className="auth-eyebrow">Features</p>
-              <h2 id="features-title">Everything your graduation project needs</h2>
-              <p>
-                From the first proposal to the final presentation, GPMP keeps your team, your
-                supervisor and your examiners on the same page.
-              </p>
+              <p className="auth-eyebrow">{t('Features')}</p>
+              <h2 id="features-title">{t('Everything your graduation project needs')}</h2>
+              <p>{t('From the first proposal to the final presentation, GPMP keeps your team, your supervisor and your examiners on the same page.')}</p>
             </div>
             <div className="auth-features">
               {FEATURES.map((feature) => (
@@ -296,8 +279,8 @@ export default function LandingPage() {
                   <span className={`icon-tile tile-${feature.color}`}>
                     <Icon name={feature.icon} size={22} />
                   </span>
-                  <h3>{feature.title}</h3>
-                  <p>{feature.text}</p>
+                  <h3>{t(feature.title)}</h3>
+                  <p>{t(feature.text)}</p>
                 </article>
               ))}
             </div>
@@ -307,8 +290,8 @@ export default function LandingPage() {
         <section id="how-it-works" className="auth-section auth-section-alt" aria-labelledby="steps-title">
           <div className="auth-container">
             <div className="auth-section-head">
-              <p className="auth-eyebrow">How it works</p>
-              <h2 id="steps-title">Three steps to a well-organized project</h2>
+              <p className="auth-eyebrow">{t('How it works')}</p>
+              <h2 id="steps-title">{t('Three steps to a well-organized project')}</h2>
             </div>
             <ol className="auth-steps">
               {STEPS.map((step, index) => (
@@ -316,8 +299,8 @@ export default function LandingPage() {
                   <span className="auth-step-number" aria-hidden="true">
                     {index + 1}
                   </span>
-                  <h3>{step.title}</h3>
-                  <p>{step.text}</p>
+                  <h3>{t(step.title)}</h3>
+                  <p>{t(step.text)}</p>
                 </li>
               ))}
             </ol>
@@ -328,8 +311,8 @@ export default function LandingPage() {
 
         <section className="auth-cta-band">
           <div className="auth-container">
-            <h2>Ready to work on your graduation project?</h2>
-            <p>Sign in with your university account to open your personal workspace.</p>
+            <h2>{t('Ready to work on your graduation project?')}</h2>
+            <p>{t('Sign in with your university account to open your personal workspace.')}</p>
             {mainAction}
           </div>
         </section>
@@ -338,10 +321,8 @@ export default function LandingPage() {
       <footer className="auth-landing-footer">
         <div className="auth-container auth-landing-footer-inner">
           <span className="auth-landing-footer-brand">
-            <img src={asset('logo.jpeg')} alt="" />
-            GPMP - Graduation Project Management Platform
-          </span>
-          <span>Al-Yamamah University · {academicYear()}</span>
+            <img src={asset('logo.jpeg')} alt="" />{t('GPMP - Graduation Project Management Platform')}</span>
+          <span>{t('Al-Yamamah University ·') + ' '}{academicYear()}</span>
         </div>
       </footer>
     </div>

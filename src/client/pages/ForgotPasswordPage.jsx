@@ -1,4 +1,5 @@
 // ForgotPasswordPage: Reset Password, step 1.
+import { useLocale } from '../context/LocaleContext.jsx';
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import AuthShell from '../components/auth/AuthShell.jsx';
@@ -21,6 +22,7 @@ function toAppPath(link) {
 }
 
 export default function ForgotPasswordPage() {
+  const { t } = useLocale();
   const location = useLocation();
   // The login page passes the email the user already typed (location.state.email)
   const [email, setEmail] = useState(location.state?.email || '');
@@ -51,25 +53,21 @@ export default function ForgotPasswordPage() {
   // Step 2 of the page: the link was sent
   if (result) {
     return (
-      <AuthShell title="Check your email" subtitle={result.message}>
+      <AuthShell title={t('Check your email')} subtitle={result.message}>
         <div className="auth-sent">
           <span className="auth-sent-icon">
             <Icon name="mail" size={26} />
           </span>
-          <p>
-            We sent a reset link to <strong>{email.trim()}</strong>. It can be used once and expires
-            in 30 minutes. Remember to check your spam folder.
-          </p>
+          <p>{t('We sent a reset link to') + ' '}<strong>{email.trim()}</strong>{t('. It can be used once and expires in 30 minutes. Remember to check your spam folder.')}</p>
         </div>
 
         {result.devResetLink && (
           <div className="alert alert-info auth-dev-link">
             <Icon name="info" size={18} />
             <div>
-              <strong>Development mode</strong>
-              <p>Emails are only printed in the backend terminal, so here is your reset link:</p>
-              <Link to={toAppPath(result.devResetLink)}>
-                Open the reset link <Icon name="arrowRight" size={14} />
+              <strong>{t('Development mode')}</strong>
+              <p>{t('Emails are only printed in the backend terminal, so here is your reset link:')}</p>
+              <Link to={toAppPath(result.devResetLink)}>{t('Open the reset link') + ' '}<Icon name="arrowRight" size={14} />
               </Link>
             </div>
           </div>
@@ -77,11 +75,8 @@ export default function ForgotPasswordPage() {
 
         <div className="auth-actions">
           <Link to="/login" className="btn btn-primary">
-            <Icon name="arrowLeft" size={16} /> Back to sign in
-          </Link>
-          <button type="button" className="btn btn-secondary" onClick={() => setResult(null)}>
-            Use a different email
-          </button>
+            <Icon name="arrowLeft" size={16} />{' ' + t('Back to sign in')}</Link>
+          <button type="button" className="btn btn-secondary" onClick={() => setResult(null)}>{t('Use a different email')}</button>
         </div>
       </AuthShell>
     );
@@ -90,13 +85,12 @@ export default function ForgotPasswordPage() {
   // Step 1: ask for the email address
   return (
     <AuthShell
-      title="Forgot your password?"
-      subtitle="Enter the email of your GPMP account and we will send you a link to choose a new password."
+      title={t('Forgot your password?')}
+      subtitle={t('Enter the email of your GPMP account and we will send you a link to choose a new password.')}
       footer={
         // alternative flow: the user remembers the password and goes back
         <Link to="/login" className="auth-back-link">
-          <Icon name="arrowLeft" size={16} /> I remember my password - back to sign in
-        </Link>
+          <Icon name="arrowLeft" size={16} />{' ' + t('I remember my password - back to sign in')}</Link>
       }
     >
       <form className="form auth-form" onSubmit={handleSubmit} noValidate>
@@ -109,7 +103,7 @@ export default function ForgotPasswordPage() {
 
         <FormField
           id="forgot-email"
-          label="University email"
+          label={t('University email')}
           type="email"
           inputMode="email"
           autoComplete="email"
@@ -126,11 +120,10 @@ export default function ForgotPasswordPage() {
 
         <button type="submit" className="btn btn-dark btn-large btn-block auth-submit" disabled={sending}>
           {sending ? (
-            <Loading inline text="Sending..." />
+            <Loading inline text={t('Sending...')} />
           ) : (
             <>
-              <Icon name="send" size={18} /> Send reset link
-            </>
+              <Icon name="send" size={18} />{' ' + t('Send reset link')}</>
           )}
         </button>
       </form>

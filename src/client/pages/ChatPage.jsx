@@ -1,3 +1,4 @@
+import { useLocale } from '../context/LocaleContext.jsx';
 import { useCallback, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import PageHeader from '../components/common/PageHeader.jsx';
@@ -23,13 +24,20 @@ const INTRO = {
   },
   Supervisor: {
     title: 'Chat',
-    subtitle: 'Talk with the students in the groups you supervise.',
+    subtitle: 'Talk with your groups or privately with their assigned examiners.',
     emptyTitle: 'No conversations yet',
     emptyMessage: 'Your chats will appear here when you are assigned as the supervisor of a group.',
+  },
+  Examiner: {
+    title: 'Chat',
+    subtitle: 'Talk privately with the supervisor and other examiners assigned to each group.',
+    emptyTitle: 'No conversations yet',
+    emptyMessage: 'Your chats appear here when you are assigned as an examiner.',
   },
 };
 
 export default function ChatPage() {
+  const { t } = useLocale();
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const isNarrow = useIsNarrow();
@@ -40,11 +48,10 @@ export default function ChatPage() {
   const paramGroupId = Number(searchParams.get('groupId')) || null;
   const paramChannel = searchParams.get('channel');
 
-  // The open channel, worked out from the address.
-  // A link without a channel (e.g. /chat?groupId=1) opens Group chat.
+  // Use the first accessible channel when a link omits the channel type.
   const selected = useMemo(() => {
     if (!channels || !paramGroupId) return null;
-    return channels.find((c) => c.groupId === paramGroupId && c.channel === (paramChannel || 'Group')) || null;
+    return channels.find((c) => c.groupId === paramGroupId && (!paramChannel || c.channel === paramChannel)) || null;
   }, [channels, paramGroupId, paramChannel]);
 
   const selectedKey = selected ? channelKey(selected.groupId, selected.channel) : null;
@@ -101,6 +108,10 @@ export default function ChatPage() {
   useSocketEvent('chat:updated', handleMessageEdited);
   useSocketEvent('notification:sync', () => reload()); // read in another tab
   useSocketEvent('connect', () => reload());
+  useSocketEvent('chat:channels-changed', () => {
+    setChannels([]);
+    reload();
+  });
 
   const handleRead = useCallback(
     (groupId, channel) =>
@@ -123,11 +134,11 @@ export default function ChatPage() {
   // ----- Render -----
   let content;
   if (loading) {
-    content = <Loading text="Loading conversations..." />;
+    content = <Loading text={t('Loading conversations...')} />;
   } else if (error) {
     content = <ErrorMessage error={error} onRetry={reload} />;
   } else if (channels.length === 0) {
-    content = <EmptyState icon="chat" title={intro.emptyTitle} message={intro.emptyMessage} />;
+    content = <EmptyState icon="chat" title={t(intro.emptyTitle)} message={t(intro.emptyMessage)} />;
   } else {
     let main;
     if (selected) {
@@ -147,27 +158,25 @@ export default function ChatPage() {
       main = (
         <EmptyState
           icon="lock"
-          title="This conversation is not available"
-          message="You are not a member of this chat, or it no longer exists."
+          title={t('This conversation is not available')}
+          message={t('You are not a member of this chat, or it no longer exists.')}
           action={
-            <button type="button" className="btn btn-secondary" onClick={closeChannel}>
-              Back to conversations
-            </button>
+            <button type="button" className="btn btn-secondary" onClick={closeChannel}>{t('Back to conversations')}</button>
           }
         />
       );
     } else {
       main = (
-        <EmptyState icon="chat" title="Select a conversation" message="Choose a chat from the list to start messaging." />
+        <EmptyState icon="chat" title={t('Select a conversation')} message={t('Choose a chat from the list to start messaging.')} />
       );
     }
 
     content = (
       <div className={`chat-layout ${selected || notAvailable ? 'chat-has-selection' : ''}`.trim()}>
-        <aside className="chat-sidebar" aria-label="Conversations">
+        <aside className="chat-sidebar" aria-label={t('Conversations')}>
           <ChannelList channels={channels} selectedKey={selectedKey} onSelect={selectChannel} userId={user.id} />
         </aside>
-        <section className="chat-main" aria-label="Conversation">
+        <section className="chat-main" aria-label={t('Conversation')}>
           {main}
         </section>
       </div>
@@ -177,7 +186,7 @@ export default function ChatPage() {
   return (
     <>
       {/* On phones the open conversation uses the whole screen */}
-      {!(isNarrow && selected) && <PageHeader title={intro.title} subtitle={intro.subtitle} />}
+      {!(isNarrow && selected) && <PageHeader title={t(intro.title)} />}
       {content}
     </>
   );

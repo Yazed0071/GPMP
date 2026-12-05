@@ -1,3 +1,4 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 import { Link } from 'react-router-dom';
 import Icon from '../common/Icon.jsx';
 import StatusBadge from '../common/StatusBadge.jsx';
@@ -5,13 +6,14 @@ import EmptyState from '../common/EmptyState.jsx';
 import { formatDate } from '../../utils/format.js';
 
 export default function MilestoneTimeline({ milestones }) {
+  const { t, locale } = useLocale();
   if (milestones.length === 0) {
     return (
       <EmptyState
         compact
         icon="flag"
-        title="No milestones yet"
-        message="Tick “This is a milestone” when adding a task to mark a key moment."
+        title={t('No milestones yet')}
+        message={t('Tick “This is a milestone” when adding a task to mark a key moment.')}
       />
     );
   }
@@ -38,7 +40,7 @@ export default function MilestoneTimeline({ milestones }) {
                 {milestone.title}
               </Link>
               <div className="meta">
-                <span>{milestone.dueDate ? formatDate(milestone.dueDate) : 'No due date'}</span>
+                <span>{milestone.dueDate ? formatDate(milestone.dueDate, locale) : t('No due date')}</span>
                 <StatusBadge status={milestone.isOverdue ? 'Overdue' : milestone.status} />
               </div>
             </div>

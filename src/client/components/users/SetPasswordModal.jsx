@@ -1,5 +1,6 @@
 // SetPasswordModal: the administrator gives a user a new password, for example when the user
 // cannot receive the "Forgot password" email. Saving also unlocks a locked account.
+import { useLocale } from '../../context/LocaleContext.jsx';
 import { useState } from 'react';
 import Modal from '../common/Modal.jsx';
 import Avatar from '../common/Avatar.jsx';
@@ -11,6 +12,7 @@ import { setToken } from '../../api/client.js';
 import '../../styles/users.css';
 
 export default function SetPasswordModal({ user, onClose, onSaved }) {
+  const { t } = useLocale();
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [errors, setErrors] = useState({});
@@ -42,7 +44,7 @@ export default function SetPasswordModal({ user, onClose, onSaved }) {
   }
 
   return (
-    <Modal open onClose={handleClose} title="Set a new password" closeOnBackdrop={false}>
+    <Modal open onClose={handleClose} title={t('Set a new password')} closeOnBackdrop={false}>
       <form className="form" onSubmit={handleSubmit} noValidate>
         <div className="users-modal-person">
           <Avatar name={user.name} />
@@ -55,16 +57,13 @@ export default function SetPasswordModal({ user, onClose, onSaved }) {
         <div className="alert alert-info">
           <Icon name="info" size={18} />
           <span>
-            {user.name} can sign in with the new password right away
-            {user.isLocked ? ', and the locked account will be unlocked' : ''}. Share it with them
-            privately.
-          </span>
+            {user.name}{' ' + t('can sign in with the new password right away')}{user.isLocked ? t(', and the locked account will be unlocked') : ''}{t('. Share it with them privately.')}</span>
         </div>
 
         {formError && (
           <div className="alert alert-error" role="alert">
             <Icon name="alert" size={18} />
-            <span>{formError}</span>
+            <span>{t(formError)}</span>
           </div>
         )}
 
@@ -86,11 +85,9 @@ export default function SetPasswordModal({ user, onClose, onSaved }) {
         />
 
         <div className="form-actions">
-          <button type="button" className="btn btn-secondary" onClick={handleClose} disabled={saving}>
-            Cancel
-          </button>
+          <button type="button" className="btn btn-secondary" onClick={handleClose} disabled={saving}>{t('Cancel')}</button>
           <button type="submit" className="btn btn-primary" disabled={saving}>
-            <Icon name="lock" size={16} /> {saving ? 'Saving...' : 'Save password'}
+            <Icon name="lock" size={16} /> {saving ? t('Saving...') : t('Save password')}
           </button>
         </div>
       </form>

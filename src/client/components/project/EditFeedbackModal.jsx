@@ -1,3 +1,4 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 import { useState } from 'react';
 import Modal from '../common/Modal.jsx';
 import FormField from '../common/FormField.jsx';
@@ -7,6 +8,7 @@ import { updateExaminerFeedback, updateSupervisorFeedback } from '../../api/prop
 import { emailPayload, emailResultMessage } from '../../utils/emailOptions.js';
 
 function ProposalFeedbackForm({ proposal, onClose, onSaved }) {
+  const { t } = useLocale();
   const toast = useToast();
   const isExaminer = proposal.feedbackStage === 'examiner';
   const examinerFeedback = proposal.examiners ? proposal.ownExaminerFeedback : proposal.examinerFeedback;
@@ -47,24 +49,22 @@ function ProposalFeedbackForm({ proposal, onClose, onSaved }) {
       </p>
       <FormField
         id="edit-feedback"
-        label={isExaminer ? 'Examiner feedback' : 'Supervisor feedback'}
+        label={isExaminer ? t('Examiner feedback') : t('Supervisor feedback')}
         as="textarea"
         rows={6}
         required
         maxLength={5000}
         value={feedback}
         error={error}
-        hint="The students see this feedback on their project page."
+        hint={t('The students see this feedback on their project page.')}
         onChange={(event) => setFeedback(event.target.value)}
       />
       <EmailOptions role={isExaminer ? 'Examiner' : 'Supervisor'} value={email} onChange={setEmail}
         disabled={saving} idPrefix="proposal-feedback-email" staffHint="Sends an email to the group’s students." />
       <div className="form-actions">
-        <button type="button" className="btn btn-secondary" onClick={onClose} disabled={saving}>
-          Cancel
-        </button>
+        <button type="button" className="btn btn-secondary" onClick={onClose} disabled={saving}>{t('Cancel')}</button>
         <button type="submit" className="btn btn-primary" disabled={saving}>
-          {saving ? 'Saving...' : 'Save feedback'}
+          {saving ? t('Saving...') : t('Save feedback')}
         </button>
       </div>
     </form>
@@ -72,8 +72,9 @@ function ProposalFeedbackForm({ proposal, onClose, onSaved }) {
 }
 
 export default function EditFeedbackModal({ proposal, onClose, onSaved }) {
+  const { t } = useLocale();
   return (
-    <Modal open={Boolean(proposal)} onClose={onClose} title="Edit feedback" closeOnBackdrop={false}>
+    <Modal open={Boolean(proposal)} onClose={onClose} title={t('Edit feedback')} closeOnBackdrop={false}>
       {proposal && <ProposalFeedbackForm proposal={proposal} onClose={onClose} onSaved={onSaved} />}
     </Modal>
   );

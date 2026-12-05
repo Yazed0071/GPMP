@@ -1,3 +1,4 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Avatar from '../common/Avatar.jsx';
 import Icon from '../common/Icon.jsx';
@@ -23,9 +24,11 @@ const NEAR_BOTTOM_PX = 120;
 const EMPTY_MESSAGES = {
   Group: 'Say hello to your team and start the conversation.',
   Students: 'Start a private conversation with the students in your group.',
+  Staff: 'Private conversation for this group’s supervisor and assigned examiners.',
 };
 
 export default function ChatConversation({ channel: info, user, onBack, onRead, onMessageSent, onMessageEdited, onMessageDeleted }) {
+  const { t } = useLocale();
   const { groupId, channel } = info;
   const toast = useToast();
   const connected = useSocketStatus();
@@ -267,7 +270,7 @@ export default function ChatConversation({ channel: info, user, onBack, onRead, 
   return (
     <div className="chat-conversation">
       <header className="chat-conv-header">
-        <button type="button" className="btn btn-ghost btn-icon chat-back" onClick={onBack} aria-label="Back to conversations">
+        <button type="button" className="btn btn-ghost btn-icon chat-back" onClick={onBack} aria-label={t('Back to conversations')}>
           <Icon name="arrowLeft" />
         </button>
         {channel === 'Group' ? (
@@ -284,7 +287,7 @@ export default function ChatConversation({ channel: info, user, onBack, onRead, 
             <span aria-hidden="true">·</span>
             <span>{plural(members.length, 'member')}</span>
             <span className={connected || IS_DEMO ? 'chat-status chat-status-live' : 'chat-status chat-status-offline'}>
-              {IS_DEMO ? 'Demo' : connected ? 'Live' : 'Reconnecting...'}
+              {IS_DEMO ? t('Demo') : connected ? t('Live') : t('Reconnecting...')}
             </span>
           </p>
         </div>
@@ -293,15 +296,15 @@ export default function ChatConversation({ channel: info, user, onBack, onRead, 
           className="btn btn-secondary btn-small ai-button chat-catchup"
           onClick={loadSummary}
           disabled={summary?.loading || loading || messages.length === 0}
-          title="Summarise the unread messages"
+          title={t('Summarise the unread messages')}
         >
           <Icon name="sparkles" size={15} />
-          <span>Catch me up</span>
+          <span>{t('Catch me up')}</span>
         </button>
         <div
           className="avatar-stack chat-conv-members"
           role="group"
-          aria-label={`Members: ${members.map((m) => m.name).join(', ')}`}
+          aria-label={t('Members: {value1}', { value1: members.map((m) => m.name).join(', ') })}
         >
           {members.slice(0, 5).map((member) => (
             <Avatar key={member.id} name={member.name} size="small" />
@@ -311,15 +314,15 @@ export default function ChatConversation({ channel: info, user, onBack, onRead, 
 
       {summary && <ChatSummaryPanel state={summary} onClose={() => setSummary(null)} onRetry={loadSummary} />}
 
-      <div className="chat-messages" ref={listRef} onScroll={handleScroll} role="log" aria-label="Messages">
+      <div className="chat-messages" ref={listRef} onScroll={handleScroll} role="log" aria-label={t('Messages')}>
         {loading ? (
-          <Loading text="Loading messages..." />
+          <Loading text={t('Loading messages...')} />
         ) : error ? (
           <ErrorMessage error={error} onRetry={() => setAttempt((n) => n + 1)} />
         ) : messages.length === 0 ? (
           <EmptyState
             icon="chat"
-            title="No messages yet"
+            title={t('No messages yet')}
             message={EMPTY_MESSAGES[channel]}
           />
         ) : (
@@ -327,7 +330,7 @@ export default function ChatConversation({ channel: info, user, onBack, onRead, 
             {hasMore && (
               <div className="chat-load-older">
                 <button type="button" className="btn btn-secondary btn-small" onClick={loadOlder} disabled={loadingOlder}>
-                  {loadingOlder ? 'Loading...' : 'Load older messages'}
+                  {loadingOlder ? t('Loading...') : t('Load older messages')}
                 </button>
               </div>
             )}
@@ -349,7 +352,7 @@ export default function ChatConversation({ channel: info, user, onBack, onRead, 
         role={user.role}
         channel={channel}
         disabled={loading || Boolean(error)}
-        placeholder={channel === 'Students' ? 'Type a message to your fellow students...' : 'Type a message...'}
+        placeholder={channel === 'Students' ? t('Type a message to your fellow students...') : t('Type a message...')}
       />
     </div>
   );

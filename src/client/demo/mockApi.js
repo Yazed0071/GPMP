@@ -46,10 +46,13 @@ function findRecorded(book, method, key) {
 }
 
 function demoChatChannels(book, role) {
-  if (role !== 'Student' && role !== 'Supervisor') return [];
+  if (!['Student', 'Supervisor', 'Examiner'].includes(role)) return [];
   const records = book?.['GET /api/chat/channels']?.body || [];
-  const channels = records.filter(({ channel }) => channel === 'Group' || (role === 'Student' && channel === 'Students'));
-  if (role === 'Supervisor') return channels;
+  const allowed = role === 'Student' ? ['Group', 'Students'] : role === 'Supervisor' ? ['Group', 'Staff'] : ['Staff'];
+  const channels = records.filter(({ channel }) => allowed.includes(channel));
+  if (role !== 'Student') return channels.map(entry => entry.channel === 'Staff'
+    ? { ...entry, label: `${entry.groupName} - Supervisor & Examiners`, members: entry.members.filter(member => ['Supervisor', 'Examiner'].includes(member.role)) }
+    : entry);
   return channels.flatMap((entry) => {
     if (entry.channel !== 'Group' || channels.some((other) => other.groupId === entry.groupId && other.channel === 'Students')) {
       return [entry];
@@ -118,7 +121,13 @@ async function handle(method, key, init) {
     const recorded = findRecorded(book, 'GET', key) || (userKey ? null : findRecorded(data.public, 'GET', key));
     if (recorded && key.startsWith('/api/posters?')) return searchPosters(recorded, key);
     if (recorded && url.pathname === '/api/notifications') {
-      return json(recorded.body.filter((entry) => !isRetiredChatNotification(entry)), recorded.status);
+      const channels = demoChatChannels(book, role);
+      return json(recorded.body.filter(entry => {
+        if (!isRetiredChatNotification(entry)) return true;
+        const link = new URL(entry.link || '/', 'http://demo');
+        return link.searchParams.get('channel') === 'Staff' && channels.some(channel =>
+          channel.channel === 'Staff' && channel.groupId === Number(link.searchParams.get('groupId')));
+      }), recorded.status);
     }
     if (recorded?.status === 200 && role === 'Administrator') {
       const excludeAdminExaminerReview = (proposal) => proposal.status === 'Pending Examiner'

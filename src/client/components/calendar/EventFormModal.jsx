@@ -1,6 +1,8 @@
+import { useCalendarText } from './calendarText.js';
 import { useState } from 'react';
 import Modal from '../common/Modal.jsx';
 import FormField from '../common/FormField.jsx';
+import GroupStageBadge from '../project/GroupStageBadge.jsx';
 import EmailOptions from '../common/EmailOptions.jsx';
 import Icon from '../common/Icon.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
@@ -14,7 +16,7 @@ import {
 import { toISO, toLocalInput } from '../../utils/format.js';
 import { emailPayload, emailResultMessage } from '../../utils/emailOptions.js';
 
-const SHARED = 'shared'; // value of the "shared academic calendar" option
+const SHARED = 'shared';
 
 // The form values when the dialog opens
 function initialForm({ event, initialStart, groups, defaultGroupId, user }) {
@@ -27,7 +29,7 @@ function initialForm({ event, initialStart, groups, defaultGroupId, user }) {
       end: toLocalInput(event.endDate),
       location: event.location || '',
       description: event.description || '',
-      calendar: event.groupId ? String(event.groupId) : SHARED,
+      calendars: event.groupId ? [String(event.groupId)] : [SHARED],
     };
   }
 
@@ -46,12 +48,13 @@ function initialForm({ event, initialStart, groups, defaultGroupId, user }) {
     end: '',
     location: '',
     description: '',
-    calendar,
+    calendars: calendar ? [calendar] : [],
     emailChoice: 'none',
   };
 }
 
 export default function EventFormModal({ event, initialStart, groups, defaultGroupId, user, onClose, onSaved }) {
+  const { t, locale } = useCalendarText();
   const toast = useToast();
   const isEdit = Boolean(event);
   const isStudent = user.role === 'Student';
@@ -64,25 +67,34 @@ export default function EventFormModal({ event, initialStart, groups, defaultGro
   const [saving, setSaving] = useState(false);
 
   const timesChanged = !isEdit || form.start !== original.start || form.end !== original.end;
-  const calendarGroupId = form.calendar === SHARED || form.calendar === '' ? null : Number(form.calendar);
-  const canSendEmailAnnouncement = !isEdit && (isAdmin || (calendarGroupId !== null && form.type !== 'Academic'));
+  const isShared = form.calendars.includes(SHARED);
+  const groupIds = isShared ? [] : form.calendars.map(Number);
+  const calendarPayload = isShared ? { groupId: null } : { groupIds };
+  const canSendEmailAnnouncement = !isEdit && (isAdmin || (groupIds.length > 0 && form.type !== 'Academic'));
 
   function update(field, value) {
-    const audienceChanged = field === 'calendar' || field === 'type';
+    const audienceChanged = field === 'calendars' || field === 'type';
     setForm((old) => ({ ...old, ...(audienceChanged ? { emailChoice: 'none' } : {}), [field]: value }));
     // A different time or calendar needs a new conflict check
-    if (field === 'start' || field === 'end' || field === 'calendar') setWarning('');
+    if (field === 'start' || field === 'end' || field === 'calendars') setWarning('');
+  }
+
+  function toggleGroup(id) {
+    const value = String(id);
+    update('calendars', form.calendars.includes(value)
+      ? form.calendars.filter((selected) => selected !== value)
+      : [...form.calendars.filter((selected) => selected !== SHARED), value]);
   }
 
   function validate() {
-    if (!form.title.trim()) return 'Please enter a title for the event.';
-    if (!form.start) return 'Please choose when the event starts.';
+    if (!form.title.trim()) return t('Please enter a title for the event.');
+    if (!form.start) return t('Please choose when the event starts.');
     const start = new Date(form.start);
     if (form.start !== original.start && start.getTime() < Date.now() - 60 * 1000) {
-      return 'The event date cannot be in the past.';
+      return t('The event date cannot be in the past.');
     }
-    if (form.end && new Date(form.end) <= start) return 'The end time must be after the start time.';
-    if (!isEdit && form.calendar === '') return 'Please choose a calendar for the event.';
+    if (form.end && new Date(form.end) <= start) return t('The end time must be after the start time.');
+    if (!isEdit && form.calendars.length === 0) return t('Please select at least one group.');
     return null;
   }
 
@@ -98,7 +110,7 @@ export default function EventFormModal({ event, initialStart, groups, defaultGro
     };
     if (!isEdit || form.start !== original.start) payload.eventDate = toISO(form.start);
     if (!isEdit || form.end !== original.end) payload.endDate = form.end ? toISO(form.end) : null;
-    if (!isEdit) payload.groupId = calendarGroupId;
+    if (!isEdit) Object.assign(payload, calendarPayload);
     return canSendEmailAnnouncement ? { ...payload, ...emailPayload(form.emailChoice) } : payload;
   }
 
@@ -118,7 +130,7 @@ export default function EventFormModal({ event, initialStart, groups, defaultGro
         const result = await checkEventConflicts({
           eventDate: toISO(form.start),
           endDate: toISO(form.end),
-          groupId: isEdit ? event.groupId : calendarGroupId,
+          ...(isEdit ? { groupId: event.groupId } : calendarPayload),
           excludeId: event?.id,
         });
         if (result.warning) {
@@ -128,12 +140,13 @@ export default function EventFormModal({ event, initialStart, groups, defaultGro
       }
 
       const saved = isEdit ? await updateEvent(event.id, buildPayload()) : await createEvent(buildPayload());
-      toast.success(isEdit ? 'Event updated' : 'Event added to the calendar');
+      toast.success(isEdit ? t('Event updated') : groupIds.length > 1
+        ? t('Event added to {count} group calendars', { count: groupIds.length }) : t('Event added to the calendar'));
       const delivery = emailResultMessage(saved.emailAnnouncement);
       if (delivery) toast.info(delivery);
       onSaved(saved);
     } catch (err) {
-      setError(err.message);
+      setError(t(err.message));
     } finally {
       setSaving(false);
     }
@@ -142,14 +155,14 @@ export default function EventFormModal({ event, initialStart, groups, defaultGro
   // Which calendar the event goes on (fixed when editing and for students)
   const calendarName = isEdit
     ? event.isShared
-      ? 'Shared academic calendar'
+      ? t('Shared academic calendar')
       : event.groupName
     : isStudent
-      ? groups.find((g) => g.id === user.groupId)?.name || 'My group'
+      ? groups.find((g) => g.id === user.groupId)?.name || t('My group')
       : null;
 
   return (
-    <Modal open onClose={onClose} title={isEdit ? 'Edit event' : 'Add event'} size="medium" closeOnBackdrop={false}>
+    <Modal open onClose={onClose} title={t(isEdit ? 'Edit event' : 'Add event')} size="medium" closeOnBackdrop={false}>
       <form className="form" onSubmit={handleSubmit} noValidate>
         {error && (
           <div className="alert alert-error" role="alert">
@@ -159,19 +172,19 @@ export default function EventFormModal({ event, initialStart, groups, defaultGro
 
         <FormField
           id="event-title"
-          label="Title"
+          label={t("Title")}
           required
           maxLength={200}
           value={form.title}
           onChange={(e) => update('title', e.target.value)}
-          placeholder="e.g. Weekly supervision meeting"
+          placeholder={t("e.g. Weekly supervision meeting")}
         />
 
         <div className="form-row">
           <FormField
             id="event-type"
-            label="Type"
-            hint={isStudent ? 'Students can schedule meetings only.' : undefined}
+            label={t("Type")}
+            hint={isStudent ? t('Students can schedule meetings only.') : undefined}
           >
             <select
               id="event-type"
@@ -181,17 +194,17 @@ export default function EventFormModal({ event, initialStart, groups, defaultGro
             >
               {(isStudent ? ['Meeting'] : EVENT_TYPES).map((type) => (
                 <option key={type} value={type}>
-                  {type}
+                  {t(type)}
                 </option>
               ))}
             </select>
           </FormField>
 
-          <FormField id="event-priority" label="Priority">
+          <FormField id="event-priority" label={t("Priority")}>
             <select id="event-priority" value={form.priority} onChange={(e) => update('priority', e.target.value)}>
               {EVENT_PRIORITIES.map((priority) => (
                 <option key={priority} value={priority}>
-                  {priority}
+                  {t(priority)}
                 </option>
               ))}
             </select>
@@ -201,7 +214,7 @@ export default function EventFormModal({ event, initialStart, groups, defaultGro
         <div className="form-row">
           <FormField
             id="event-start"
-            label="Starts"
+            label={t("Starts")}
             required
             type="datetime-local"
             min={isEdit ? undefined : toLocalInput(new Date())}
@@ -210,64 +223,81 @@ export default function EventFormModal({ event, initialStart, groups, defaultGro
           />
           <FormField
             id="event-end"
-            label="Ends"
+            label={t("Ends")}
             type="datetime-local"
             min={form.start || undefined}
             value={form.end}
             onChange={(e) => update('end', e.target.value)}
-            hint="Optional"
+            hint={t("Optional")}
           />
         </div>
 
-        <div className="form-row">
-          {calendarName ? (
-            <FormField id="event-calendar" label="Calendar">
+        {calendarName ? (
+            <FormField id="event-calendar" label={t("Calendar")}>
               <input id="event-calendar" value={calendarName} readOnly />
             </FormField>
           ) : (
-            <FormField id="event-calendar" label="Calendar" required>
-              <select id="event-calendar" value={form.calendar} onChange={(e) => update('calendar', e.target.value)}>
-                {form.calendar === '' && <option value="">Choose a calendar</option>}
-                {isAdmin && <option value={SHARED}>Shared academic calendar (everyone)</option>}
-                {groups.map((group) => (
-                  <option key={group.id} value={String(group.id)}>
-                    {group.name}
-                  </option>
-                ))}
-              </select>
-            </FormField>
+            <fieldset className="cal-calendar-picker" disabled={saving}>
+              <legend>{t("Calendar")} <span className="required" aria-hidden="true">*</span></legend>
+              {isAdmin && (
+                <div className="cal-calendar-scope">
+                  <label className="checkbox">
+                    <input type="radio" name="event-scope" checked={isShared}
+                      onChange={() => update('calendars', [SHARED])} /> {t("Everyone")} </label>
+                  <label className="checkbox">
+                    <input type="radio" name="event-scope" checked={!isShared}
+                      onChange={() => update('calendars', [])} /> {t("Selected groups")} </label>
+                </div>
+              )}
+              {isShared ? (
+                <p className="field-hint mb-0">{t("Shared academic calendar")}</p>
+              ) : (
+                <>
+                  <div className="cal-calendar-options" role="group" aria-label={t("Groups")}>
+                    {groups.map((group) => (
+                      <label className="checkbox" key={group.id}>
+                        <input type="checkbox" checked={form.calendars.includes(String(group.id))}
+                          onChange={() => toggleGroup(group.id)} />
+                        <span>{group.name}</span>
+                        <GroupStageBadge stage={group.projectStage} />
+                      </label>
+                    ))}
+                  </div>
+                  {groupIds.length > 1 && (
+                    <p className="field-hint mb-0">{t("Each group gets its own event, which you can edit separately.")}</p>
+                  )}
+                </>
+              )}
+            </fieldset>
           )}
 
           <FormField
             id="event-location"
-            label="Location"
+            label={t("Location")}
             maxLength={200}
             value={form.location}
             onChange={(e) => update('location', e.target.value)}
-            placeholder="Room or online meeting link"
+            placeholder={t("Room or online meeting link")}
           />
-        </div>
 
         <FormField
           id="event-description"
-          label="Description"
+          label={t("Description")}
           as="textarea"
           rows={3}
           value={form.description}
           onChange={(e) => update('description', e.target.value)}
-          placeholder="Agenda, what to prepare..."
+          placeholder={t("Agenda, what to prepare...")}
         />
 
         {warning && (
           <div className="alert alert-warning" role="alert">
             <Icon name="alert" size={18} />
             <span>
-              {warning} You can change the time, or choose <strong>Save anyway</strong>.
+              {locale.startsWith('ar') ? t('This time overlaps another event.') : warning} {t('Change the time or choose Save anyway.')}
             </span>
           </div>
         )}
-
-        <p className="field-hint mb-0">The people on this calendar will receive an in-app notification.</p>
 
         {canSendEmailAnnouncement && (
           <EmailOptions
@@ -276,18 +306,16 @@ export default function EventFormModal({ event, initialStart, groups, defaultGro
             onChange={(value) => update('emailChoice', value)}
             idPrefix="event"
             disabled={saving}
-            staffHint={form.calendar === SHARED
-              ? 'All other active accounts will receive an email about this shared event.'
-              : 'Emails the active recipients of this group’s calendar notification.'}
+            staffHint={isShared
+              ? t('Emails active accounts about this shared event.')
+              : t('Emails the selected groups and you.')}
           />
         )}
 
         <div className="form-actions">
-          <button type="button" className="btn btn-secondary" onClick={onClose} disabled={saving}>
-            Cancel
-          </button>
+          <button type="button" className="btn btn-secondary" onClick={onClose} disabled={saving}> {t("Cancel")} </button>
           <button type="submit" className="btn btn-primary" disabled={saving}>
-            {saving ? 'Saving...' : warning ? 'Save anyway' : isEdit ? 'Save changes' : 'Add event'}
+            {t(saving ? 'Saving...' : warning ? 'Save anyway' : isEdit ? 'Save changes' : 'Add event')}
           </button>
         </div>
       </form>

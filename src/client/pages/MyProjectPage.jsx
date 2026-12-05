@@ -1,3 +1,4 @@
+import { useLocale } from '../context/LocaleContext.jsx';
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import PageHeader from '../components/common/PageHeader.jsx';
@@ -5,6 +6,7 @@ import Card from '../components/common/Card.jsx';
 import Loading from '../components/common/Loading.jsx';
 import ErrorMessage from '../components/common/ErrorMessage.jsx';
 import EmptyState from '../components/common/EmptyState.jsx';
+import GroupStageBadge from '../components/project/GroupStageBadge.jsx';
 import ProjectOverview from '../components/project/ProjectOverview.jsx';
 import { useApi } from '../hooks/useApi.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -24,6 +26,7 @@ async function loadMyGroup() {
 }
 
 export default function MyProjectPage() {
+  const { t } = useLocale();
   const { user, refreshUser } = useAuth();
   const { data, loading, error, reload } = useApi(loadMyGroup, []);
 
@@ -46,24 +49,23 @@ export default function MyProjectPage() {
   return (
     <>
       <PageHeader
-        title="My Project"
-        subtitle={group ? `${group.name} · your graduation project, team and proposal` : 'Your graduation project, team and proposal'}
+        title={t('My Project')}
+        subtitle={group ? t('{value1} · your graduation project, team and proposal', { value1: group.name }) : t('Your graduation project, team and proposal')}
+        actions={group && <GroupStageBadge stage={group.projectStage} />}
       />
 
       {loading ? (
-        <Loading text="Loading your project..." />
+        <Loading text={t('Loading your project...')} />
       ) : error ? (
         <ErrorMessage error={error} onRetry={reload} />
       ) : !group ? (
         <Card>
           <EmptyState
             icon="users"
-            title="You are not in a group yet"
-            message="The administrator will add you to a group. Meanwhile, you can browse the projects of previous years."
+            title={t('You are not in a group yet')}
+            message={t('The administrator will add you to a group. Meanwhile, you can browse the projects of previous years.')}
             action={
-              <Link to="/showcase" className="btn btn-secondary">
-                Browse the showcase
-              </Link>
+              <Link to="/showcase" className="btn btn-secondary">{t('Browse the showcase')}</Link>
             }
           />
         </Card>

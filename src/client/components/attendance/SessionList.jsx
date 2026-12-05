@@ -1,5 +1,6 @@
 // SessionList: the meetings and presentations of a group with their attendance counts.
 // Sessions that have started are listed first; upcoming ones cannot be recorded yet.
+import { useLocale } from '../../context/LocaleContext.jsx';
 import { Link } from 'react-router-dom';
 import Card from '../common/Card.jsx';
 import EmptyState from '../common/EmptyState.jsx';
@@ -17,6 +18,7 @@ function actionLabel(session) {
 }
 
 function SessionRows({ sessions, onOpen }) {
+  const { locale, t } = useLocale();
   return (
     <ul className="att-sessions">
       {sessions.map((session) => (
@@ -25,7 +27,7 @@ function SessionRows({ sessions, onOpen }) {
           <div className="att-session-text">
             <strong>{session.title}</strong>
             <span className="meta">
-              <span>{formatDateTime(session.eventDate)}</span>
+              <span>{formatDateTime(session.eventDate, locale)}</span>
               {session.location && <span>{session.location}</span>}
             </span>
             {session.hasStarted && <AttendanceCounts counts={session.counts} />}
@@ -40,7 +42,7 @@ function SessionRows({ sessions, onOpen }) {
               {actionLabel(session)}
             </button>
           ) : (
-            <span className="badge badge-gray">Not started</span>
+            <span className="badge badge-gray">{t('Not started')}</span>
           )}
         </li>
       ))}
@@ -49,17 +51,17 @@ function SessionRows({ sessions, onOpen }) {
 }
 
 export default function SessionList({ sessions, groupId, onOpen }) {
+  const { t } = useLocale();
   if (sessions.length === 0) {
     return (
       <Card>
         <EmptyState
           icon="attendance"
-          title="No meetings yet"
-          message="Meetings and presentations on the group calendar appear here, ready for attendance."
+          title={t('No meetings yet')}
+          message={t('Meetings and presentations on the group calendar appear here, ready for attendance.')}
           action={
             <Link className="btn btn-primary" to={`/calendar?groupId=${groupId}`}>
-              <Icon name="calendar" size={18} /> Open calendar
-            </Link>
+              <Icon name="calendar" size={18} />{' ' + t('Open calendar')}</Link>
           }
         />
       </Card>
@@ -71,15 +73,15 @@ export default function SessionList({ sessions, groupId, onOpen }) {
 
   return (
     <div className="att-column">
-      <Card title="Past & current sessions" subtitle="Newest first" icon="attendance" flush>
+      <Card title={t('Past & current sessions')} subtitle={t('Newest first')} icon="attendance" flush>
         {started.length === 0 ? (
-          <EmptyState compact icon="clock" title="No session has started yet" />
+          <EmptyState compact icon="clock" title={t('No session has started yet')} />
         ) : (
           <SessionRows sessions={started} onOpen={onOpen} />
         )}
       </Card>
       {upcoming.length > 0 && (
-        <Card title="Upcoming sessions" subtitle="Attendance opens when they start" icon="calendar" iconColor="blue" flush>
+        <Card title={t('Upcoming sessions')} subtitle={t('Attendance opens when they start')} icon="calendar" iconColor="blue" flush>
           <SessionRows sessions={upcoming} onOpen={onOpen} />
         </Card>
       )}

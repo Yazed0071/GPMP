@@ -54,6 +54,7 @@ CREATE TABLE examiner (
 CREATE TABLE project_group (
   GroupID          INT AUTO_INCREMENT PRIMARY KEY,
   GroupName        VARCHAR(100) NOT NULL UNIQUE,
+  ProjectStage     ENUM('GP1','GP2') NULL DEFAULT NULL,
   SupervisorID     INT NULL,
   ExaminerID       INT NULL,
   CreatedByAdminID INT NULL,

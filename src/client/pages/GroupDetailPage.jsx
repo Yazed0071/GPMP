@@ -1,3 +1,4 @@
+import { useLocale } from '../context/LocaleContext.jsx';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import PageHeader from '../components/common/PageHeader.jsx';
@@ -5,6 +6,7 @@ import Loading from '../components/common/Loading.jsx';
 import ErrorMessage from '../components/common/ErrorMessage.jsx';
 import ConfirmButton from '../components/common/ConfirmButton.jsx';
 import Icon from '../components/common/Icon.jsx';
+import GroupStageBadge from '../components/project/GroupStageBadge.jsx';
 import ProjectOverview from '../components/project/ProjectOverview.jsx';
 import GroupFormModal from '../components/project/GroupFormModal.jsx';
 import { useApi } from '../hooks/useApi.js';
@@ -29,6 +31,7 @@ const QUICK_LINKS = [
 ];
 
 export default function GroupDetailPage() {
+  const { t } = useLocale();
   const { id } = useParams();
   const navigate = useNavigate();
   const toast = useToast();
@@ -45,14 +48,14 @@ export default function GroupDetailPage() {
 
   async function handleDelete() {
     await deleteGroup(group.id);
-    toast.success(`Group "${group.name}" deleted.`);
+    toast.success(t('Group "{value1}" deleted.', { value1: group.name }));
     navigate('/groups', { replace: true });
   }
 
   if (loading || error) {
     return (
       <>
-        <PageHeader title="Group" backTo="/groups" backLabel="All groups" />
+        <PageHeader title={t('Group')} backTo="/groups" backLabel="All groups" />
         {loading ? <Loading /> : <ErrorMessage error={error} onRetry={error.status === 403 || error.status === 404 ? undefined : reload} />}
       </>
     );
@@ -65,36 +68,37 @@ export default function GroupDetailPage() {
     <>
       <PageHeader
         title={group.name}
-        subtitle={group.project ? group.project.title : 'This group has no project yet'}
+        subtitle={group.project ? group.project.title : t('This group has no project yet')}
         backTo="/groups"
         backLabel="All groups"
         actions={
-          isAdmin && (
-            <>
+          <>
+            <GroupStageBadge stage={group.projectStage} />
+            {isAdmin && (
+              <>
               <button type="button" className="btn btn-secondary" onClick={() => setEditing(true)}>
-                <Icon name="edit" size={16} /> Edit group
-              </button>
+                <Icon name="edit" size={16} />{' ' + t('Edit group')}</button>
               {canDelete && (
                 <ConfirmButton
-                  title="Delete this group?"
-                  message={`"${group.name}" will be deleted with its project, tasks, files, calendar and chat. Its students will have no group. This cannot be undone.`}
+                  title={t('Delete this group?')}
+                  message={t('"{value1}" will be deleted with its project, tasks, files, calendar and chat. Its students will have no group. This cannot be undone.', { value1: group.name })}
                   onConfirm={handleDelete}
                 >
-                  <Icon name="trash" size={16} /> Delete
-                </ConfirmButton>
+                  <Icon name="trash" size={16} />{' ' + t('Delete')}</ConfirmButton>
               )}
-            </>
-          )
+              </>
+            )}
+          </>
         }
       />
 
-      <nav className="proj-quick-links" aria-label={`${group.name} pages`}>
+      <nav className="proj-quick-links" aria-label={t('{value1} pages', { value1: group.name })}>
         {links.map((link) => (
           <Link key={link.to} to={`${link.to}?groupId=${group.id}`} className="proj-quick-link">
             <span className={`icon-tile tile-${link.color}`}>
               <Icon name={link.icon} size={18} />
             </span>
-            {link.label}
+            {t(link.label)}
           </Link>
         ))}
       </nav>

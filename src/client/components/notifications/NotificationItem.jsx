@@ -1,9 +1,11 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 import Icon from '../common/Icon.jsx';
 import StatusBadge from '../common/StatusBadge.jsx';
 import { timeAgo, formatDateTime } from '../../utils/format.js';
 import { notificationStyle } from './notificationUtils.js';
 
 export default function NotificationItem({ notification, onOpen, actions, compact = false }) {
+  const { locale, t } = useLocale();
   const { type, title, message, isRead, createdAt } = notification;
   const { icon, color } = notificationStyle(type);
 
@@ -18,14 +20,14 @@ export default function NotificationItem({ notification, onOpen, actions, compac
           {message && <span className="notif-message">{message}</span>}
           <span className="notif-meta">
             {!compact && <StatusBadge status={type} />}
-            <time dateTime={createdAt} title={formatDateTime(createdAt)}>
-              {timeAgo(createdAt)}
+            <time dateTime={createdAt} title={formatDateTime(createdAt, locale)}>
+              {timeAgo(createdAt, locale)}
             </time>
           </span>
         </span>
         {!isRead && (
           <span className="notif-dot">
-            <span className="sr-only">Unread</span>
+            <span className="sr-only">{t('Unread')}</span>
           </span>
         )}
       </button>

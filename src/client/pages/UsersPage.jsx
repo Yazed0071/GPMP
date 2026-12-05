@@ -1,3 +1,4 @@
+import { useLocale } from '../context/LocaleContext.jsx';
 import { useMemo, useState } from 'react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
@@ -49,13 +50,14 @@ function filterUsers(users, { role, status, search }) {
 
 // The "Details" column: the most useful profile fields of each role
 function UserDetails({ user }) {
+  const { t } = useLocale();
   if (user.role === 'Student') {
     return (
       <div className="users-details">
-        <span>{user.major || 'No major set'}</span>
+        <span>{user.major || t('No major set')}</span>
         <div className="meta">
-          {user.groupName ? <span>{user.groupName}</span> : <span className="text-warning">No group</span>}
-          {user.gpa !== null && <span>GPA {Number(user.gpa).toFixed(2)}</span>}
+          {user.groupName ? <span>{user.groupName}</span> : <span className="text-warning">{t('No group')}</span>}
+          {user.gpa !== null && <span>{t('GPA') + ' '}{Number(user.gpa).toFixed(2)}</span>}
         </div>
       </div>
     );
@@ -63,15 +65,14 @@ function UserDetails({ user }) {
 
   return (
     <div className="users-details">
-      <span>{user.department || 'No department set'}</span>
+      <span>{user.department || t('No department set')}</span>
       <div className="meta">
         {user.role === 'Supervisor' && (
           <>
-            <span>
-              Groups {user.assignedGroups}/{user.numberOfGroups}
+            <span>{t('Groups') + ' '}{user.assignedGroups}/{user.numberOfGroups}
             </span>
             <span className={user.isAvailable ? 'text-success' : 'muted'}>
-              {user.isAvailable ? 'Available' : 'Unavailable'}
+              {user.isAvailable ? t('Available') : t('Unavailable')}
             </span>
           </>
         )}
@@ -82,6 +83,7 @@ function UserDetails({ user }) {
 }
 
 export default function UsersPage() {
+  const { t } = useLocale();
   const { user: me, refreshUser } = useAuth();
   const toast = useToast();
   const { data: users, loading, error, reload, setData } = useApi(() => getUsers(), []);
@@ -146,13 +148,13 @@ export default function UsersPage() {
   async function handleUnlock(user) {
     const updated = await unlockUser(user.id);
     replaceUser(updated);
-    toast.success(`${user.name}'s account has been unlocked.`);
+    toast.success(t('{value1}\'s account has been unlocked.', { value1: user.name }));
   }
 
   async function handleDelete(user) {
     await deleteUser(user.id);
     setData((list) => list.filter(({ id }) => id !== user.id));
-    toast.success(`${user.name}'s account was deleted.`);
+    toast.success(t('{value1}\'s account was deleted.', { value1: user.name }));
   }
 
   function handlePasswordSaved(message) {
@@ -169,35 +171,34 @@ export default function UsersPage() {
   return (
     <>
       <PageHeader
-        title="User Management"
-        subtitle="Create accounts, update their details and control who can sign in."
+        title={t('User Management')}
+
         actions={
           <button type="button" className="btn btn-primary" onClick={() => setFormUser(null)}>
-            <Icon name="plus" size={18} /> Add user
-          </button>
+            <Icon name="plus" size={18} />{' ' + t('Add user')}</button>
         }
       />
 
       {loading ? (
-        <Loading text="Loading users..." />
+        <Loading text={t('Loading users...')} />
       ) : error ? (
         <ErrorMessage error={error} onRetry={reload} />
       ) : (
         <>
           <div className="stats-grid">
-            <StatCard icon="users" color="teal" value={stats.total} label="Total users" />
-            <StatCard icon="project" color="blue" value={stats.Student} label="Students" />
+            <StatCard icon="users" color="teal" value={stats.total} label={t('Total users')} />
+            <StatCard icon="project" color="blue" value={stats.Student} label={t('Students')} />
             <StatCard
               icon="supervisor"
               color="purple"
               value={stats.Supervisor + stats.Examiner}
-              label="Supervisors & examiners"
+              label={t('Supervisors & examiners')}
             />
             <StatCard
               icon="alert"
               color="amber"
               value={stats.attention}
-              label="Inactive or locked"
+              label={t('Inactive or locked')}
               tag={stats.attention > 0 ? 'Check' : undefined}
               tagColor="amber"
             />
@@ -208,28 +209,24 @@ export default function UsersPage() {
               <Tabs tabs={roleTabs} active={role} onChange={setRole} ariaLabel="Filter by role" />
               <div className="users-filters">
                 <div className="users-search">
-                  <label htmlFor="users-search" className="sr-only">
-                    Search by name or email
-                  </label>
+                  <label htmlFor="users-search" className="sr-only">{t('Search by name or email')}</label>
                   <div className="input-with-icon">
                     <Icon name="search" size={18} />
                     <input
                       id="users-search"
                       type="search"
-                      placeholder="Search by name or email..."
+                      placeholder={t('Search by name or email...')}
                       value={search}
                       onChange={(event) => setSearch(event.target.value)}
                     />
                   </div>
                 </div>
                 <div className="users-status-filter">
-                  <label htmlFor="users-status" className="sr-only">
-                    Filter by status
-                  </label>
+                  <label htmlFor="users-status" className="sr-only">{t('Filter by status')}</label>
                   <select id="users-status" value={status} onChange={(event) => setStatus(event.target.value)}>
                     {STATUS_FILTERS.map((option) => (
                       <option key={option.value} value={option.value}>
-                        {option.label}
+                        {t(option.label)}
                       </option>
                     ))}
                   </select>
@@ -237,14 +234,11 @@ export default function UsersPage() {
               </div>
             </div>
 
-            <p className="users-count" aria-live="polite">
-              Showing {plural(visibleUsers.length, 'user')}
+            <p className="users-count" aria-live="polite">{t('Showing') + ' '}{plural(visibleUsers.length, 'user')}
               {filtersUsed && (
                 <>
                   {' · '}
-                  <button type="button" className="link-button" onClick={clearFilters}>
-                    Clear filters
-                  </button>
+                  <button type="button" className="link-button" onClick={clearFilters}>{t('Clear filters')}</button>
                 </>
               )}
             </p>
@@ -252,13 +246,11 @@ export default function UsersPage() {
             {visibleUsers.length === 0 ? (
               <EmptyState
                 icon="search"
-                title="No users found"
-                message={filtersUsed ? 'Try another search or clear the filters.' : 'Add the first user to get started.'}
+                title={t('No users found')}
+                message={filtersUsed ? t('Try another search or clear the filters.') : t('Add the first user to get started.')}
                 action={
                   filtersUsed ? (
-                    <button type="button" className="btn btn-secondary" onClick={clearFilters}>
-                      Clear filters
-                    </button>
+                    <button type="button" className="btn btn-secondary" onClick={clearFilters}>{t('Clear filters')}</button>
                   ) : null
                 }
               />
@@ -267,13 +259,11 @@ export default function UsersPage() {
                 <table className="table users-table">
                   <thead>
                     <tr>
-                      <th scope="col">User</th>
-                      <th scope="col">Role</th>
-                      <th scope="col">Details</th>
-                      <th scope="col">Status</th>
-                      <th scope="col" className="users-actions-head">
-                        Actions
-                      </th>
+                      <th scope="col">{t('User')}</th>
+                      <th scope="col">{t('Role')}</th>
+                      <th scope="col">{t('Details')}</th>
+                      <th scope="col">{t('Status')}</th>
+                      <th scope="col" className="users-actions-head">{t('Actions')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -281,109 +271,102 @@ export default function UsersPage() {
                       const isMe = user.id === me.id;
                       return (
                         <tr key={user.id} className={user.isActive ? undefined : 'users-row-inactive'}>
-                          <td data-label="User">
+                          <td data-label={t('User')}>
                             <div className="users-person">
                               <Avatar name={user.name} />
                               <div className="users-person-text">
                                 <strong>
                                   {user.name}
-                                  {isMe && <span className="badge badge-teal users-you">You</span>}
+                                  {isMe && <span className="badge badge-teal users-you">{t('You')}</span>}
                                 </strong>
                                 <span>{user.email}</span>
                               </div>
                             </div>
                           </td>
-                          <td data-label="Role">
+                          <td data-label={t('Role')}>
                             <StatusBadge status={user.role}>
-                              {user.isOwner ? 'Owner' : user.role}
+                              {user.isOwner ? t('Owner') : t(user.role)}
                             </StatusBadge>
                           </td>
-                          <td data-label="Details">
+                          <td data-label={t('Details')}>
                             <UserDetails user={user} />
                           </td>
-                          <td data-label="Status">
+                          <td data-label={t('Status')}>
                             <div className="users-status">
                               <StatusBadge status={user.isActive ? 'Active' : 'Inactive'} dot />
                               {user.isLocked && (
                                 <span
                                   className="badge badge-red"
-                                  title={`Locked until ${formatDateTime(user.lockedUntil)}`}
+                                  title={t('Locked until {value1}', { value1: formatDateTime(user.lockedUntil) })}
                                 >
-                                  <Icon name="lock" size={12} /> Locked
-                                </span>
+                                  <Icon name="lock" size={12} />{' ' + t('Locked')}</span>
                               )}
                             </div>
                           </td>
                           <td className="actions-cell">
                             {user.isOwner && !isMe ? (
-                              <span className="muted">Protected owner account</span>
+                              <span className="muted">{t('Protected owner account')}</span>
                             ) : (
                               <div className="users-actions">
                                 <button
                                   type="button"
                                   className="btn btn-secondary btn-small"
                                   onClick={() => setFormUser(user)}
-                                  aria-label={`Edit ${user.name}`}
+                                  aria-label={t('Edit {value1}', { value1: user.name })}
                                 >
-                                  <Icon name="edit" size={14} /> Edit
-                                </button>
+                                  <Icon name="edit" size={14} />{' ' + t('Edit')}</button>
                                 <button
                                   type="button"
                                   className="btn btn-secondary btn-small"
                                   onClick={() => setPasswordUser(user)}
-                                  aria-label={`Set a new password for ${user.name}`}
+                                  aria-label={t('Set a new password for {value1}', { value1: user.name })}
                                 >
-                                  <Icon name="lock" size={14} /> Password
-                                </button>
+                                  <Icon name="lock" size={14} />{' ' + t('Password')}</button>
                                 {user.isLocked && (
                                   <ConfirmButton
                                     className="btn btn-secondary btn-small"
                                     danger={false}
-                                    title="Unlock account"
-                                    message={`${user.name} will be able to try signing in again right away. The password does not change.`}
-                                    confirmLabel="Unlock"
-                                    ariaLabel={`Unlock ${user.name}`}
+                                    title={t('Unlock account')}
+                                    message={t('{value1} will be able to try signing in again right away. The password does not change.', { value1: user.name })}
+                                    confirmLabel={t('Unlock')}
+                                    ariaLabel={t('Unlock {name}', { name: user.name })}
                                     onConfirm={() => handleUnlock(user)}
                                   >
-                                    <Icon name="refresh" size={14} /> Unlock
-                                  </ConfirmButton>
+                                    <Icon name="refresh" size={14} />{' ' + t('Unlock')}</ConfirmButton>
                                 )}
                                 {!isMe &&
                                   (user.isActive ? (
                                     <ConfirmButton
                                       className="btn btn-ghost btn-small users-deactivate"
-                                      title="Deactivate account"
-                                      message={`${user.name} will not be able to sign in, and any open session ends right away. You can activate the account again later.`}
-                                      confirmLabel="Deactivate"
-                                      ariaLabel={`Deactivate ${user.name}`}
+                                      title={t('Deactivate account')}
+                                      message={t('{value1} will not be able to sign in, and any open session ends right away. You can activate the account again later.', { value1: user.name })}
+                                      confirmLabel={t('Deactivate')}
+                                      ariaLabel={t('Deactivate {name}', { name: user.name })}
                                       onConfirm={() => handleToggleActive(user)}
                                     >
-                                      <Icon name="x" size={14} /> Deactivate
-                                    </ConfirmButton>
+                                      <Icon name="x" size={14} />{' ' + t('Deactivate')}</ConfirmButton>
                                   ) : (
                                     <ConfirmButton
                                       className="btn btn-ghost btn-small users-activate"
                                       danger={false}
-                                      title="Activate account"
-                                      message={`${user.name} will be able to sign in again.`}
-                                      confirmLabel="Activate"
-                                      ariaLabel={`Activate ${user.name}`}
+                                      title={t('Activate account')}
+                                      message={t('{value1} will be able to sign in again.', { value1: user.name })}
+                                      confirmLabel={t('Activate')}
+                                      ariaLabel={t('Activate {name}', { name: user.name })}
                                       onConfirm={() => handleToggleActive(user)}
                                     >
-                                      <Icon name="check" size={14} /> Activate
-                                    </ConfirmButton>
+                                      <Icon name="check" size={14} />{' ' + t('Activate')}</ConfirmButton>
                                   ))}
                                 {!isMe && (
                                   <ConfirmButton
                                     className="btn btn-danger btn-small"
-                                    title="Permanently delete account"
-                                    message={`Permanently delete ${user.name} (${user.email})? This removes their account, attendance history, personal drafts, and notifications. Shared project records and files are retained. Deletion is irreversible.`}
-                                    confirmLabel="Delete account"
-                                    ariaLabel={`Delete ${user.name}`}
+                                    title={t('Permanently delete account')}
+                                    message={t('Permanently delete {value1} ({value2})? This removes their account, attendance history, personal drafts, and notifications. Shared project records and files are retained. Deletion is irreversible.', { value1: user.name, value2: user.email })}
+                                    confirmLabel={t('Delete account')}
+                                    ariaLabel={t('Delete {name}', { name: user.name })}
                                     onConfirm={() => handleDelete(user)}
                                   >
-                                    <Icon name="trash" size={14} /> Delete
-                                  </ConfirmButton>
+                                    <Icon name="trash" size={14} />{' ' + t('Delete')}</ConfirmButton>
                                 )}
                               </div>
                             )}

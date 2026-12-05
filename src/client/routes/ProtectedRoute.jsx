@@ -1,14 +1,16 @@
 // ProtectedRoute: guards private pages.
+import { useLocale } from '../context/LocaleContext.jsx';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import Loading from '../components/common/Loading.jsx';
 
 export default function ProtectedRoute({ roles, children }) {
+  const { t } = useLocale();
   const { user, loading, signedOut } = useAuth();
   const location = useLocation();
 
   if (loading) {
-    return <Loading fullPage text="Loading GPMP..." />;
+    return <Loading fullPage text={t('Loading GPMP...')} />;
   }
 
   if (!user) {

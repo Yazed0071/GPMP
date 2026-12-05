@@ -1,10 +1,10 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useSocketEvent } from '../../context/SocketContext.jsx';
 import { canUseChat, navFor } from '../../config/roles.js';
 import { getChatUnreadCount } from '../../api/chat.js';
-import Avatar from '../common/Avatar.jsx';
 import Icon from '../common/Icon.jsx';
 import { asset } from '../../config/demo.js';
 
@@ -34,8 +34,10 @@ function useChatUnreadCount(enabled) {
 }
 
 export default function Sidebar({ open, onClose }) {
+  const { t } = useLocale();
   const { user } = useAuth();
   const sections = navFor(user.role);
+  const { pathname } = useLocation();
   const closeButtonRef = useRef(null);
   const chatUnread = useChatUnreadCount(canUseChat(user.role));
 
@@ -49,50 +51,46 @@ export default function Sidebar({ open, onClose }) {
       {/* Dark layer behind the drawer on small screens; clicking it closes the menu */}
       <div className={open ? 'sidebar-overlay show' : 'sidebar-overlay'} onClick={onClose} />
 
-      <aside className={open ? 'sidebar open' : 'sidebar'} aria-label="Main menu">
+      <aside className={open ? 'sidebar open' : 'sidebar'} aria-label={t('Main menu')}>
         <div className="sidebar-brand">
-          <img src={asset('logo.jpeg')} alt="GPMP logo" className="sidebar-logo" />
+          <img src={asset('logo.jpeg')} alt={t('GPMP logo')} className="sidebar-logo" />
           <div className="sidebar-brand-text">
             <strong>GPMP</strong>
-            <span>Al-Yamamah University</span>
+            <span>{t('Al-Yamamah University')}</span>
           </div>
           <button
             ref={closeButtonRef}
             type="button"
             className="sidebar-close"
             onClick={onClose}
-            aria-label="Close menu"
+            aria-label={t('Close menu')}
           >
             <Icon name="x" size={20} />
           </button>
         </div>
 
-        <Link to="/profile" className="sidebar-user" onClick={onClose}>
-          <Avatar name={user.name} />
-          <div className="sidebar-user-text">
-            <strong>{user.name}</strong>
-            <span>{user.role}</span>
-          </div>
-        </Link>
-
         <nav className="sidebar-nav">
-          {sections.map((section) => (
-            <div key={section.section} className="sidebar-section">
-              <p className="sidebar-section-label">{section.section}</p>
+          {sections.map((section) => {
+            const Section = section.collapsible ? 'details' : 'div';
+            const active = section.items.some(item => pathname.startsWith(item.to));
+            return (
+            <Section key={section.section} className="sidebar-section" {...(section.collapsible ? { open: active || undefined } : {})}>
+              {section.collapsible ? <summary className="sidebar-section-label">{t(section.section)}</summary>
+                : section.section !== 'Main' && <p className="sidebar-section-label">{t(section.section)}</p>}
               {section.items.map((item) => (
                 // NavLink adds the "active" class when this link matches the current page
                 <NavLink key={item.to} to={item.to} className="sidebar-link" onClick={onClose}>
                   <Icon name={item.icon} size={18} />
-                  <span>{item.label}</span>
+                  <span>{t(item.label)}</span>
                   {item.to === '/chat' && chatUnread > 0 && (
-                    <span className="sidebar-badge" aria-label={`${chatUnread} unread messages`}>
+                    <span className="sidebar-badge" aria-label={t('{value1} unread messages', { value1: chatUnread })}>
                       {chatUnread > 99 ? '99+' : chatUnread}
                     </span>
                   )}
                 </NavLink>
               ))}
-            </div>
-          ))}
+            </Section>
+          );})}
         </nav>
       </aside>
     </>

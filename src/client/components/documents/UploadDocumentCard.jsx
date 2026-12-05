@@ -1,3 +1,4 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 import { useState } from 'react';
 import Card from '../common/Card.jsx';
 import FileDrop from '../common/FileDrop.jsx';
@@ -6,6 +7,7 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { uploadDocument } from '../../api/files.js';
 
 export default function UploadDocumentCard({ groupId, onUploaded }) {
+  const { t } = useLocale();
   const toast = useToast();
   const [files, setFiles] = useState([]); // FileDrop works with a list; here it holds 0 or 1 file
   const [uploading, setUploading] = useState(false);
@@ -39,17 +41,17 @@ export default function UploadDocumentCard({ groupId, onUploaded }) {
   }
 
   return (
-    <Card title="Upload a document" icon="upload" subtitle="Share project files with your group.">
+    <Card title={t('Upload a document')} icon="upload" subtitle={t('Share project files with your group.')}>
       <form className="form" onSubmit={handleUpload} noValidate>
         {error && (
           <div className="alert alert-error" role="alert">
-            {error}
+            {t(error)}
           </div>
         )}
 
         <FileDrop
           id="doc-file-input"
-          label="File"
+          label={t('File')}
           files={files}
           onFiles={(chosen) => {
             setFiles(chosen.slice(0, 1));
@@ -60,18 +62,15 @@ export default function UploadDocumentCard({ groupId, onUploaded }) {
         />
 
         <p className="field-hint doc-version-hint">
-          <Icon name="info" size={14} /> Uploading a file with the same name again saves it as a new version.
-        </p>
+          <Icon name="info" size={14} />{' ' + t('Uploading a file with the same name again saves it as a new version.')}</p>
 
         <button type="submit" className="btn btn-primary btn-block" disabled={uploading || files.length === 0}>
           {uploading ? (
             <>
-              <span className="spinner spinner-small doc-button-spinner" aria-hidden="true" /> Uploading...
-            </>
+              <span className="spinner spinner-small doc-button-spinner" aria-hidden="true" />{' ' + t('Uploading...')}</>
           ) : (
             <>
-              <Icon name="upload" size={16} /> Upload
-            </>
+              <Icon name="upload" size={16} />{' ' + t('Upload')}</>
           )}
         </button>
       </form>

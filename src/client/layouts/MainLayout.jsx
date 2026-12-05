@@ -1,5 +1,6 @@
 // MainLayout: the frame shared by all private pages (sidebar + top bar + page content).
 // On small screens the sidebar is hidden and opens as a drawer from the Navbar's menu button.
+import { useLocale } from '../context/LocaleContext.jsx';
 import { useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import Sidebar from '../components/layout/Sidebar.jsx';
@@ -8,6 +9,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useSocketEvent } from '../context/SocketContext.jsx';
 
 export default function MainLayout() {
+  const { t } = useLocale();
   const [menuOpen, setMenuOpen] = useState(false);
   const { pathname } = useLocation();
   const { user, refreshUser } = useAuth();
@@ -41,9 +43,7 @@ export default function MainLayout() {
   return (
     <div className="app-layout">
       {/* Lets keyboard users jump straight past the menu */}
-      <a href="#main-content" className="skip-link">
-        Skip to content
-      </a>
+      <a href="#main-content" className="skip-link">{t('Skip to content')}</a>
 
       <Sidebar open={menuOpen} onClose={() => setMenuOpen(false)} />
 

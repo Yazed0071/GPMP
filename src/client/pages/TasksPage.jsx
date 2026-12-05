@@ -1,3 +1,4 @@
+import { useLocale } from '../context/LocaleContext.jsx';
 import { useState } from 'react';
 import PageHeader from '../components/common/PageHeader.jsx';
 import GroupSelect from '../components/common/GroupSelect.jsx';
@@ -21,6 +22,7 @@ import { isAdmin, isExaminer, isStudent } from '../config/roles.js';
 import '../styles/tasks.css';
 
 export default function TasksPage() {
+  const { t } = useLocale();
   const { user } = useAuth();
   const student = isStudent(user.role);
 
@@ -54,13 +56,12 @@ export default function TasksPage() {
 
   const header = (
     <PageHeader
-      title="Tasks & Progress"
-      subtitle="Track your team's tasks, deadlines, milestones and overall project progress."
+      title={t('Tasks & Progress')}
+
       actions={
         canAddTasks && (
           <button type="button" className="btn btn-primary" onClick={() => setShowForm(true)}>
-            <Icon name="plus" size={18} /> New task
-          </button>
+            <Icon name="plus" size={18} />{' ' + t('New task')}</button>
         )
       }
     />
@@ -73,8 +74,8 @@ export default function TasksPage() {
         {header}
         <EmptyState
           icon="users"
-          title="You are not in a group yet"
-          message="Your tasks will appear here once the administrator adds you to a project group."
+          title={t('You are not in a group yet')}
+          message={t('Your tasks will appear here once the administrator adds you to a project group.')}
         />
       </>
     );
@@ -100,12 +101,12 @@ export default function TasksPage() {
       return (
         <EmptyState
           icon="tasks"
-          title="Choose a group"
-          message="Select a group above to see its tasks. If the list is empty, no group has been assigned to you yet."
+          title={t('Choose a group')}
+          message={t('Select a group above to see its tasks. If the list is empty, no group has been assigned to you yet.')}
         />
       );
     }
-    if (tasksData.loading || progressData.loading) return <Loading text="Loading tasks..." />;
+    if (tasksData.loading || progressData.loading) return <Loading text={t('Loading tasks...')} />;
     const error = tasksData.error || progressData.error;
     if (error) return <ErrorMessage error={error} onRetry={reloadAll} />;
 
@@ -113,17 +114,16 @@ export default function TasksPage() {
       return (
         <EmptyState
           icon="tasks"
-          title="No tasks yet"
+          title={t('No tasks yet')}
           message={
             canAddTasks
-              ? 'Create the first task to start planning the project.'
-              : 'The supervisor has not added any tasks to this group yet.'
+              ? t('Create the first task to start planning the project.')
+              : t('The supervisor has not added any tasks to this group yet.')
           }
           action={
             canAddTasks && (
               <button type="button" className="btn btn-primary" onClick={() => setShowForm(true)}>
-                <Icon name="plus" size={18} /> New task
-              </button>
+                <Icon name="plus" size={18} />{' ' + t('New task')}</button>
             )
           }
         />
@@ -133,10 +133,10 @@ export default function TasksPage() {
     return (
       <>
         <div className="task-overview">
-          <Card title="Overall Progress" icon="trendingUp">
+          <Card title={t('Overall Progress')} icon="trendingUp">
             <ProgressSummary progress={progress} />
           </Card>
-          <Card title="Milestones" icon="flag" iconColor="purple">
+          <Card title={t('Milestones')} icon="flag" iconColor="purple">
             <MilestoneTimeline milestones={progress.milestones} />
           </Card>
         </div>

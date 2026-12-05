@@ -1,3 +1,4 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 import { useEffect, useState } from 'react';
 import Modal from '../common/Modal.jsx';
 import FormField from '../common/FormField.jsx';
@@ -8,6 +9,7 @@ import { RESOURCE_CATEGORIES } from './categories.js';
 const EMPTY_FORM = { title: '', url: '', category: '', description: '' };
 
 export default function ResourceFormModal({ open, onClose, resource, onSaved }) {
+  const { t } = useLocale();
   const isNew = !resource;
   const [form, setForm] = useState(EMPTY_FORM);
   const [errors, setErrors] = useState({});
@@ -66,16 +68,16 @@ export default function ResourceFormModal({ open, onClose, resource, onSaved }) 
   }
 
   return (
-    <Modal open={open} onClose={onClose} title={isNew ? 'Add resource' : 'Edit resource'} closeOnBackdrop={false}>
+    <Modal open={open} onClose={onClose} title={isNew ? t('Add resource') : t('Edit resource')} closeOnBackdrop={false}>
       <form className="form" onSubmit={handleSubmit} noValidate>
-        {formError && <div className="alert alert-error">{formError}</div>}
+        {formError && <div className="alert alert-error">{t(formError)}</div>}
 
         <FormField
           id="res-title"
-          label="Title"
+          label={t('Title')}
           required
           maxLength={200}
-          placeholder="e.g. React official documentation"
+          placeholder={t('e.g. React official documentation')}
           value={form.title}
           onChange={(e) => setField('title', e.target.value)}
           error={errors.title}
@@ -84,7 +86,7 @@ export default function ResourceFormModal({ open, onClose, resource, onSaved }) 
         <div className="form-row">
           <FormField
             id="res-url"
-            label="Link"
+            label={t('Link')}
             type="url"
             required
             maxLength={500}
@@ -93,17 +95,17 @@ export default function ResourceFormModal({ open, onClose, resource, onSaved }) 
             onChange={(e) => setField('url', e.target.value)}
             error={errors.url}
           />
-          <FormField id="res-category" label="Category" required error={errors.category}>
+          <FormField id="res-category" label={t('Category')} required error={errors.category}>
             <select
               id="res-category"
               value={form.category}
               onChange={(e) => setField('category', e.target.value)}
               aria-invalid={errors.category ? true : undefined}
             >
-              <option value="">Choose a category</option>
+              <option value="">{t('Choose a category')}</option>
               {RESOURCE_CATEGORIES.map((c) => (
                 <option key={c.value} value={c.value}>
-                  {c.value}
+                  {t(c.value)}
                 </option>
               ))}
             </select>
@@ -112,21 +114,19 @@ export default function ResourceFormModal({ open, onClose, resource, onSaved }) 
 
         <FormField
           id="res-description"
-          label="Description"
+          label={t('Description')}
           as="textarea"
           rows={4}
           maxLength={5000}
-          hint="Optional: what the resource is and how it helps with the graduation project."
+          hint={t('Optional: what the resource is and how it helps with the graduation project.')}
           value={form.description}
           onChange={(e) => setField('description', e.target.value)}
         />
 
         <div className="form-actions">
-          <button type="button" className="btn btn-secondary" onClick={onClose} disabled={saving}>
-            Cancel
-          </button>
+          <button type="button" className="btn btn-secondary" onClick={onClose} disabled={saving}>{t('Cancel')}</button>
           <button type="submit" className="btn btn-primary" disabled={saving}>
-            {saving ? 'Saving...' : isNew ? 'Add resource' : 'Save changes'}
+            {saving ? t('Saving...') : isNew ? t('Add resource') : t('Save changes')}
           </button>
         </div>
       </form>

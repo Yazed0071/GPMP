@@ -1,3 +1,4 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 import { useState } from 'react';
 import Modal from '../common/Modal.jsx';
 import FormField from '../common/FormField.jsx';
@@ -16,6 +17,7 @@ import { emailPayload, emailResultMessage } from '../../utils/emailOptions.js';
 // This sits inside the review <form>, so it uses a button (not a nested form) and stops
 // Enter from submitting the review.
 function SimilarProjects({ projectId }) {
+  const { t } = useLocale();
   const [search, setSearch] = useState(''); // what is typed in the box
   const [searchWords, setSearchWords] = useState(''); // what was last searched ('' = title match)
   // Without search words the backend matches the proposal's title; the project itself is left out
@@ -29,9 +31,9 @@ function SimilarProjects({ projectId }) {
   }
 
   let results;
-  if (loading) results = <Loading inline text="Looking for similar projects..." />;
-  else if (error) results = <p className="muted small">Similar projects could not be loaded.</p>;
-  else if (projects.length === 0) results = <p className="muted small">No similar projects were found.</p>;
+  if (loading) results = <Loading inline text={t('Looking for similar projects...')} />;
+  else if (error) results = <p className="muted small">{t('Similar projects could not be loaded.')}</p>;
+  else if (projects.length === 0) results = <p className="muted small">{t('No similar projects were found.')}</p>;
   else results = <SimilarList projects={projects} />;
 
   return (
@@ -39,8 +41,8 @@ function SimilarProjects({ projectId }) {
       <div className="proj-similar-search">
         <input
           type="search"
-          aria-label="Search other projects"
-          placeholder="Search other projects, e.g. parking sensors"
+          aria-label={t('Search other projects')}
+          placeholder={t('Search other projects, e.g. parking sensors')}
           value={search}
           maxLength={200}
           onChange={(event) => setSearch(event.target.value)}
@@ -52,13 +54,12 @@ function SimilarProjects({ projectId }) {
           }}
         />
         <button type="button" className="btn btn-secondary" onClick={runSearch}>
-          <Icon name="search" size={16} /> Search
-        </button>
+          <Icon name="search" size={16} />{' ' + t('Search')}</button>
       </div>
       <p className="field-hint">
         {searchWords
-          ? `Results for "${searchWords}". Clear the box and press Search to see matches for the title again.`
-          : 'Matches for the proposal title. Search words need at least 4 letters.'}
+          ? t('Results for "{value1}". Clear the box and press Search to see matches for the title again.', { value1: searchWords })
+          : t('Matches for the proposal title. Search words need at least 4 letters.')}
       </p>
       {results}
     </>
@@ -67,6 +68,7 @@ function SimilarProjects({ projectId }) {
 
 // The list of similar projects
 function SimilarList({ projects }) {
+  const { t } = useLocale();
   return (
     <ul className="proj-similar">
       {projects.map((project) => (
@@ -76,7 +78,7 @@ function SimilarList({ projects }) {
             <span className="meta">
               <span>{project.groupName}</span>
               {project.academicYear && <span>{project.academicYear}</span>}
-              <span>Matches: {project.matchedWords.join(', ')}</span>
+              <span>{t('Matches:') + ' '}{project.matchedWords.join(', ')}</span>
             </span>
           </span>
           <StatusBadge status={project.status} />
@@ -87,6 +89,7 @@ function SimilarList({ projects }) {
 }
 
 function ReviewForm({ proposal, initialDecision, onClose, onReviewed }) {
+  const { t } = useLocale();
   const { user } = useAuth();
   const toast = useToast();
   const isSupervisorStage = proposal.status === 'Pending Supervisor';
@@ -138,7 +141,7 @@ function ReviewForm({ proposal, initialDecision, onClose, onReviewed }) {
 
   return (
     <form className="form" onSubmit={handleSubmit} noValidate>
-      {formError && <div className="alert alert-error">{formError}</div>}
+      {formError && <div className="alert alert-error">{t(formError)}</div>}
 
       <div className="proj-review-summary">
         <h3>{proposal.project.title}</h3>
@@ -149,19 +152,19 @@ function ReviewForm({ proposal, initialDecision, onClose, onReviewed }) {
         {proposal.project.description && <p className="proj-proposal-description">{proposal.project.description}</p>}
         {proposal.comments && (
           <p className="proj-feedback">
-            <strong>Students&apos; comments: </strong>
+            <strong>{t('Students\' comments:') + ' '}</strong>
             {proposal.comments}
           </p>
         )}
       </div>
 
       <section>
-        <p className="proj-section-label">Similar projects</p>
+        <p className="proj-section-label">{t('Similar projects')}</p>
         <SimilarProjects projectId={proposal.project.id} />
       </section>
 
       <fieldset className="form-field proj-fieldset">
-        <legend className="label mb-1">Decision</legend>
+        <legend className="label mb-1">{t('Decision')}</legend>
         <div className="proj-decision">
           <label className={`proj-decision-option is-approve${decision === 'approve' ? ' is-selected' : ''}`}>
             <input
@@ -171,8 +174,7 @@ function ReviewForm({ proposal, initialDecision, onClose, onReviewed }) {
               checked={decision === 'approve'}
               onChange={() => setDecision('approve')}
             />
-            <Icon name="check" size={18} /> Approve
-          </label>
+            <Icon name="check" size={18} />{' ' + t('Approve')}</label>
           <label className={`proj-decision-option is-reject${decision === 'reject' ? ' is-selected' : ''}`}>
             <input
               type="radio"
@@ -181,17 +183,16 @@ function ReviewForm({ proposal, initialDecision, onClose, onReviewed }) {
               checked={decision === 'reject'}
               onChange={() => setDecision('reject')}
             />
-            <Icon name="x" size={18} /> Reject
-          </label>
+            <Icon name="x" size={18} />{' ' + t('Reject')}</label>
         </div>
         <p className="field-hint">
-          {decision === 'approve' ? approveResult : 'The students can improve the project and submit a new proposal.'}
+          {decision === 'approve' ? approveResult : t('The students can improve the project and submit a new proposal.')}
         </p>
       </fieldset>
 
       <FormField
         id="review-feedback"
-        label="Feedback for the students"
+        label={t('Feedback for the students')}
         as="textarea"
         rows={5}
         required
@@ -200,8 +201,8 @@ function ReviewForm({ proposal, initialDecision, onClose, onReviewed }) {
         error={feedbackError}
         hint={
           decision === 'reject'
-            ? 'Explain what must change.'
-            : 'Tell the students what is good and what to watch out for.'
+            ? t('Explain what must change.')
+            : t('Tell the students what is good and what to watch out for.')
         }
         onChange={(event) => setFeedback(event.target.value)}
       />
@@ -209,11 +210,9 @@ function ReviewForm({ proposal, initialDecision, onClose, onReviewed }) {
       <EmailOptions role={user.role} value={email} onChange={setEmail} disabled={saving}
         idPrefix="proposal-review-email" staffHint="Sends an email to the people notified of this decision." />
       <div className="form-actions">
-        <button type="button" className="btn btn-secondary" onClick={onClose} disabled={saving}>
-          Cancel
-        </button>
+        <button type="button" className="btn btn-secondary" onClick={onClose} disabled={saving}>{t('Cancel')}</button>
         <button type="submit" className={decision === 'reject' ? 'btn btn-danger' : 'btn btn-primary'} disabled={saving}>
-          {saving ? 'Saving...' : decision === 'reject' ? 'Reject proposal' : 'Approve proposal'}
+          {saving ? t('Saving...') : decision === 'reject' ? t('Reject proposal') : t('Approve proposal')}
         </button>
       </div>
     </form>
@@ -221,8 +220,9 @@ function ReviewForm({ proposal, initialDecision, onClose, onReviewed }) {
 }
 
 export default function ReviewProposalModal({ proposal, initialDecision = 'approve', onClose, onReviewed }) {
+  const { t } = useLocale();
   return (
-    <Modal open={Boolean(proposal)} onClose={onClose} title="Review proposal" size="large" closeOnBackdrop={false}>
+    <Modal open={Boolean(proposal)} onClose={onClose} title={t('Review proposal')} size="large" closeOnBackdrop={false}>
       {proposal && (
         <ReviewForm proposal={proposal} initialDecision={initialDecision} onClose={onClose} onReviewed={onReviewed} />
       )}

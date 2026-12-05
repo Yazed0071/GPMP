@@ -1,3 +1,4 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 import { Link } from 'react-router-dom';
 import Avatar from '../common/Avatar.jsx';
 import Icon from '../common/Icon.jsx';
@@ -5,6 +6,7 @@ import StatusBadge from '../common/StatusBadge.jsx';
 import { shortDate } from './taskHelpers.js';
 
 export default function TaskCard({ task }) {
+  const { t } = useLocale();
   const classes = ['task-card'];
   if (task.isOverdue) classes.push('task-card-overdue');
   if (task.status === 'Completed') classes.push('task-card-done');
@@ -17,8 +19,7 @@ export default function TaskCard({ task }) {
         <div className="task-card-badges">
           {task.isMilestone && (
             <StatusBadge status="Milestone">
-              <Icon name="flag" size={12} /> Milestone
-            </StatusBadge>
+              <Icon name="flag" size={12} />{' ' + t('Milestone')}</StatusBadge>
           )}
           {task.isOverdue && <StatusBadge status="Overdue" />}
           {needsRevision && <StatusBadge status="Needs Revision" />}
@@ -34,21 +35,21 @@ export default function TaskCard({ task }) {
         {task.assignedTo ? (
           <span className="task-card-assignee">
             <Avatar name={task.assignedTo.name} size="small" />
-            <span className="sr-only">Assigned to {task.assignedTo.name}</span>
+            <span className="sr-only">{t('Assigned to') + ' '}{task.assignedTo.name}</span>
           </span>
         ) : (
-          <span className="task-card-unassigned">Team task</span>
+          <span className="task-card-unassigned">{t('Team task')}</span>
         )}
 
         <span className="task-card-info">
           {task.submissionCount > 0 && (
-            <span title={`${task.submissionCount} submission(s)`}>
+            <span title={t('{value1} submission(s)', { value1: task.submissionCount })}>
               <Icon name="paperclip" size={14} /> {task.submissionCount}
             </span>
           )}
           {task.dueDate && (
             <span className={task.isOverdue ? 'task-due task-due-overdue' : 'task-due'}>
-              <Icon name="clock" size={14} /> {task.isOverdue ? 'Due ' : ''}
+              <Icon name="clock" size={14} /> {task.isOverdue ? t('Due') : ''}
               {shortDate(task.dueDate)}
             </span>
           )}

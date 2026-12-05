@@ -1,3 +1,4 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 import { useState } from 'react';
 import Avatar from '../common/Avatar.jsx';
 import Icon from '../common/Icon.jsx';
@@ -10,6 +11,7 @@ import { fileIconName } from '../../utils/files.js';
 import { formatDate, formatDateTime, formatFileSize } from '../../utils/format.js';
 
 export default function SubmissionCard({ submission, isLatest, canGiveFeedback, currentUserId, onChanged }) {
+  const { t, locale } = useLocale();
   const toast = useToast();
   const myFeedback = submission.feedback.find((item) => item.givenBy?.id === currentUserId);
   const waitingForReview = submission.status === 'Submitted';
@@ -44,14 +46,12 @@ export default function SubmissionCard({ submission, isLatest, canGiveFeedback, 
         <Avatar name={studentName} size="small" />
         <div className="task-submission-author">
           <strong>{studentName}</strong>
-          <span className="tiny muted">Submitted {formatDateTime(submission.submissionDate)}</span>
+          <span className="tiny muted">{t('Submitted') + ' '}{formatDateTime(submission.submissionDate, locale)}</span>
         </div>
         <div className="task-submission-badges">
-          {isLatest && <span className="badge badge-teal">Latest</span>}
+          {isLatest && <span className="badge badge-teal">{t('Latest')}</span>}
           {submission.isLate && (
-            <span className="badge badge-red" title={`Due date was ${formatDate(submission.deadline)}`}>
-              Late
-            </span>
+            <span className="badge badge-red" title={t('Due date was {value1}', { value1: formatDate(submission.deadline) })}>{t('Late')}</span>
           )}
           <StatusBadge status={submission.status} dot />
         </div>
@@ -81,8 +81,8 @@ export default function SubmissionCard({ submission, isLatest, canGiveFeedback, 
                 className="btn btn-ghost btn-icon btn-small"
                 onClick={() => handleDownload(file)}
                 disabled={downloadingId === file.id}
-                aria-label={`Download ${file.fileName}`}
-                title="Download"
+                aria-label={t('Download {value1}', { value1: file.fileName })}
+                title={t('Download')}
               >
                 <Icon name="download" size={16} />
               </button>
@@ -116,11 +116,9 @@ export default function SubmissionCard({ submission, isLatest, canGiveFeedback, 
         <div className="task-feedback-editor">
           {reviewing ? (
             <>
-              <h3 className="task-feedback-title">Give feedback</h3>
+              <h3 className="task-feedback-title">{t('Give feedback')}</h3>
               {!isLatest && (
-                <p className="field-hint mb-1">
-                  This is an older submission, so your decision will not change the task&apos;s status.
-                </p>
+                <p className="field-hint mb-1">{t('This is an older submission, so your decision will not change the task\'s status.')}</p>
               )}
               <FeedbackForm
                 submissionId={submission.id}
@@ -130,8 +128,7 @@ export default function SubmissionCard({ submission, isLatest, canGiveFeedback, 
             </>
           ) : (
             <button type="button" className="btn btn-secondary btn-small" onClick={() => setReviewing(true)}>
-              <Icon name="chat" size={16} /> Give feedback
-            </button>
+              <Icon name="chat" size={16} />{' ' + t('Give feedback')}</button>
           )}
         </div>
       )}

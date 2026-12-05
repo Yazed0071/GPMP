@@ -1,3 +1,4 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 import { Link } from 'react-router-dom';
 import Card from '../common/Card.jsx';
 import StatusBadge from '../common/StatusBadge.jsx';
@@ -7,6 +8,7 @@ import { formatDate } from '../../utils/format.js';
 import { examinerNames } from '../../utils/examiners.js';
 
 export default function ProposalCard({ proposal, isAdmin = false, onReview, onEditFeedback }) {
+  const { t, locale } = useLocale();
   const { project, group } = proposal;
   const needsExaminers = isAdmin && proposal.status === 'Pending Examiner' && !proposal.hasExaminer;
 
@@ -17,41 +19,38 @@ export default function ProposalCard({ proposal, isAdmin = false, onReview, onEd
       subtitle={
         <span className="meta">
           <span>{group.name}</span>
-          <span>Submitted {formatDate(proposal.submittedAt)}</span>
-          {proposal.deadline && <span>Deadline {formatDate(proposal.deadline)}</span>}
+          <span>{t('Submitted') + ' '}{formatDate(proposal.submittedAt, locale)}</span>
+          {proposal.deadline && <span>{t('Deadline') + ' '}{formatDate(proposal.deadline, locale)}</span>}
         </span>
       }
       icon="proposal"
       iconColor="purple"
       actions={
         <>
-          {proposal.canReview && <span className="badge badge-amber">Waiting for you</span>}
+          {proposal.canReview && <span className="badge badge-amber">{t('Waiting for you')}</span>}
           <StatusBadge status={proposal.status} />
         </>
       }
     >
       <div className="proj-proposal-grid">
         <div>
-          <p className="proj-section-label">Project</p>
-          <p className="proj-proposal-description">{project.description || 'No description.'}</p>
+          <p className="proj-section-label">{t('Project')}</p>
+          <p className="proj-proposal-description">{project.description || t('No description.')}</p>
           <div className="meta">
-            <span>Supervisor: {proposal.supervisorName || 'not chosen yet'}</span>
-            <span>Examiners: {examinerNames(proposal) || 'not assigned yet'}</span>
+            <span>{t('Supervisor:') + ' '}{proposal.supervisorName || t('not chosen yet')}</span>
+            <span>{t('Examiners:') + ' '}{examinerNames(proposal) || t('not assigned yet')}</span>
           </div>
           {needsExaminers && (
             <div className="alert alert-warning mt-2">
               <Icon name="alert" size={18} />
-              <span>
-                Assign examiners so the proposal can move forward.{' '}
-                <Link to={`/groups/${group.id}`} className="bold">
-                  Assign examiners
-                </Link>
+              <span>{t('Assign examiners so the proposal can move forward.')}{' '}
+                <Link to={`/groups/${group.id}`} className="bold">{t('Assign examiners')}</Link>
               </span>
             </div>
           )}
         </div>
         <div>
-          <p className="proj-section-label">Review history</p>
+          <p className="proj-section-label">{t('Review history')}</p>
           <ProposalTimeline proposal={proposal} />
         </div>
       </div>
@@ -60,21 +59,17 @@ export default function ProposalCard({ proposal, isAdmin = false, onReview, onEd
         {proposal.canReview && (
           <>
             <button type="button" className="btn btn-primary" onClick={() => onReview(proposal, 'approve')}>
-              <Icon name="check" size={16} /> Approve
-            </button>
+              <Icon name="check" size={16} />{' ' + t('Approve')}</button>
             <button type="button" className="btn btn-danger" onClick={() => onReview(proposal, 'reject')}>
-              <Icon name="x" size={16} /> Reject
-            </button>
+              <Icon name="x" size={16} />{' ' + t('Reject')}</button>
           </>
         )}
         {proposal.canEditFeedback && (
           <button type="button" className="btn btn-secondary" onClick={() => onEditFeedback(proposal)}>
-            <Icon name="edit" size={16} /> Edit feedback
-          </button>
+            <Icon name="edit" size={16} />{' ' + t('Edit feedback')}</button>
         )}
         <span className="spacer" />
-        <Link to={`/groups/${group.id}`} className="btn btn-ghost">
-          Open group <Icon name="arrowRight" size={16} />
+        <Link to={`/groups/${group.id}`} className="btn btn-ghost">{t('Open group') + ' '}<Icon name="arrowRight" size={16} />
         </Link>
       </div>
     </Card>

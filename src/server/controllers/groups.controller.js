@@ -1,6 +1,6 @@
 import { query, withTransaction } from '../config/db.js';
 import { HttpError } from '../utils/HttpError.js';
-import { requireFields, toInt, toOptionalInt, checkMaxLength } from '../utils/validate.js';
+import { requireFields, toInt, toOptionalInt, checkMaxLength, oneOf } from '../utils/validate.js';
 import { getAccessibleGroupIds, assertGroupAccess, getGroupUserIds } from '../services/access.js';
 import { notify } from '../services/notify.js';
 import { getSubmissionDraftPaths } from '../services/drafts.js';
@@ -20,7 +20,7 @@ import { lockGroupRow, removeStoredFiles } from './files.controller.js';
 
 // One row per group with its supervisor, examiner and project (if any)
 const GROUP_SELECT = `
-  SELECT g.GroupID AS id, g.GroupName AS name, g.CreatedAt AS createdAt,
+  SELECT g.GroupID AS id, g.GroupName AS name, g.ProjectStage AS projectStage, g.CreatedAt AS createdAt,
          g.SupervisorID AS supervisorId, sp.UserID AS supervisorUserId, su.Name AS supervisorName,
          su.Email AS supervisorEmail, sp.SupervisorDepartment AS supervisorDepartment,
          g.ExaminerID AS examinerId, ex.UserID AS examinerUserId, eu.Name AS examinerName,
@@ -112,6 +112,7 @@ async function getGroupSummaries(groupIds) {
   return rows.map((row) => ({
     id: row.id,
     name: row.name,
+    projectStage: row.projectStage,
     createdAt: row.createdAt,
     supervisor: toPerson(
       row.supervisorId,
@@ -254,6 +255,8 @@ async function assertStudentsAreFree(studentIds, groupId = null) {
  * studentIds is null then, meaning "keep the current members". */
 async function readGroupForm(body, current = null) {
   const groupId = current ? current.id : null;
+  const { projectStage } = body;
+  if (projectStage !== undefined && projectStage !== null) oneOf(projectStage, ['GP1', 'GP2'], 'Project stage');
 
   let name = current ? current.name : null;
   if (!current || body.name !== undefined) {
@@ -292,7 +295,7 @@ async function readGroupForm(body, current = null) {
     await assertStudentsAreFree(studentIds, groupId);
   }
 
-  return { name, supervisorId, examinerId, examinerIds, studentIds };
+  return { name, projectStage, supervisorId, examinerId, examinerIds, studentIds };
 }
 
 /* Makes the group's members exactly `studentIds` (inside a transaction).
@@ -477,7 +480,7 @@ export async function getGroup(req, res) {
   });
 }
 
-/* POST /api/groups  { name, supervisorId?, examinerId?, studentIds: [] }   (Administrator)
+/* POST /api/groups  { name, projectStage?, supervisorId?, examinerId?, studentIds: [] }   (Administrator)
  * creates a group, puts the chosen students in it and creates its calendar. */
 export async function createGroup(req, res) {
   const form = await readGroupForm(req.body);
@@ -487,8 +490,8 @@ export async function createGroup(req, res) {
     if (form.supervisorId) await assertSupervisorHasRoom(form.supervisorId, null, conn);
     await assertExaminersExist(conn, form.examinerIds);
     const [result] = await conn.query(
-      'INSERT INTO project_group (GroupName, SupervisorID, ExaminerID, CreatedByAdminID) VALUES (?, ?, ?, ?)',
-      [form.name, form.supervisorId, form.examinerId, req.user.adminId]
+      'INSERT INTO project_group (GroupName, ProjectStage, SupervisorID, ExaminerID, CreatedByAdminID) VALUES (?, ?, ?, ?, ?)',
+      [form.name, form.projectStage ?? null, form.supervisorId, form.examinerId, req.user.adminId]
     );
     const newGroupId = result.insertId;
 
@@ -505,7 +508,7 @@ export async function createGroup(req, res) {
   res.status(201).json(group);
 }
 
-/* PUT /api/groups/:id  { name?, supervisorId?, examinerId?, studentIds? }   (Administrator)
+/* PUT /api/groups/:id  { name?, projectStage?, supervisorId?, examinerId?, studentIds? }   (Administrator)
  * alternative flow: edits the group. Fields that are not sent stay the same;
  * studentIds replaces the whole member list; supervisorId / examinerId null removes them. */
 export async function updateGroup(req, res) {
@@ -518,7 +521,9 @@ export async function updateGroup(req, res) {
 
   await withTransaction(async (conn) => {
     await lockAllocation(conn);
-    const [[locked]] = await conn.query('SELECT SupervisorID,ExaminerID FROM project_group WHERE GroupID=? FOR UPDATE', [current.id]);
+    const [[locked]] = await conn.query(
+      'SELECT SupervisorID, ExaminerID, ProjectStage FROM project_group WHERE GroupID = ? FOR UPDATE', [current.id]
+    );
     if (!locked) throw new HttpError(404, 'Group not found');
     // Preserve an assignment approved while an unrelated edit was being prepared.
     if (req.body.supervisorId === undefined) form.supervisorId = locked.SupervisorID;
@@ -529,9 +534,10 @@ export async function updateGroup(req, res) {
     }
     if (form.supervisorId && form.supervisorId !== locked.SupervisorID) await assertSupervisorHasRoom(form.supervisorId, current.id, conn);
     await assertExaminersExist(conn, form.examinerIds);
+    const projectStage = form.projectStage === undefined ? locked.ProjectStage : form.projectStage;
     await conn.query(
-      'UPDATE project_group SET GroupName = ?, SupervisorID = ?, ExaminerID = ? WHERE GroupID = ?',
-      [form.name, form.supervisorId, form.examinerId, current.id]
+      'UPDATE project_group SET GroupName = ?, ProjectStage = ?, SupervisorID = ?, ExaminerID = ? WHERE GroupID = ?',
+      [form.name, projectStage, form.supervisorId, form.examinerId, current.id]
     );
     if (req.body.examinerIds !== undefined || req.body.examinerId !== undefined) {
       await saveExaminers(conn, current.id, form.examinerIds);

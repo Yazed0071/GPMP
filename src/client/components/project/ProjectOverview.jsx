@@ -1,3 +1,4 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import Card from '../common/Card.jsx';
@@ -20,24 +21,25 @@ import { FINISHED_STATUSES, createProject, updateProject } from '../../api/proje
 
 // Shown instead of the banner while the group has no project yet
 function NoProjectCard({ canCreate, hasSupervisor, onCreate }) {
+  const { t } = useLocale();
   if (!canCreate) {
     return (
       <Card>
         <EmptyState
           icon="project"
-          title="No project yet"
-          message="The students of this group have not created their graduation project yet."
+          title={t('No project yet')}
+          message={t('The students of this group have not created their graduation project yet.')}
         />
       </Card>
     );
   }
   return (
     <Card
-      title="Create your graduation project"
+      title={t('Create your graduation project')}
       subtitle={
         hasSupervisor
-          ? 'Create the project, then submit your proposal to your supervisor.'
-          : 'Create the project now. You can submit your proposal after the administrator assigns a supervisor.'
+          ? t('Create the project, then submit your proposal to your supervisor.')
+          : t('Create the project now. You can submit your proposal after the administrator assigns a supervisor.')
       }
       icon="project"
       iconColor="teal"
@@ -48,6 +50,7 @@ function NoProjectCard({ canCreate, hasSupervisor, onCreate }) {
 }
 
 export default function ProjectOverview({ group, onChanged }) {
+  const { t } = useLocale();
   const { user } = useAuth();
   const toast = useToast();
   const [editing, setEditing] = useState(false);
@@ -79,16 +82,13 @@ export default function ProjectOverview({ group, onChanged }) {
     <>
       {permissions.canEditProject && (
         <button type="button" className="btn btn-primary" onClick={() => setEditing(true)}>
-          <Icon name="edit" size={16} /> Edit project
-        </button>
+          <Icon name="edit" size={16} />{' ' + t('Edit project')}</button>
       )}
       <Link to={`/tasks?groupId=${group.id}`} className="btn proj-hero-button">
-        <Icon name="tasks" size={16} /> Tasks &amp; progress
-      </Link>
+        <Icon name="tasks" size={16} />{' ' + t('Tasks & progress')}</Link>
       {isFinished && (
         <Link to={`/showcase?search=${encodeURIComponent(project.title)}`} className="btn proj-hero-button">
-          <Icon name="trophy" size={16} /> View in showcase
-        </Link>
+          <Icon name="trophy" size={16} />{' ' + t('View in showcase')}</Link>
       )}
     </>
   );
@@ -141,7 +141,7 @@ export default function ProjectOverview({ group, onChanged }) {
       </div>
 
       {project && (
-        <Modal open={editing} onClose={() => setEditing(false)} title="Edit project" closeOnBackdrop={false}>
+        <Modal open={editing} onClose={() => setEditing(false)} title={t('Edit project')} closeOnBackdrop={false}>
           <ProjectForm
             initialValues={project}
             submitLabel="Save changes"

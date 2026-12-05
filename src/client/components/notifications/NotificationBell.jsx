@@ -1,3 +1,4 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import Icon from '../common/Icon.jsx';
@@ -18,6 +19,7 @@ import '../../styles/notifications.css';
 const DROPDOWN_SIZE = 8;
 
 export default function NotificationBell() {
+  const { t } = useLocale();
   const navigate = useNavigate();
   const location = useLocation();
   const toast = useToast();
@@ -132,18 +134,17 @@ export default function NotificationBell() {
 
   let body;
   if (loadingList && !items) {
-    body = <Loading text="Loading notifications..." />;
+    body = <Loading text={t('Loading notifications...')} />;
   } else if (listError && !items) {
     body = (
       <div className="notif-dropdown-error">
-        <p>Could not load notifications.</p>
+        <p>{t('Could not load notifications.')}</p>
         <button type="button" className="btn btn-secondary btn-small" onClick={loadList}>
-          <Icon name="refresh" size={14} /> Try again
-        </button>
+          <Icon name="refresh" size={14} />{' ' + t('Try again')}</button>
       </div>
     );
   } else if (!items || items.length === 0) {
-    body = <EmptyState compact icon="bell" title="You're all caught up" message="New notifications will appear here." />;
+    body = <EmptyState compact icon="bell" title={t('You\'re all caught up')} message={t('New notifications will appear here.')} />;
   } else {
     body = (
       <ul className="notif-list">
@@ -163,8 +164,8 @@ export default function NotificationBell() {
         onClick={toggle}
         aria-haspopup="true"
         aria-expanded={open}
-        aria-label={count > 0 ? `Notifications, ${count} unread` : 'Notifications'}
-        title="Notifications"
+        aria-label={count > 0 ? t('Notifications, {value1} unread', { value1: count }) : t('Notifications')}
+        title={t('Notifications')}
       >
         <Icon name="bell" />
         {count > 0 && (
@@ -175,19 +176,16 @@ export default function NotificationBell() {
       </button>
 
       {open && (
-        <div className="notif-dropdown" role="dialog" aria-label="Notifications">
+        <div className="notif-dropdown" role="dialog" aria-label={t('Notifications')}>
           <div className="notif-dropdown-header">
-            <strong>Notifications</strong>
-            {count > 0 && <span className="badge badge-teal">{count} new</span>}
+            <strong>{t('Notifications')}</strong>
+            {count > 0 && <span className="badge badge-teal">{count}{' ' + t('new')}</span>}
             <span className="spacer" />
-            <button type="button" className="link-button small" onClick={handleMarkAll} disabled={count === 0}>
-              Mark all as read
-            </button>
+            <button type="button" className="link-button small" onClick={handleMarkAll} disabled={count === 0}>{t('Mark all as read')}</button>
           </div>
           <div className="notif-dropdown-body">{body}</div>
           <div className="notif-dropdown-footer">
-            <Link to="/notifications" onClick={() => setOpen(false)}>
-              View all notifications <Icon name="arrowRight" size={14} />
+            <Link to="/notifications" onClick={() => setOpen(false)}>{t('View all notifications') + ' '}<Icon name="arrowRight" size={14} />
             </Link>
           </div>
         </div>

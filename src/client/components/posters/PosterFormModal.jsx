@@ -1,3 +1,4 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 import { useEffect, useState } from 'react';
 import Modal from '../common/Modal.jsx';
 import FormField from '../common/FormField.jsx';
@@ -31,6 +32,7 @@ function readImageSize(file) {
 }
 
 export default function PosterFormModal({ open, onClose, mine, onSaved }) {
+  const { t } = useLocale();
   const toast = useToast();
   const existing = mine?.poster || null;
 
@@ -129,18 +131,18 @@ export default function PosterFormModal({ open, onClose, mine, onSaved }) {
     <Modal
       open={open}
       onClose={onClose}
-      title={existing ? 'Update your team’s poster' : 'Post your team’s poster'}
+      title={existing ? t('Update your team’s poster') : t('Post your team’s poster')}
       size="large"
       closeOnBackdrop={false}
     >
       <form className="form poster-form" onSubmit={handleSubmit} noValidate>
-        {formError && <div className="alert alert-error">{formError}</div>}
+        {formError && <div className="alert alert-error">{t(formError)}</div>}
 
         <div className="poster-form-grid">
           <div className="stack">
             <FormField
               id="poster-title"
-              label="Title"
+              label={t('Title')}
               required
               value={title}
               maxLength={200}
@@ -153,12 +155,10 @@ export default function PosterFormModal({ open, onClose, mine, onSaved }) {
 
             <div className="form-field">
               <div className="poster-form-label-row">
-                <label htmlFor="poster-summary" className="label">
-                  Short description
-                </label>
+                <label htmlFor="poster-summary" className="label">{t('Short description')}</label>
                 <button type="button" className="btn btn-ghost btn-small ai-button" onClick={handleDraft} disabled={drafting}>
                   <Icon name="sparkles" size={15} />
-                  {drafting ? 'Writing…' : summary ? 'Rewrite with AI' : 'Write with AI'}
+                  {drafting ? t('Writing…') : summary ? t('Rewrite with AI') : t('Write with AI')}
                 </button>
               </div>
               <textarea
@@ -166,7 +166,7 @@ export default function PosterFormModal({ open, onClose, mine, onSaved }) {
                 rows={5}
                 value={summary}
                 maxLength={SUMMARY_MAX}
-                placeholder="What problem does your project solve, and how? Visitors read this under your poster."
+                placeholder={t('What problem does your project solve, and how? Visitors read this under your poster.')}
                 aria-describedby="poster-summary-hint"
                 onChange={(e) => {
                   setSummary(e.target.value);
@@ -174,21 +174,19 @@ export default function PosterFormModal({ open, onClose, mine, onSaved }) {
                 }}
               />
               <p id="poster-summary-hint" className={`field-hint${summary.length > SUMMARY_GOOD ? ' text-warning' : ''}`}>
-                {summary.length}/{SUMMARY_GOOD} characters recommended
-              </p>
-              {errors.summary && <p className="field-error">{errors.summary}</p>}
+                {summary.length}/{SUMMARY_GOOD}{' ' + t('characters recommended')}</p>
+              {errors.summary && <p className="field-error">{t(errors.summary)}</p>}
               <AiNote source={aiSource} />
             </div>
 
             <p className="alert alert-info poster-form-public">
               <Icon name="eye" size={16} />
-              <span>Your poster, title, description and team names are shown to <strong>everyone</strong>, also people who are not signed in.</span>
+              <span>{t('Your poster, title, description and team names are shown to') + ' '}<strong>{t('everyone')}</strong>{t(', also people who are not signed in.')}</span>
             </p>
           </div>
 
           <div className="form-field">
-            <span className="label" id="poster-image-label">
-              Poster image {!existing && <span className="required" aria-hidden="true">*</span>}
+            <span className="label" id="poster-image-label">{t('Poster image') + ' '}{!existing && <span className="required" aria-hidden="true">*</span>}
             </span>
             <label
               className={`poster-drop${dragging ? ' dragging' : ''}${preview ? ' has-preview' : ''}`}
@@ -214,34 +212,32 @@ export default function PosterFormModal({ open, onClose, mine, onSaved }) {
                 }}
               />
               {preview ? (
-                <img src={preview} alt="Poster preview" />
+                <img src={preview} alt={t('Poster preview')} />
               ) : (
                 <span className="poster-drop-empty">
                   <Icon name="image" size={30} />
-                  <strong>Drop your poster here</strong>
-                  <span>or click to choose a file</span>
+                  <strong>{t('Drop your poster here')}</strong>
+                  <span>{t('or click to choose a file')}</span>
                 </span>
               )}
               {preview && (
                 <span className="poster-drop-change">
-                  <Icon name="upload" size={15} /> {image ? 'Choose another' : 'Replace image'}
+                  <Icon name="upload" size={15} /> {image ? t('Choose another') : t('Replace image')}
                 </span>
               )}
             </label>
             <p className="field-hint">
-              {image ? `${image.name} · ${formatFileSize(image.size)}` : `PNG, JPG or WebP · up to ${MAX_MB} MB · portrait A-size works best`}
+              {image ? t('{value1} · {value2}', { value1: image.name, value2: formatFileSize(image.size) }) : t('PNG, JPG or WebP · up to {value1} MB · portrait A-size works best', { value1: MAX_MB })}
             </p>
-            {errors.image && <p className="field-error">{errors.image}</p>}
+            {errors.image && <p className="field-error">{t(errors.image)}</p>}
           </div>
         </div>
 
         <div className="form-actions">
-          <button type="button" className="btn btn-secondary" onClick={onClose} disabled={saving}>
-            Cancel
-          </button>
+          <button type="button" className="btn btn-secondary" onClick={onClose} disabled={saving}>{t('Cancel')}</button>
           <button type="submit" className="btn btn-primary" disabled={saving}>
             <Icon name="upload" size={16} />
-            {saving ? 'Saving…' : existing ? 'Save changes' : 'Post poster'}
+            {saving ? t('Saving…') : existing ? t('Save changes') : t('Post poster')}
           </button>
         </div>
       </form>

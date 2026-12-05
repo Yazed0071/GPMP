@@ -56,13 +56,18 @@ try {
   };
   const supervisor = await user('supervisor', 'Supervisor');
   const examiner = await user('examiner', 'Examiner');
+  const secondExaminer = await user('second-examiner', 'Examiner');
+  const replacementExaminer = await user('replacement-examiner', 'Examiner');
   const admin = await user('admin', 'Administrator');
   const supervisorId = await insert('INSERT INTO supervisor (UserID) VALUES (?)', [supervisor]);
   const examinerId = await insert('INSERT INTO examiner (UserID) VALUES (?)', [examiner]);
+  const secondExaminerId = await insert('INSERT INTO examiner (UserID) VALUES (?)', [secondExaminer]);
+  const replacementExaminerId = await insert('INSERT INTO examiner (UserID) VALUES (?)', [replacementExaminer]);
   await insert('INSERT INTO admin (UserID) VALUES (?)', [admin]);
   const groupId = await insert('INSERT INTO project_group (GroupName, SupervisorID, ExaminerID) VALUES (?, ?, ?)', [
     'Attachment Test Group', supervisorId, examinerId,
   ]);
+  await sql('INSERT INTO group_examiner (GroupID, ExaminerID) VALUES (?, ?)', [groupId, secondExaminerId]);
   const otherGroup = await insert('INSERT INTO project_group (GroupName) VALUES (?)', ['Other Group']);
   const sender = await student('sender', groupId);
   const peer = await student('peer', groupId);
@@ -80,12 +85,12 @@ try {
 
   ({ pool } = await import('../src/server/config/db.js'));
   const { default: app } = await import('../src/server/app.js');
-  const { initSocket, refreshUserRooms } = await import('../src/server/socket.js');
+  const { initSocket, refreshUserRooms, emitToUser } = await import('../src/server/socket.js');
   const { signToken } = await import('../src/server/middleware/auth.js');
   const { loadUserContext } = await import('../src/server/services/access.js');
   const token = async (id) => signToken(await loadUserContext(id));
-  const [senderToken, peerToken, outsiderToken, supervisorToken, examinerToken, adminToken] = await Promise.all(
-    [sender, peer, outsider, supervisor, examiner, admin].map(token)
+  const [senderToken, peerToken, outsiderToken, supervisorToken, examinerToken, adminToken, secondToken, replacementToken] = await Promise.all(
+    [sender, peer, outsider, supervisor, examiner, admin, secondExaminer, replacementExaminer].map(token)
   );
   server = app.listen(0, '127.0.0.1');
   sockets = initSocket(server);
@@ -177,12 +182,13 @@ try {
   await fs.writeFile(path.join(uploads, 'retired-staff-test.txt'), 'test');
   const link = `/chat?channel=Staff&groupId=${groupId}`;
   const bareLink = `/chat?groupId=${groupId}`;
-  const [{ count: supervisorUnread }] = await sql(`SELECT COUNT(*) AS count FROM notification WHERE UserID=? AND IsRead=0`, [supervisor]);
-  const retiredNotice = await insert(`INSERT INTO notification (UserID, Type, Title, Message, Link)
-    VALUES (?, 'Message', 'Legacy chat notice', 'Archived preview', ?)`, [supervisor, link]);
+  const seedStaffNotice = (userId) => insert(`INSERT INTO notification (UserID, Type, Title, Message, Link)
+    VALUES (?, 'Message', 'Legacy chat notice', 'Archived preview', ?)`, [userId, link]);
+  const legacyNotice = await seedStaffNotice(supervisor);
+  const staleNotices = await Promise.all([sender, admin, replacementExaminer].map(seedStaffNotice));
   await insert(`INSERT INTO notification (UserID, Type, Title, Message, Link)
-    VALUES (?, 'Message', 'New message in Team — Supervisor & Examiner', 'Archived preview', ?)`, [supervisor, bareLink]);
-  for (const roleToken of [senderToken, supervisorToken, examinerToken, adminToken, outsiderToken]) {
+    VALUES (?, 'Message', 'New message in Team \u2014 Supervisor & Examiner', 'Ambiguous preview', ?)`, [supervisor, bareLink]);
+  for (const roleToken of [senderToken, adminToken, outsiderToken, replacementToken]) {
     await request('GET', staffChat, roleToken, 403);
     await request('POST', staffChat, roleToken, 403, form('', doc));
     await request('POST', '/chat/messages', roleToken, 403, { groupId, channel: 'Staff', text: 'Invalid' });
@@ -192,14 +198,86 @@ try {
     await request('PATCH', '/chat/read', roleToken, 403, { groupId, channel: 'Staff' });
     await request('POST', '/ai/chat-summary', roleToken, 403, { groupId, channel: 'Staff' });
   }
-  const visibleNotices = await (await request('GET', '/notifications', supervisorToken, 200)).json();
-  assert.ok(!visibleNotices.some(({ message }) => message === 'Archived preview'));
-  assert.equal((await (await request('GET', '/notifications/unread-count', supervisorToken, 200)).json()).count, supervisorUnread);
-  await request('PATCH', `/notifications/${retiredNotice}/read`, supervisorToken, 404);
-  await request('DELETE', `/notifications/${retiredNotice}`, supervisorToken, 404);
-  assert.equal((await sql('SELECT MessageText FROM chat_message WHERE ChatID=?', [staffId]))[0].MessageText, 'Archived staff content');
-  assert.equal(await fs.readFile(path.join(uploads, 'retired-staff-test.txt'), 'utf8'), 'test');
-  console.log('PASS retired Staff routes and notification previews are inaccessible while data is retained');
+  const staffNotices = async (roleToken) => (await (await request('GET', '/notifications', roleToken, 200)).json())
+    .filter((notice) => notice.link?.includes('channel=Staff'));
+  for (const [index, roleToken] of [senderToken, adminToken, replacementToken].entries()) {
+    assert.deepEqual(await staffNotices(roleToken), []);
+    await request('PATCH', `/notifications/${staleNotices[index]}/read`, roleToken, 404);
+    await request('DELETE', `/notifications/${staleNotices[index]}`, roleToken, 404);
+  }
+  assert.deepEqual((await staffNotices(supervisorToken)).map(({ id }) => id), [legacyNotice]);
+  await request('PATCH', `/notifications/${legacyNotice}/read`, supervisorToken, 200);
+  assert.deepEqual(await (await request('GET', '/notifications/unread-count', supervisorToken, 200)).json(), { count: 1 });
+  for (const roleToken of [supervisorToken, examinerToken, secondToken]) {
+    assert.equal((await (await request('GET', staffChat, roleToken, 200)).json())[0].text, 'Archived staff content');
+    assert.equal(await (await request('GET', download({ id: staffAttachmentId }), roleToken, 200)).text(), 'test');
+    const channels = await (await request('GET', '/chat/channels', roleToken, 200)).json();
+    const staff = channels.find(({ channel }) => channel === 'Staff');
+    assert.equal(staff.label, 'Attachment Test Group - Supervisor & Examiners');
+    assert.deepEqual(staff.members.map(({ id }) => id), [supervisor, examiner, secondExaminer]);
+  }
+  const staffSummary = await (await request('POST', '/ai/chat-summary', secondToken, 200, { groupId, channel: 'Staff' })).json();
+  assert.match(staffSummary.keyPoints[0], /Archived staff content/);
+  const [supervisorClient, examinerClient, secondClient, replacementClient, adminClient, outsiderClient] = await Promise.all(
+    [supervisorToken, examinerToken, secondToken, replacementToken, adminToken, outsiderToken].map(openSocket)
+  );
+  const staffRoom = `staff:${groupId}`;
+  const serverSocket = (client) => sockets.of('/').sockets.get(client.id);
+  for (const client of [supervisorClient, examinerClient, secondClient]) assert.ok(serverSocket(client).rooms.has(staffRoom));
+  for (const client of [replacementClient, peerSocket, adminClient, outsiderClient]) assert.ok(!serverSocket(client).rooms.has(staffRoom));
+  assert.ok(serverSocket(supervisorClient).rooms.has(`group:${groupId}`));
+  assert.ok(!serverSocket(examinerClient).rooms.has(`group:${groupId}`));
+
+  const live = [examinerClient, secondClient].map((client) => once(client, 'chat:message', { signal: AbortSignal.timeout(5000) }));
+  const postedStaff = await (await request('POST', staffChat, supervisorToken, 201, form('Staff update', doc))).json();
+  for (const event of live) assert.deepEqual((await event)[0], postedStaff);
+  mailedTo();
+  for (const roleToken of [examinerToken, secondToken]) {
+    assert.equal((await staffNotices(roleToken))[0].message, 'supervisor: Staff update');
+    assert.deepEqual(await (await request('GET', '/chat/unread-count', roleToken, 200)).json(), { count: 1 });
+  }
+  await request('PATCH', '/chat/read', examinerToken, 200, { groupId, channel: 'Staff' });
+  assert.deepEqual(await (await request('GET', '/chat/unread-count', examinerToken, 200)).json(), { count: 0 });
+  await request('PATCH', messageRoute(postedStaff), secondToken, 403, { text: 'Not my message' });
+  await request('DELETE', messageRoute(postedStaff), secondToken, 403);
+  const examinerMessage = await (await request('POST', '/chat/messages', secondToken, 201, { groupId, channel: 'Staff', text: 'Examiner update' })).json();
+  const removedExaminerNotice = await seedStaffNotice(secondExaminer);
+
+  const membershipChanges = [secondClient, replacementClient].map((client) =>
+    once(client, 'chat:channels-changed', { signal: AbortSignal.timeout(5000) }));
+  await request('PUT', `/groups/${groupId}`, adminToken, 200, { examinerIds: [examinerId, replacementExaminerId] });
+  await Promise.all(membershipChanges);
+  assert.ok(!serverSocket(secondClient).rooms.has(staffRoom));
+  assert.ok(serverSocket(replacementClient).rooms.has(staffRoom));
+  assert.ok((await (await request('GET', staffChat, replacementToken, 200)).json()).some(({ id }) => id === staffId));
+  await request('GET', staffChat, secondToken, 403);
+  await request('GET', download(postedStaff.attachments[0]), secondToken, 403);
+  await request('PATCH', messageRoute(examinerMessage), secondToken, 403, { text: 'Left the group' });
+  await request('DELETE', messageRoute(examinerMessage), secondToken, 403);
+  assert.deepEqual(await staffNotices(secondToken), []);
+  await request('PATCH', `/notifications/${removedExaminerNotice}/read`, secondToken, 404);
+  assert.deepEqual(await (await request('GET', '/chat/unread-count', secondToken, 200)).json(), { count: 0 });
+
+  await serverSocket(secondClient).join(staffRoom); // Simulate a delayed room refresh.
+  const strayEvents = [];
+  secondClient.onAny((event, data) => strayEvents.push({ event, data }));
+  const updatedEvent = once(replacementClient, 'chat:updated', { signal: AbortSignal.timeout(5000) });
+  const staffEmail = await (await request('PATCH', messageRoute(postedStaff), supervisorToken, 200, {
+    text: 'Staff email update', sendEmailAnnouncement: true, recipientIds: [admin, sender, secondExaminer],
+  })).json();
+  assert.equal((await updatedEvent)[0].text, staffEmail.text);
+  assert.deepEqual(staffEmail.emailAnnouncement, { sent: 3, failed: 0, skipped: 0 });
+  mailedTo('supervisor', 'examiner', 'replacement-examiner');
+  const deletion = once(replacementClient, 'chat:deleted', { signal: AbortSignal.timeout(5000) });
+  await request('DELETE', messageRoute(postedStaff), supervisorToken, 200);
+  assert.equal((await deletion)[0].id, postedStaff.id);
+  const fence = once(secondClient, 'test:fence', { signal: AbortSignal.timeout(5000) });
+  emitToUser(secondExaminer, 'test:fence');
+  await fence;
+  assert.ok(!strayEvents.some(({ data }) => data?.channel === 'Staff' || data?.link?.includes('channel=Staff')));
+  await refreshUserRooms(secondExaminer);
+  await request('PUT', `/groups/${groupId}`, adminToken, 200, { examinerIds: [examinerId] });
+  console.log('PASS Staff history, current assignments, live events, private notifications and fake SMTP');
 
   await request('PATCH', messageRoute(posted), peerToken, 403, { text: 'Changed' });
   await request('PATCH', messageRoute(posted), outsiderToken, 403, { text: 'Changed' });
@@ -244,22 +322,11 @@ try {
   assert.deepEqual(supervisorEmail.emailAnnouncement, { sent: 3, failed: 0, skipped: 0 });
   mailedTo('sender', 'peer', 'supervisor');
 
-  const staffAndOutsider = await Promise.all([supervisorToken, examinerToken, adminToken, outsiderToken].map(openSocket));
   assert.ok(sockets.of('/').sockets.get(peerSocket.id).rooms.has(`students:${groupId}`));
-  for (const socket of staffAndOutsider) {
+  for (const socket of [supervisorClient, examinerClient, adminClient, outsiderClient]) {
     const { rooms } = sockets.of('/').sockets.get(socket.id);
     assert.equal(rooms.has(`students:${groupId}`), false);
-    assert.ok(![...rooms].some((room) => room.startsWith('staff:')));
   }
-  const [supervisorSocket, examinerSocket] = staffAndOutsider.map((socket) => sockets.of('/').sockets.get(socket.id));
-  assert.ok(supervisorSocket.rooms.has(`group:${groupId}`));
-  assert.ok(!examinerSocket.rooms.has(`group:${groupId}`));
-  await examinerSocket.join(`staff:${groupId}`);
-  await refreshUserRooms(examiner);
-  assert.ok(!examinerSocket.rooms.has(`staff:${groupId}`));
-  assert.deepEqual(await (await request('GET', '/chat/channels', examinerToken, 200)).json(), []);
-  assert.deepEqual(await (await request('GET', '/chat/unread-count', examinerToken, 200)).json(), { count: 0 });
-  assert.ok((await (await request('GET', '/chat/channels', supervisorToken, 200)).json()).every((entry) => entry.channel === 'Group'));
   for (const forbidden of [supervisorToken, examinerToken, adminToken, outsiderToken]) {
     const rooms = await (await request('GET', '/chat/channels', forbidden, 200)).json();
     assert.ok(!rooms.some(({ groupId: id, channel }) => id === groupId && channel === 'Students'));

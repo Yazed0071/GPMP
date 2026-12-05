@@ -1,5 +1,6 @@
 // Modal: a pop-up dialog shown on top of the page (for forms and confirmations).
 // It closes with the Escape key, the X button, or a click on the dark background.
+import { useLocale } from '../../context/LocaleContext.jsx';
 import { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import Icon from './Icon.jsx';
@@ -19,6 +20,7 @@ export default function Modal({
   size = 'medium',
   closeOnBackdrop = true,
 }) {
+  const { t } = useLocale();
   const dialogRef = useRef(null);
   const onCloseRef = useRef(onClose);
   const titleId = useId();
@@ -102,7 +104,7 @@ export default function Modal({
       >
         <div className="modal-header">
           {title && <h2 id={titleId}>{title}</h2>}
-          <button type="button" className="btn btn-ghost btn-icon" onClick={onClose} aria-label="Close">
+          <button type="button" className="btn btn-ghost btn-icon" onClick={onClose} aria-label={t('Close')}>
             <Icon name="x" size={20} />
           </button>
         </div>

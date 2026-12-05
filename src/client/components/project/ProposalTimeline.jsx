@@ -1,3 +1,4 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 import StatusBadge from '../common/StatusBadge.jsx';
 import Icon from '../common/Icon.jsx';
 import { formatDate, formatDateTime } from '../../utils/format.js';
@@ -55,6 +56,7 @@ function stepPerson(reviewerName, reviewerRole, currentName) {
 
 // One review step (supervisor or examiner)
 function ReviewStep({ title, person, state, reviewedAt, feedback }) {
+  const { t, locale } = useLocale();
   const look = STATES[state];
   return (
     <li className={`proj-step proj-step-${state}`}>
@@ -64,11 +66,11 @@ function ReviewStep({ title, person, state, reviewedAt, feedback }) {
       <div className="proj-step-body">
         <div className="proj-step-head">
           <strong>{title}</strong>
-          <StatusBadge status={look.badge}>{look.label}</StatusBadge>
+          <StatusBadge status={look.badge}>{t(look.label)}</StatusBadge>
         </div>
         <div className="meta">
-          <span>{person || 'Not assigned yet'}</span>
-          {reviewedAt && <span>{formatDateTime(reviewedAt)}</span>}
+          <span>{person || t('Not assigned yet')}</span>
+          {reviewedAt && <span>{formatDateTime(reviewedAt, locale)}</span>}
         </div>
         {feedback && <p className="proj-feedback">{feedback}</p>}
       </div>
@@ -77,6 +79,7 @@ function ReviewStep({ title, person, state, reviewedAt, feedback }) {
 }
 
 export default function ProposalTimeline({ proposal }) {
+  const { t, locale } = useLocale();
   const examinerReviews = getExaminerReviews(proposal);
   const { examinerApprovalCount, examinerRequiredCount } = proposal;
   const isDecided = proposal.status === 'Approved' || proposal.status === 'Rejected';
@@ -90,17 +93,17 @@ export default function ProposalTimeline({ proposal }) {
           </span>
           <div className="proj-step-body">
             <div className="proj-step-head">
-              <strong>Submitted</strong>
+              <strong>{t('Submitted')}</strong>
             </div>
             <div className="meta">
-              <span>{formatDateTime(proposal.submittedAt)}</span>
-              {proposal.deadline && <span>Deadline {formatDate(proposal.deadline)}</span>}
+              <span>{formatDateTime(proposal.submittedAt, locale)}</span>
+              {proposal.deadline && <span>{t('Deadline') + ' '}{formatDate(proposal.deadline, locale)}</span>}
             </div>
             {proposal.comments && <p className="proj-step-text">{proposal.comments}</p>}
           </div>
         </li>
         <ReviewStep
-          title="Supervisor review"
+          title={t('Supervisor review')}
           person={stepPerson(proposal.supervisorReviewerName, proposal.supervisorReviewerRole, proposal.supervisorName)}
           state={getSupervisorState(proposal)}
           reviewedAt={proposal.supervisorReviewedAt}
@@ -109,24 +112,22 @@ export default function ProposalTimeline({ proposal }) {
         {examinerReviews.length ? examinerReviews.map((examiner) => (
           <ReviewStep
             key={examiner.id ?? examiner.userId}
-            title="Examiner review"
+            title={t('Examiner review')}
             person={examiner.reviewerName || examiner.name}
             state={getExaminerState(proposal.status, examiner.decision)}
             reviewedAt={examiner.reviewedAt}
             feedback={examiner.feedback}
           />
         )) : (
-          <ReviewStep title="Examiner review" state={getExaminerState(proposal.status)} />
+          <ReviewStep title={t('Examiner review')} state={getExaminerState(proposal.status)} />
         )}
       </ol>
       {examinerRequiredCount > 0 && proposal.status === 'Pending Examiner' && (
         <p className="proj-decided-by">
-          {examinerApprovalCount} of {examinerRequiredCount} examiner approvals
-        </p>
+          {examinerApprovalCount}{' ' + t('of') + ' '}{examinerRequiredCount}{' ' + t('examiner approvals')}</p>
       )}
       {isDecided && proposal.decidedByName && (
-        <p className="proj-decided-by">
-          Final decision by <strong>{proposal.decidedByName}</strong>
+        <p className="proj-decided-by">{t('Final decision by') + ' '}<strong>{proposal.decidedByName}</strong>
         </p>
       )}
     </>

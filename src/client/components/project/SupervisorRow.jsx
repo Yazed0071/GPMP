@@ -1,3 +1,4 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 import { useState } from 'react';
 import Avatar from '../common/Avatar.jsx';
 import StatusBadge from '../common/StatusBadge.jsx';
@@ -5,6 +6,7 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { updateSupervisor } from '../../api/supervisors.js';
 
 export default function SupervisorRow({ supervisor, onSaved }) {
+  const { t } = useLocale();
   const toast = useToast();
   const [department, setDepartment] = useState(supervisor.department || '');
   const [maxGroups, setMaxGroups] = useState(String(supervisor.numberOfGroups));
@@ -30,7 +32,7 @@ export default function SupervisorRow({ supervisor, onSaved }) {
         numberOfGroups: max,
         isAvailable,
       });
-      toast.success(`${supervisor.name} was updated.`);
+      toast.success(t('{value1} was updated.', { value1: supervisor.name }));
       onSaved(updated);
     } catch (err) {
       toast.error(err);
@@ -54,8 +56,7 @@ export default function SupervisorRow({ supervisor, onSaved }) {
         </div>
       </td>
       <td className="proj-sup-dept-cell">
-        <label htmlFor={`${idPrefix}-department`} className="sr-only">
-          Department of {supervisor.name}
+        <label htmlFor={`${idPrefix}-department`} className="sr-only">{t('Department of') + ' '}{supervisor.name}
         </label>
         <input
           id={`${idPrefix}-department`}
@@ -71,8 +72,7 @@ export default function SupervisorRow({ supervisor, onSaved }) {
         </StatusBadge>
       </td>
       <td className="proj-sup-max">
-        <label htmlFor={`${idPrefix}-max`} className="sr-only">
-          Maximum groups for {supervisor.name}
+        <label htmlFor={`${idPrefix}-max`} className="sr-only">{t('Maximum groups for') + ' '}{supervisor.name}
         </label>
         <input
           id={`${idPrefix}-max`}
@@ -86,12 +86,12 @@ export default function SupervisorRow({ supervisor, onSaved }) {
       <td>
         <label className="checkbox">
           <input type="checkbox" checked={isAvailable} onChange={(event) => setIsAvailable(event.target.checked)} />
-          {isAvailable ? 'Available' : 'Unavailable'}
+          {isAvailable ? t('Available') : t('Unavailable')}
         </label>
       </td>
       <td className="actions-cell">
         <button type="button" className="btn btn-primary btn-small" onClick={handleSave} disabled={!changed || saving}>
-          {saving ? 'Saving...' : 'Save'}
+          {saving ? t('Saving...') : t('Save')}
         </button>
       </td>
     </tr>

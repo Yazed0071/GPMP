@@ -1,3 +1,4 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 import { Link } from 'react-router-dom';
 import Card from '../common/Card.jsx';
 import Avatar from '../common/Avatar.jsx';
@@ -5,6 +6,7 @@ import Icon from '../common/Icon.jsx';
 
 // One row: avatar + role + name + contact details, or an empty placeholder
 function PersonRow({ role, person, emptyText, action }) {
+  const { t } = useLocale();
   return (
     <li>
       {person ? (
@@ -15,7 +17,7 @@ function PersonRow({ role, person, emptyText, action }) {
         </span>
       )}
       <div className="proj-person">
-        <span className="proj-role-label">{role}</span>
+        <span className="proj-role-label">{t(role)}</span>
         {person ? (
           <>
             <strong>{person.name}</strong>
@@ -36,25 +38,24 @@ function PersonRow({ role, person, emptyText, action }) {
 }
 
 export default function SupervisionCard({ supervisor, examiners, canChooseSupervisor = false }) {
+  const { t } = useLocale();
   const requestLink = canChooseSupervisor && !supervisor ? (
-    <Link to="/supervisors" className="btn btn-primary btn-small">
-      Requests
-    </Link>
+    <Link to="/supervisors" className="btn btn-primary btn-small">{t('Requests')}</Link>
   ) : null;
 
   return (
-    <Card title="Supervision" icon="supervisor" iconColor="teal" flush>
+    <Card title={t('Supervision')} icon="supervisor" iconColor="teal" flush>
       <ul className="list">
         <PersonRow
           role="Supervisor"
           person={supervisor}
-          emptyText="The administrator assigns a supervisor before your group can submit a proposal."
+          emptyText={t('The administrator assigns a supervisor before your group can submit a proposal.')}
           action={requestLink}
         />
         {examiners.length ? examiners.map((examiner) => (
           <PersonRow key={examiner.id} role="Examiner" person={examiner} />
         )) : (
-          <PersonRow role="Examiners" emptyText="The administrator has yet to assign examiners." />
+          <PersonRow role="Examiners" emptyText={t('The administrator has yet to assign examiners.')} />
         )}
       </ul>
     </Card>

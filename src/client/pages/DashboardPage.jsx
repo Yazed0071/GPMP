@@ -1,3 +1,4 @@
+import { useLocale } from '../context/LocaleContext.jsx';
 import Loading from '../components/common/Loading.jsx';
 import ErrorMessage from '../components/common/ErrorMessage.jsx';
 import StudentDashboard from '../components/dashboard/StudentDashboard.jsx';
@@ -11,6 +12,7 @@ import { getDashboard } from '../api/dashboard.js';
 import '../styles/dashboard.css';
 
 export default function DashboardPage() {
+  const { t } = useLocale();
   const { user } = useAuth();
   const { data, loading, error, reload } = useApi(getDashboard, [user.id]);
 
@@ -22,8 +24,8 @@ export default function DashboardPage() {
   useSocketEvent('notification:sync', softReload);
   useSocketEvent('announcement:changed', softReload);
 
-  if (loading) return <Loading text="Loading your dashboard..." />;
-  if (error) return <ErrorMessage error={error} onRetry={reload} title="Could not load the dashboard" />;
+  if (loading) return <Loading text={t('Loading your dashboard...')} />;
+  if (error) return <ErrorMessage error={error} onRetry={reload} title={t('Could not load the dashboard')} />;
 
   if (data.role === 'Student') return <StudentDashboard data={data} user={user} />;
   if (data.role === 'Administrator') return <AdminDashboard data={data} user={user} />;

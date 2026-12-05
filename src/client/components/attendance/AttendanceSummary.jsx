@@ -1,3 +1,4 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 import Avatar from '../common/Avatar.jsx';
 import EmptyState from '../common/EmptyState.jsx';
 import ProgressBar from '../common/ProgressBar.jsx';
@@ -10,8 +11,9 @@ function rateColor(rate) {
 }
 
 export default function AttendanceSummary({ rows }) {
+  const { t } = useLocale();
   if (rows.length === 0) {
-    return <EmptyState compact icon="users" title="This group has no students yet" />;
+    return <EmptyState compact icon="users" title={t('This group has no students yet')} />;
   }
 
   return (
@@ -20,13 +22,13 @@ export default function AttendanceSummary({ rows }) {
         <table className="table">
           <thead>
             <tr>
-              <th scope="col">Student</th>
-              <th scope="col">Present</th>
-              <th scope="col">Late</th>
-              <th scope="col">Absent</th>
-              <th scope="col">Excused</th>
-              <th scope="col">Not recorded</th>
-              <th scope="col">Attendance rate</th>
+              <th scope="col">{t('Student')}</th>
+              <th scope="col">{t('Present')}</th>
+              <th scope="col">{t('Late')}</th>
+              <th scope="col">{t('Absent')}</th>
+              <th scope="col">{t('Excused')}</th>
+              <th scope="col">{t('Not recorded')}</th>
+              <th scope="col">{t('Attendance rate')}</th>
             </tr>
           </thead>
           <tbody>
@@ -48,7 +50,7 @@ export default function AttendanceSummary({ rows }) {
                 <td>{row.notRecorded}</td>
                 <td className="att-rate-cell">
                   {row.rate === null ? (
-                    <span className="muted small">No records yet</span>
+                    <span className="muted small">{t('No records yet')}</span>
                   ) : (
                     <ProgressBar value={row.rate} showValue size="small" color={rateColor(row.rate)} />
                   )}
@@ -58,10 +60,7 @@ export default function AttendanceSummary({ rows }) {
           </tbody>
         </table>
       </div>
-      <p className="att-note">
-        Attendance rate = (Present + Late) ÷ (Present + Late + Absent). Excused sessions do not count
-        against the student.
-      </p>
+      <p className="att-note">{t('Attendance rate = (Present + Late) ÷ (Present + Late + Absent). Excused sessions do not count against the student.')}</p>
     </>
   );
 }

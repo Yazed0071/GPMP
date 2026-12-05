@@ -1,4 +1,5 @@
 import { toDate, formatTime, todayISO, daysUntil } from '../../utils/format.js';
+import { calendarText as t, calendarLocale } from './calendarText.js';
 
 export const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -27,7 +28,7 @@ export function addMonths(date, count) {
 
 // "October 2026"
 export function monthTitle(month) {
-  return month.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  return month.toLocaleDateString(calendarLocale(), { month: 'long', year: 'numeric' });
 }
 
 /* Every day shown in the month grid: from the Sunday before the 1st
@@ -85,6 +86,7 @@ export function groupItemsByDay(items) {
 export function shortTime(value) {
   const date = toDate(value);
   if (!date) return '';
+  if (calendarLocale().startsWith('ar')) return date.toLocaleTimeString(calendarLocale(), { hour: 'numeric', minute: '2-digit' });
   const hours = date.getHours();
   const minutes = date.getMinutes();
   const suffix = hours < 12 ? 'am' : 'pm';
@@ -94,20 +96,20 @@ export function shortTime(value) {
 
 // "10:00 AM" for events; "Due" for task due dates (they have no time)
 export function itemTimeLabel(item) {
-  return item.allDay ? 'Due' : formatTime(item.eventDate);
+  return item.allDay ? t('Due') : formatTime(item.eventDate);
 }
 
 // "10:00 AM – 11:00 AM" / "Oct 10, 8:00 AM – Oct 14, 4:00 PM" / "Due date (all day)"
 export function itemTimeRange(item) {
-  if (item.allDay) return 'Due date (all day)';
+  if (item.allDay) return t('Due date (all day)');
   const start = toDate(item.eventDate);
   const end = toDate(item.endDate);
   if (!end) return formatTime(start);
   const sameDay = dayKey(start) === dayKey(end);
-  const short = (date) => date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const short = (date) => date.toLocaleDateString(calendarLocale(), { month: 'short', day: 'numeric' });
   return sameDay
-    ? `${formatTime(start)} – ${formatTime(end)}`
-    : `${short(start)}, ${formatTime(start)} – ${short(end)}, ${formatTime(end)}`;
+    ? `${formatTime(start)} - ${formatTime(end)}`
+    : `${short(start)}, ${formatTime(start)} - ${short(end)}, ${formatTime(end)}`;
 }
 
 // True for tasks that are already done (they are shown faded)
@@ -125,10 +127,10 @@ export function isOpenDeadline(item) {
 export function relativeDayLabel(item) {
   const days = daysUntil(item.eventDate);
   if (days === null) return '';
-  if (days < 0) return item.endDate && daysUntil(item.endDate) >= 0 ? 'Ongoing' : `${-days} days ago`;
-  if (days === 0) return 'Today';
-  if (days === 1) return 'Tomorrow';
-  return `In ${days} days`;
+  if (days < 0) return item.endDate && daysUntil(item.endDate) >= 0 ? t('Ongoing') : t('{count} days ago', { count: -days });
+  if (days === 0) return t('Today');
+  if (days === 1) return t('Tomorrow');
+  return t('In {count} days', { count: days });
 }
 
 export function isPastDay(key) {

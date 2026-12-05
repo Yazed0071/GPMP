@@ -1,4 +1,4 @@
-import { query } from '../config/db.js';
+import { query, withTransaction } from '../config/db.js';
 import { config } from '../config/env.js';
 import { HttpError } from '../utils/HttpError.js';
 import {
@@ -70,8 +70,7 @@ function canEditEvent(context, event) {
   return new Date(event.eventDate).getTime() > Date.now();
 }
 
-/* Checks that the user may ADD an event of this type to the calendar of groupIdValue.
- * Returns the group id (a number), or null for the shared academic calendar. */
+// Checks the user's role and access. The transaction checks archive status.
 async function checkCanAddEvent(user, groupIdValue, type) {
   if (isBlank(groupIdValue)) {
     if (user.role !== 'Administrator') {
@@ -84,7 +83,6 @@ async function checkCanAddEvent(user, groupIdValue, type) {
   if (user.role === 'Examiner') {
     throw new HttpError(403, 'Examiners cannot add events to a group calendar.');
   }
-  await assertGroupNotArchived(user, groupId);
   if (user.role === 'Student' && type !== 'Meeting') {
     throw new HttpError(403, 'Students can only schedule meetings.');
   }
@@ -240,15 +238,29 @@ async function assertCanViewEvent(user, event) {
   }
 }
 
-async function getCalendarId(groupId) {
-  const rows =
-    groupId === null
-      ? await query('SELECT CalendarID FROM calendar WHERE GroupID IS NULL ORDER BY CalendarID LIMIT 1')
-      : await query('SELECT CalendarID FROM calendar WHERE GroupID = ?', [groupId]);
-  if (rows.length > 0) return rows[0].CalendarID;
-
-  const result = await query('INSERT INTO calendar (GroupID) VALUES (?)', [groupId]);
+async function getCalendarId(conn, groupId) {
+  if (groupId === null) {
+    const [[calendar]] = await conn.query('SELECT CalendarID FROM calendar WHERE GroupID IS NULL ORDER BY CalendarID LIMIT 1');
+    if (calendar) return calendar.CalendarID;
+  }
+  const [result] = await conn.query(
+    'INSERT INTO calendar (GroupID) VALUES (?) ON DUPLICATE KEY UPDATE CalendarID = LAST_INSERT_ID(CalendarID)',
+    [groupId]
+  );
   return result.insertId;
+}
+
+function readGroupIds({ groupIds, groupId }, fromQuery = false) {
+  if (groupIds === undefined) return null;
+  if (groupId !== undefined) throw new HttpError(400, 'Choose either groupId or groupIds.');
+
+  const ids = fromQuery && typeof groupIds === 'string'
+    ? groupIds.split(',').map((id) => (/^\d+$/.test(id.trim()) ? Number(id) : NaN))
+    : groupIds;
+  if (!Array.isArray(ids) || ids.length === 0 || ids.some((id) => !Number.isSafeInteger(id) || id < 1)) {
+    throw new HttpError(400, 'Choose at least one valid group.', { field: 'groupIds' });
+  }
+  return [...new Set(ids)];
 }
 
 // Reads a date-time sent by the client (ISO text) or keeps a Date from the database
@@ -306,7 +318,7 @@ function parseRangeValue(value, edge) {
 }
 
 /* exceptional flow: "If the selected date conflicts with another event, the system displays a warning message." Two events conflict when their times overlap on the same calendar, or, for a supervisor, on the calendar of another group they supervise (so they are warned about double-booking themselves). */
-async function findConflicts(user, groupId, start, end, excludeId = null) {
+async function findConflicts(user, groupIds, start, end, excludeId = null) {
   const newEnd = end || new Date(start.getTime() + HOUR_MS);
   const params = [];
   let sql = `
@@ -317,14 +329,14 @@ async function findConflicts(user, groupId, start, end, excludeId = null) {
       JOIN calendar c ON c.CalendarID = d.CalendarID
       LEFT JOIN project_group g ON g.GroupID = c.GroupID
      WHERE `;
-  if (groupId === null) {
+  if (groupIds[0] === null) {
     sql += 'c.GroupID IS NULL';
   } else {
     // The group's own calendar, plus the other groups of a supervisor
-    const groupIds = [groupId];
-    if (user.role === 'Supervisor') groupIds.push(...(await getAccessibleGroupIds(user)));
+    const conflictGroupIds = [...groupIds];
+    if (user.role === 'Supervisor') conflictGroupIds.push(...(await getAccessibleGroupIds(user)));
     sql += 'c.GroupID IN (?)';
-    params.push([...new Set(groupIds)]);
+    params.push([...new Set(conflictGroupIds)]);
   }
   sql += ` ${eventVisibilityFilter(user)}
            AND d.DeadlineID <> ?
@@ -347,9 +359,11 @@ function conflictWarning(conflicts) {
 
 /* Tells the people involved about a new, moved or cancelled event.
  * The person who made the change is not notified. */
-async function notifyAboutEvent(event, action, actorUserId) {
-  const audience = await getEventAudience(event.groupId, event.type, event.isGroupPrivate);
-  const userIds = audience.filter((id) => id !== actorUserId);
+async function notifyAboutEvent(events, action, actorUserId) {
+  const event = events[0];
+  const audiences = await Promise.all(events.map((copy) => getEventAudience(copy.groupId, copy.type, copy.isGroupPrivate)));
+  const userIds = [...new Set(audiences.flat())].filter((id) => id !== actorUserId);
+  const multiGroup = events.length > 1;
 
   const label = event.type === 'Academic' ? 'Academic date' : event.type; // e.g. "Meeting"
   const titles = {
@@ -357,7 +371,7 @@ async function notifyAboutEvent(event, action, actorUserId) {
     rescheduled: `${label} rescheduled: ${event.title}`,
     cancelled: `${label} cancelled: ${event.title}`,
   };
-  const calendarName = event.groupName || 'Academic calendar';
+  const calendarName = multiGroup ? 'Selected group calendars' : event.groupName || 'Academic calendar';
   const when = formatEventTime(event.eventDate);
   const messages = {
     created: `${calendarName} · ${when}${event.location ? ` · ${event.location}` : ''}`,
@@ -369,7 +383,7 @@ async function notifyAboutEvent(event, action, actorUserId) {
     type: notificationTypeFor(event.type),
     title: titles[action],
     message: messages[action],
-    link: calendarLinkFor(event.groupId, event.eventDate),
+    link: calendarLinkFor(multiGroup ? null : event.groupId, event.eventDate),
   });
   return userIds;
 }
@@ -395,7 +409,7 @@ export async function listEvents(req, res) {
   res.json(items);
 }
 
-/* GET /api/events/conflicts?eventDate=&endDate=&groupId=&excludeId=
+/* GET /api/events/conflicts?eventDate=&endDate=&groupId=&groupIds=&excludeId=
  * lets the form warn about overlapping events BEFORE the user saves. */
 export async function checkConflicts(req, res) {
   if (isBlank(req.query.eventDate)) throw new HttpError(400, 'Event date is required', { field: 'eventDate' });
@@ -403,10 +417,14 @@ export async function checkConflicts(req, res) {
   const end = isBlank(req.query.endDate)
     ? null
     : parseDateTime(req.query.endDate, 'Please choose a valid end date and time.', 'endDate');
-  const groupId = isBlank(req.query.groupId) ? null : await assertGroupAccess(req.user, req.query.groupId);
+  const selectedGroupIds = readGroupIds(req.query, true);
+  const groupIds = selectedGroupIds ?? [isBlank(req.query.groupId) ? null : await assertGroupAccess(req.user, req.query.groupId)];
+  if (selectedGroupIds) {
+    for (const groupId of selectedGroupIds) await assertGroupAccess(req.user, groupId);
+  }
   const excludeId = toOptionalInt(req.query.excludeId, 'Event id');
 
-  const conflicts = await findConflicts(req.user, groupId, start, end, excludeId);
+  const conflicts = await findConflicts(req.user, groupIds, start, end, excludeId);
   res.json({ conflicts, warning: conflictWarning(conflicts) });
 }
 
@@ -417,60 +435,74 @@ export async function getEvent(req, res) {
   res.json(toEvent(event, await getPermissionContext(req.user)));
 }
 
-/* POST /api/events { title, description?, type, priority?, eventDate, endDate?, location?, groupId?, sendEmailAnnouncement?, emailAudience? }
- * validates and stores the event, then notifies the related users.
- * The answer is the new event plus `conflicts` and a `warning` text when it overlaps other events. */
+// POST /api/events creates one event per selected calendar.
 export async function createEvent(req, res) {
   const input = readEventInput(req.body);
   if (isInPast(input.eventDate)) {
     throw new HttpError(400, 'The event date cannot be in the past.', { field: 'eventDate' });
   }
-  const groupId = await checkCanAddEvent(req.user, req.body.groupId, input.type);
+  const selectedGroupIds = readGroupIds(req.body);
+  const groupIds = [];
+  for (const groupId of selectedGroupIds ?? [req.body.groupId]) {
+    groupIds.push(await checkCanAddEvent(req.user, groupId, input.type));
+  }
   const emailChoice = readEmailOptions(req);
   if (emailChoice.enabled && req.user.role === 'Supervisor' && input.type === 'Academic') {
     throw new HttpError(400, 'Email announcements are available for group deadlines, meetings, and presentations.');
   }
-  const calendarId = await getCalendarId(groupId);
+  const [conflicts, context] = await Promise.all([
+    findConflicts(req.user, groupIds, input.eventDate, input.endDate),
+    getPermissionContext(req.user),
+  ]);
+  const events = await withTransaction(async (conn) => {
+    // Take calendar locks in the same order for overlapping requests.
+    const sortedGroupIds = [...groupIds].sort((a, b) => a - b);
+    for (const groupId of sortedGroupIds) {
+      if (groupId !== null) await assertGroupNotArchived(req.user, groupId, conn);
+    }
+    const eventIds = [];
+    for (const groupId of sortedGroupIds) {
+      const calendarId = await getCalendarId(conn, groupId);
+      const [result] = await conn.query(
+        `INSERT INTO important_date
+           (CalendarID, DeadlineType, DeadlinePriority, Title, Description, EventDate, EndDate, Location, CreatedByUserID, IsGroupPrivate)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          calendarId, input.type, input.priority, input.title, input.description,
+          input.eventDate, input.endDate, input.location, req.user.id,
+          req.user.role !== 'Administrator' && groupId !== null ? 1 : 0,
+        ]
+      );
+      eventIds.push(result.insertId);
+    }
+    const [rows] = await conn.query(`${EVENT_SELECT} WHERE d.DeadlineID IN (?)`, [eventIds]);
+    const byGroup = new Map(rows.map((row) => [row.groupId, row]));
+    return groupIds.map((groupId) => byGroup.get(groupId));
+  });
 
-  const result = await query(
-    `INSERT INTO important_date
-       (CalendarID, DeadlineType, DeadlinePriority, Title, Description, EventDate, EndDate, Location, CreatedByUserID, IsGroupPrivate)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [
-      calendarId,
-      input.type,
-      input.priority,
-      input.title,
-      input.description,
-      input.eventDate,
-      input.endDate,
-      input.location,
-      req.user.id,
-      req.user.role !== 'Administrator' && groupId !== null ? 1 : 0,
-    ]
-  );
-
-  const event = await findEvent(req.user, result.insertId);
-  const conflicts = await findConflicts(req.user, groupId, input.eventDate, input.endDate, event.id);
-  const recipients = await notifyAboutEvent(event, 'created', req.user.id);
-  const context = await getPermissionContext(req.user);
-  const response = { ...toEvent(event, context), conflicts, warning: conflictWarning(conflicts) };
+  const event = events[0];
+  const multiGroup = events.length > 1;
+  const recipients = await notifyAboutEvent(events, 'created', req.user.id);
+  const savedEvents = events.map((row) => toEvent(row, context));
+  const response = { ...savedEvents[0], conflicts, warning: conflictWarning(conflicts) };
+  if (selectedGroupIds) response.events = savedEvents;
   if (emailChoice.enabled) {
+    const calendarName = event.groupName ? `Group: ${event.groupName}` : 'Shared academic calendar';
     response.emailAnnouncement = await sendOptionalUpdateEmail({
       actor: req.user,
       choice: emailChoice,
-      groupId,
+      groupId: event.groupId,
       recipientIds: recipients,
       subject: `GPMP: New ${event.type === 'Academic' ? 'academic date' : event.type.toLowerCase()} · ${event.title}`,
       text: [
         event.title,
-        event.groupName ? `Group: ${event.groupName}` : 'Shared academic calendar',
+        multiGroup ? 'Selected group calendars' : calendarName,
         `Starts: ${formatEventTime(event.eventDate)} (${config.timeZone})`,
         event.endDate && `Ends: ${formatEventTime(event.endDate)} (${config.timeZone})`,
         event.location && `Location: ${event.location}`,
         event.description && `\n${event.description}`,
       ].filter(Boolean).join('\n'),
-      link: response.link,
+      link: multiGroup ? calendarLinkFor(null, event.eventDate) : response.link,
     });
   }
   res.status(201).json(response);
@@ -534,9 +566,9 @@ export async function updateEvent(req, res) {
 
   const event = await findEvent(req.user, existing.id);
   if (startChanged || endChanged) {
-    await notifyAboutEvent(event, 'rescheduled', req.user.id);
+    await notifyAboutEvent([event], 'rescheduled', req.user.id);
   }
-  const conflicts = await findConflicts(req.user, event.groupId, input.eventDate, input.endDate, event.id);
+  const conflicts = await findConflicts(req.user, [event.groupId], input.eventDate, input.endDate, event.id);
   res.json({ ...toEvent(event, context), conflicts, warning: conflictWarning(conflicts) });
 }
 
@@ -556,7 +588,7 @@ export async function deleteEvent(req, res) {
   // Only tell people about events that have not finished yet
   const endsAt = event.endDate || event.eventDate;
   if (endsAt.getTime() > Date.now()) {
-    await notifyAboutEvent(event, 'cancelled', req.user.id);
+    await notifyAboutEvent([event], 'cancelled', req.user.id);
   }
   res.json({ message: 'Event deleted' });
 }

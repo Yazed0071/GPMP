@@ -1,9 +1,10 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
+import PreferenceControls from './PreferenceControls.jsx';
 // Navbar: the white bar at the top of every private page.
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
-import { formatLongDate } from '../../utils/format.js';
 import { pageTitleFor } from '../../config/roles.js';
 import NotificationBell from '../notifications/NotificationBell.jsx';
 import Avatar from '../common/Avatar.jsx';
@@ -12,6 +13,7 @@ import Modal from '../common/Modal.jsx';
 import StatusBadge from '../common/StatusBadge.jsx';
 
 export default function Navbar({ onMenuClick }) {
+  const { t } = useLocale();
   const { user, logout } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
@@ -50,17 +52,17 @@ export default function Navbar({ onMenuClick }) {
         type="button"
         className="btn btn-ghost btn-icon navbar-menu-button"
         onClick={onMenuClick}
-        aria-label="Open menu"
+        aria-label={t('Open menu')}
       >
         <Icon name="menu" size={22} />
       </button>
 
       <div className="navbar-title">
-        <strong>{pageTitleFor(pathname)}</strong>
-        <span>{formatLongDate()}</span>
+        <strong>{t(pageTitleFor(pathname))}</strong>
       </div>
 
       <div className="navbar-actions">
+        <PreferenceControls />
         <NotificationBell />
 
         <div className="user-menu" ref={menuRef}>
@@ -70,7 +72,7 @@ export default function Navbar({ onMenuClick }) {
             onClick={() => setMenuOpen((isOpen) => !isOpen)}
             aria-haspopup="menu"
             aria-expanded={menuOpen}
-            aria-label="Account menu"
+            aria-label={t('Account menu')}
           >
             <Avatar name={user.name} size="small" />
             <span className="user-menu-name">{user.name}</span>
@@ -85,11 +87,9 @@ export default function Navbar({ onMenuClick }) {
                 <StatusBadge status={user.role} />
               </div>
               <Link to="/profile" role="menuitem" onClick={() => setMenuOpen(false)}>
-                <Icon name="user" size={16} /> My profile
-              </Link>
+                <Icon name="user" size={16} />{' ' + t('My profile')}</Link>
               <Link to="/notifications" role="menuitem" onClick={() => setMenuOpen(false)}>
-                <Icon name="bell" size={16} /> Notifications
-              </Link>
+                <Icon name="bell" size={16} />{' ' + t('Notifications')}</Link>
               <button
                 type="button"
                 role="menuitem"
@@ -99,8 +99,7 @@ export default function Navbar({ onMenuClick }) {
                   setConfirmOpen(true);
                 }}
               >
-                <Icon name="logout" size={16} /> Sign out
-              </button>
+                <Icon name="logout" size={16} />{' ' + t('Sign out')}</button>
             </div>
           )}
         </div>
@@ -110,20 +109,16 @@ export default function Navbar({ onMenuClick }) {
       <Modal
         open={confirmOpen}
         onClose={() => setConfirmOpen(false)}
-        title="Sign out"
+        title={t('Sign out')}
         size="small"
         footer={
           <>
-            <button type="button" className="btn btn-secondary" onClick={() => setConfirmOpen(false)}>
-              Cancel
-            </button>
-            <button type="button" className="btn btn-primary" onClick={handleLogout}>
-              Sign out
-            </button>
+            <button type="button" className="btn btn-secondary" onClick={() => setConfirmOpen(false)}>{t('Cancel')}</button>
+            <button type="button" className="btn btn-primary" onClick={handleLogout}>{t('Sign out')}</button>
           </>
         }
       >
-        <p className="confirm-message">Are you sure you want to sign out of GPMP?</p>
+        <p className="confirm-message">{t('Are you sure you want to sign out of GPMP?')}</p>
       </Modal>
     </header>
   );

@@ -1,3 +1,4 @@
+import { useLocale } from '../context/LocaleContext.jsx';
 import { useState } from 'react';
 import PageHeader from '../components/common/PageHeader.jsx';
 import GroupSelect from '../components/common/GroupSelect.jsx';
@@ -19,6 +20,7 @@ import { formatFileSize, plural, timeAgo } from '../utils/format.js';
 import '../styles/documents.css';
 
 export default function DocumentsPage() {
+  const { t, locale } = useLocale();
   const { user } = useAuth();
   const student = isStudent(user.role);
 
@@ -44,8 +46,8 @@ export default function DocumentsPage() {
 
   const header = (
     <PageHeader
-      title="Documents"
-      subtitle="Upload, download and manage your project's documents and submitted files."
+      title={t('Documents')}
+
     />
   );
 
@@ -56,8 +58,8 @@ export default function DocumentsPage() {
         {header}
         <EmptyState
           icon="folder"
-          title="You are not in a group yet"
-          message="Your group's documents will appear here once the administrator adds you to a project group."
+          title={t('You are not in a group yet')}
+          message={t('Your group\'s documents will appear here once the administrator adds you to a project group.')}
         />
       </>
     );
@@ -83,23 +85,23 @@ export default function DocumentsPage() {
   const latest = files[0]; // the list is sorted newest first
 
   function renderFiles() {
-    if (loading) return <Loading text="Loading files..." />;
+    if (loading) return <Loading text={t('Loading files...')} />;
     if (error) return <ErrorMessage error={error} onRetry={reload} />;
     if (files.length === 0) {
       return (
         <EmptyState
           icon="folder"
-          title="No files yet"
+          title={t('No files yet')}
           message={
             canUpload
-              ? 'Upload the first document for your group.'
-              : 'Documents uploaded by the group will appear here.'
+              ? t('Upload the first document for your group.')
+              : t('Documents uploaded by the group will appear here.')
           }
         />
       );
     }
     if (visibleFiles.length === 0) {
-      return <EmptyState compact icon="search" title="No matching files" message="Try another name or category." />;
+      return <EmptyState compact icon="search" title={t('No matching files')} message={t('Try another name or category.')} />;
     }
     return (
       <FilesTable
@@ -122,23 +124,21 @@ export default function DocumentsPage() {
       {!groupId ? (
         <EmptyState
           icon="folder"
-          title="Choose a group"
-          message="Select a group above to see its documents. If the list is empty, no group has been assigned to you yet."
+          title={t('Choose a group')}
+          message={t('Select a group above to see its documents. If the list is empty, no group has been assigned to you yet.')}
         />
       ) : (
         <div className="split doc-layout">
-          <Card title="Project files" icon="folder" flush className="doc-files-card">
+          <Card title={t('Project files')} icon="folder" flush className="doc-files-card">
             <div className="doc-toolbar">
               <Tabs tabs={tabs} active={category} onChange={setCategory} ariaLabel="Filter by category" />
               <div className="input-with-icon doc-search">
                 <Icon name="search" size={16} />
-                <label htmlFor="doc-search" className="sr-only">
-                  Search files by name
-                </label>
+                <label htmlFor="doc-search" className="sr-only">{t('Search files by name')}</label>
                 <input
                   id="doc-search"
                   type="search"
-                  placeholder="Search by name..."
+                  placeholder={t('Search by name...')}
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
@@ -153,31 +153,30 @@ export default function DocumentsPage() {
             ) : (
               <div className="alert alert-info">
                 {isArchived
-                  ? 'This project is archived. Its files can be viewed and downloaded only.'
-                  : "Examiners can view and download the group's files. Uploading is done by the students and the supervisor."}
+                  ? t('This project is archived. Its files can be viewed and downloaded only.')
+                  : t('Examiners can view and download the group\'s files. Uploading is done by the students and the supervisor.')}
               </div>
             )}
 
             {!loading && !error && files.length > 0 && (
-              <Card title="Summary" icon="archive" iconColor="navy">
+              <Card title={t('Summary')} icon="archive" iconColor="navy">
                 <div className="doc-stats">
                   <div className="doc-stat">
                     <strong>{files.length}</strong>
-                    <span>{files.length === 1 ? 'File' : 'Files'}</span>
+                    <span>{files.length === 1 ? t('File') : t('Files')}</span>
                   </div>
                   <div className="doc-stat">
                     <strong>{formatFileSize(totalSize)}</strong>
-                    <span>Total size</span>
+                    <span>{t('Total size')}</span>
                   </div>
                 </div>
                 {latest && (
-                  <p className="doc-latest">
-                    Last upload: <strong>{latest.fileName}</strong> {timeAgo(latest.uploadDate)}
-                    {latest.uploadedBy && ` by ${latest.uploadedBy.name}`}
+                  <p className="doc-latest">{t('Last upload:') + ' '}<strong>{latest.fileName}</strong> {timeAgo(latest.uploadDate, locale)}
+                    {latest.uploadedBy && t('by {value1}', { value1: latest.uploadedBy.name })}
                   </p>
                 )}
                 <p className="muted small mb-0">
-                  {plural(countOf('Document'), 'document')} and {plural(countOf('Submission'), 'submitted file')}.
+                  {plural(countOf('Document'), 'document')}{' ' + t('and') + ' '}{plural(countOf('Submission'), 'submitted file')}.
                 </p>
               </Card>
             )}

@@ -31,12 +31,12 @@ Rules that change a shared class (e.g. .badge, .btn) repeat that class
 /* Slightly tighter cells than the default table, so long file names have room */
 .table.doc-table th,
 .table.doc-table td {
-  padding-right: 0.75rem;
-  padding-left: 0.75rem;
+  padding-inline-end: 0.75rem;
+  padding-inline-start: 0.75rem;
 }
 .table.doc-table th:first-child,
 .table.doc-table td:first-child {
-  padding-left: 1.25rem;
+  padding-inline-start: 1.25rem;
 }
 /* A minimum width keeps long file names readable (the table scrolls sideways if needed) */
 .doc-name {
@@ -63,7 +63,7 @@ Rules that change a shared class (e.g. .badge, .btn) repeat that class
   word-break: break-word;
 }
 .badge.doc-version {
-  margin-left: 0.4rem;
+  margin-inline-start: 0.4rem;
   padding: 0.05rem 0.45rem;
   font-size: 0.7rem;
   vertical-align: 1px;
@@ -159,6 +159,6 @@ Rules that change a shared class (e.g. .badge, .btn) repeat that class
   .doc-search { max-width: none; }
   .doc-mobile-meta { display: block; }
   .doc-name { min-width: 0; }
-  .table.doc-table td:first-child { padding-left: 1rem; }
+  .table.doc-table td:first-child { padding-inline-start: 1rem; }
   .icon-tile.doc-file-icon { display: none; }
 }

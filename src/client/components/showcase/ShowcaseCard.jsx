@@ -1,3 +1,4 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 import Avatar from '../common/Avatar.jsx';
 import Icon from '../common/Icon.jsx';
 import StatusBadge from '../common/StatusBadge.jsx';
@@ -8,6 +9,7 @@ const EMOJIS = ['🎓', '🤖', '📱', '💡', '🌿', '📚', '🗺️', '🛰
 const THEME_COUNT = 6;
 
 export default function ShowcaseCard({ project, onOpen }) {
+  const { t } = useLocale();
   const emoji = EMOJIS[project.projectId % EMOJIS.length];
   const theme = project.projectId % THEME_COUNT;
   const description = project.showcaseDescription || project.description;
@@ -29,7 +31,7 @@ export default function ShowcaseCard({ project, onOpen }) {
         <button type="button" className="show-card-title" onClick={onOpen}>
           {project.title}
         </button>
-        <p className="show-card-desc">{description || 'No description yet.'}</p>
+        <p className="show-card-desc">{description || t('No description yet.')}</p>
 
         <div className="show-card-team">
           <div className="avatar-stack">
@@ -39,7 +41,7 @@ export default function ShowcaseCard({ project, onOpen }) {
           </div>
           <span>
             {plural(project.members.length, 'member')}
-            {project.supervisorName && ` · ${project.supervisorName}`}
+            {project.supervisorName && t('· {value1}', { value1: project.supervisorName })}
           </span>
           <span className="spacer" />
           <StatusBadge status={project.status} />
@@ -47,17 +49,14 @@ export default function ShowcaseCard({ project, onOpen }) {
 
         <div className="show-card-links">
           <button type="button" className="link-button" onClick={onOpen}>
-            <Icon name="info" size={15} /> Details
-          </button>
+            <Icon name="info" size={15} />{' ' + t('Details')}</button>
           {project.documentCount > 0 && (
             <button type="button" className="link-button" onClick={onOpen}>
-              <Icon name="document" size={15} /> Final report
-            </button>
+              <Icon name="document" size={15} />{' ' + t('Final report')}</button>
           )}
           {project.hasVideo && (
             <button type="button" className="link-button show-link-video" onClick={onOpen}>
-              <Icon name="video" size={15} /> Demo video
-            </button>
+              <Icon name="video" size={15} />{' ' + t('Demo video')}</button>
           )}
         </div>
       </div>

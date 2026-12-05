@@ -28,7 +28,7 @@ function limit(text, max) {
  * link:    optional page to open when clicked, e.g. '/tasks/4'
  * It NEVER throws: errors are logged, so the main action still succeeds.
  * Returns the created notifications (API shape). */
-export async function notify(userIds, { type, title, message = null, link = null } = {}) {
+export async function notify(userIds, { type, title, message = null, link = null } = {}, deliver = emitToUser) {
   try {
     const list = Array.isArray(userIds) ? userIds : [userIds];
     const ids = [...new Set(list.map(Number).filter((id) => Number.isInteger(id) && id > 0))];
@@ -63,7 +63,7 @@ export async function notify(userIds, { type, title, message = null, link = null
           isRead: false,
           createdAt: createdAt.toISOString(),
         };
-        emitToUser(userId, 'notification:new', notification);
+        await deliver(userId, 'notification:new', notification);
         created.push(notification);
       } catch (err) {
         console.error(`[notify] Could not notify user ${userId}:`, err.message);

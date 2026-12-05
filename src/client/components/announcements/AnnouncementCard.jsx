@@ -1,3 +1,4 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 import { useState } from 'react';
 import Avatar from '../common/Avatar.jsx';
 import Icon from '../common/Icon.jsx';
@@ -13,6 +14,7 @@ const LONG_TEXT_LINES = 5;
 const NEW_FOR_MS = 3 * 24 * 60 * 60 * 1000;
 
 export default function AnnouncementCard({ announcement, onEdit, onDelete }) {
+  const { t, locale } = useLocale();
   const [expanded, setExpanded] = useState(false);
   const { title, content, publisher, editedAt, canEdit } = announcement;
 
@@ -24,24 +26,24 @@ export default function AnnouncementCard({ announcement, onEdit, onDelete }) {
     <article className="ann-card">
       {date && (
         <div className="ann-date" aria-hidden="true">
-          <strong>{date.getDate()}</strong>
-          <span>{date.toLocaleDateString('en-US', { month: 'short' })}</span>
+          <strong>{date.toLocaleDateString(locale, { day: 'numeric' })}</strong>
+          <span>{date.toLocaleDateString(locale, { month: 'short' })}</span>
         </div>
       )}
 
       <div className="ann-body">
         <div className="ann-head">
-          <h2 className="ann-title">{title}</h2>
+          <h2 className="ann-title" dir="auto">{title}</h2>
           <div className="ann-badges">
-            {isNew && <span className="badge badge-green">New</span>}
+            {isNew && <span className="badge badge-green">{t('New')}</span>}
             <span className={`badge badge-${audienceColor(announcement)}`}>
               <Icon name={announcement.group ? 'users' : 'megaphone'} size={12} />
-              {audienceLabel(announcement)}
+              {audienceLabel(announcement, t)}
             </span>
           </div>
         </div>
 
-        <p className={`ann-content ${isLong && !expanded ? 'ann-content-clamped' : ''}`.trim()}>{content}</p>
+        <p dir="auto" className={`ann-content ${isLong && !expanded ? 'ann-content-clamped' : ''}`.trim()}>{content}</p>
         {isLong && (
           <button
             type="button"
@@ -49,7 +51,7 @@ export default function AnnouncementCard({ announcement, onEdit, onDelete }) {
             onClick={() => setExpanded(!expanded)}
             aria-expanded={expanded}
           >
-            {expanded ? 'Show less' : 'Read more'}
+            {expanded ? t('Show less') : t('Read more')}
           </button>
         )}
 
@@ -62,16 +64,15 @@ export default function AnnouncementCard({ announcement, onEdit, onDelete }) {
                 <StatusBadge status={publisher.role} />
               </>
             ) : (
-              <span className="ann-publisher">Former user</span>
+              <span className="ann-publisher">{t('Former user')}</span>
             )}
             <span aria-hidden="true">·</span>
-            <time dateTime={announcement.date} title={formatDateTime(announcement.date)}>
-              {formatDate(announcement.date)}
+            <time dateTime={announcement.date} title={formatDateTime(announcement.date, locale)}>
+              {formatDate(announcement.date, locale)}
             </time>
             {editedAt && (
-              <span className="ann-edited" title={`Edited ${formatDateTime(editedAt)}`}>
-                <Icon name="edit" size={12} /> Edited
-              </span>
+              <span className="ann-edited" title={t('Edited {value1}', { value1: formatDateTime(editedAt) })}>
+                <Icon name="edit" size={12} />{' ' + t('Edited')}</span>
             )}
           </div>
 
@@ -81,17 +82,17 @@ export default function AnnouncementCard({ announcement, onEdit, onDelete }) {
                 type="button"
                 className="btn btn-ghost btn-icon btn-small"
                 onClick={() => onEdit(announcement)}
-                aria-label={`Edit announcement: ${title}`}
-                title="Edit"
+                aria-label={t('Edit announcement: {value1}', { value1: title })}
+                title={t('Edit')}
               >
                 <Icon name="edit" size={16} />
               </button>
               <ConfirmButton
                 onConfirm={() => onDelete(announcement)}
                 className="btn btn-ghost btn-icon btn-small ann-delete"
-                ariaLabel={`Delete announcement: ${title}`}
-                title="Delete announcement"
-                message={`Delete "${title}"? Everyone who could see it will no longer find it.`}
+                ariaLabel={t('Delete announcement: {name}', { name: title })}
+                title={t('Delete announcement')}
+                message={t('Delete "{value1}"? Everyone who could see it will no longer find it.', { value1: title })}
               >
                 <Icon name="trash" size={16} />
               </ConfirmButton>

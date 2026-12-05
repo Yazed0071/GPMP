@@ -18,7 +18,7 @@ export async function getMyGroups(req, res) {
 
   const onlyTheseGroups = groupIds === null ? '' : 'WHERE g.GroupID IN (?)';
   const rows = await query(
-    `SELECT g.GroupID AS id, g.GroupName AS name,
+    `SELECT g.GroupID AS id, g.GroupName AS name, g.ProjectStage AS projectStage,
             p.ProjectID AS projectId, p.ProjectTitle AS projectTitle, p.Status AS projectStatus,
             su.Name AS supervisorName, eu.Name AS examinerName,
             (SELECT COUNT(*) FROM student s WHERE s.GroupID = g.GroupID) AS memberCount

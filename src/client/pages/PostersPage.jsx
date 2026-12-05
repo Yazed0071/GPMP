@@ -1,3 +1,4 @@
+import { useLocale } from '../context/LocaleContext.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from '../components/common/Icon.jsx';
@@ -28,13 +29,14 @@ function useDebouncedValue(value, delay = 300) {
 
 // The student's own poster: post it, or see / update / remove it
 function MyPosterCard({ mine, onEdit, onOpen, onDelete }) {
+  const { t } = useLocale();
   if (!mine?.canPost) return null;
   const poster = mine.poster;
 
   return (
     <section className="card poster-mine" aria-labelledby="poster-mine-title">
       {poster ? (
-        <button type="button" className="poster-mine-thumb" onClick={onOpen} aria-label="View your team’s poster">
+        <button type="button" className="poster-mine-thumb" onClick={onOpen} aria-label={t('View your team’s poster')}>
           <img src={poster.imageUrl} alt="" />
         </button>
       ) : (
@@ -43,27 +45,26 @@ function MyPosterCard({ mine, onEdit, onOpen, onDelete }) {
         </span>
       )}
       <div className="poster-mine-text">
-        <h2 id="poster-mine-title">{poster ? 'Your team’s poster is live' : 'Show your project to everyone'}</h2>
+        <h2 id="poster-mine-title">{poster ? t('Your team’s poster is live') : t('Show your project to everyone')}</h2>
         <p>
           {poster
-            ? `“${poster.title}” is on the public wall for ${mine.groupName}. You can replace it at any time.`
-            : `Post a poster of ${mine.projectTitle ? `“${mine.projectTitle}”` : 'your project'} so visitors, students and staff can see what ${mine.groupName} is building.`}
+            ? t('“{value1}” is on the public wall for {value2}. You can replace it at any time.', { value1: poster.title, value2: mine.groupName })
+            : t('Post a poster of {value1} so visitors, students and staff can see what {value2} is building.', { value1: mine.projectTitle ? `“${mine.projectTitle}”` : 'your project', value2: mine.groupName })}
         </p>
       </div>
       <div className="poster-mine-actions">
         <button type="button" className="btn btn-primary" onClick={onEdit}>
-          <Icon name={poster ? 'edit' : 'upload'} size={16} /> {poster ? 'Update poster' : 'Post your poster'}
+          <Icon name={poster ? 'edit' : 'upload'} size={16} /> {poster ? t('Update poster') : t('Post your poster')}
         </button>
         {poster && (
           <ConfirmButton
             className="btn btn-ghost text-danger"
-            title="Remove your team’s poster?"
-            message="It disappears from the public Posters page. You can post a new one at any time."
-            confirmLabel="Remove poster"
+            title={t('Remove your team’s poster?')}
+            message={t('It disappears from the public Posters page. You can post a new one at any time.')}
+            confirmLabel={t('Remove poster')}
             onConfirm={onDelete}
           >
-            <Icon name="trash" size={16} /> Remove
-          </ConfirmButton>
+            <Icon name="trash" size={16} />{' ' + t('Remove')}</ConfirmButton>
         )}
       </div>
     </section>
@@ -71,6 +72,7 @@ function MyPosterCard({ mine, onEdit, onOpen, onDelete }) {
 }
 
 export default function PostersPage() {
+  const { t } = useLocale();
   const { user } = useAuth();
   const toast = useToast();
   const isStudent = user?.role === 'Student';
@@ -104,17 +106,17 @@ export default function PostersPage() {
   }
 
   let content;
-  if (loading) content = <Loading text="Loading posters..." />;
-  else if (error) content = <ErrorMessage error={error} onRetry={reload} title="Could not load the posters" />;
+  if (loading) content = <Loading text={t('Loading posters...')} />;
+  else if (error) content = <ErrorMessage error={error} onRetry={reload} title={t('Could not load the posters')} />;
   else if (posters.length === 0) {
     content = (
       <EmptyState
         icon="image"
-        title={search || year !== 'all' ? 'No posters match your search' : 'No posters yet'}
+        title={search || year !== 'all' ? t('No posters match your search') : t('No posters yet')}
         message={
           search || year !== 'all'
-            ? 'Try another word or academic year.'
-            : 'When project teams post their posters, they appear here for everyone to see.'
+            ? t('Try another word or academic year.')
+            : t('When project teams post their posters, they appear here for everyone to see.')
         }
         action={
           (search || year !== 'all') && (
@@ -125,9 +127,7 @@ export default function PostersPage() {
                 setSearchText('');
                 setYear('all');
               }}
-            >
-              Show all posters
-            </button>
+            >{t('Show all posters')}</button>
           )
         }
       />
@@ -146,16 +146,11 @@ export default function PostersPage() {
     <div className="posters-page">
       <section className="hero posters-hero">
         <p className="posters-eyebrow">
-          <Icon name="eye" size={15} /> Public page · visible to everyone
-        </p>
-        <h1>Project Posters</h1>
-        <p>
-          Graduation projects of Al-Yamamah University, one poster per team. Click a poster to see it full size.
-        </p>
+          <Icon name="eye" size={15} />{' ' + t('Public page · visible to everyone')}</p>
+        <h1>{t('Project Posters')}</h1>
+        <p>{t('Graduation projects of Al-Yamamah University, one poster per team. Click a poster to see it full size.')}</p>
         {!user && (
-          <p className="posters-hero-cta">
-            Are you on a project team? <Link to="/login" state={{ from: { pathname: '/posters' } }}>Sign in</Link> to post your poster.
-          </p>
+          <p className="posters-hero-cta">{t('Are you on a project team?') + ' '}<Link to="/login" state={{ from: { pathname: '/posters' } }}>{t('Sign in')}</Link>{' ' + t('to post your poster.')}</p>
         )}
       </section>
 
@@ -171,13 +166,11 @@ export default function PostersPage() {
       <div className="posters-toolbar">
         <div className="input-with-icon posters-search">
           <Icon name="search" size={18} />
-          <label htmlFor="posters-search" className="sr-only">
-            Search posters
-          </label>
+          <label htmlFor="posters-search" className="sr-only">{t('Search posters')}</label>
           <input
             id="posters-search"
             type="search"
-            placeholder="Search posters..."
+            placeholder={t('Search posters...')}
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
           />
@@ -191,7 +184,7 @@ export default function PostersPage() {
 
       {years.length > 1 && (
         <Tabs
-          tabs={[{ value: 'all', label: 'All years' }, ...years.map((y) => ({ value: y, label: y }))]}
+          tabs={[{ value: 'all', label: t('All years') }, ...years.map((y) => ({ value: y, label: y }))]}
           active={year}
           onChange={setYear}
           ariaLabel="Academic year"

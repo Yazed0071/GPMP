@@ -1,3 +1,4 @@
+import { useLocale } from '../context/LocaleContext.jsx';
 import { useRef, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -15,6 +16,7 @@ import '../styles/auth.css';
 // The box above the form that explains why signing in failed.
 // resetState carries the typed email to the forgot-password page, so it is filled in there.
 function LoginError({ error, resetState }) {
+  const { t } = useLocale();
   const isLocked = error.status === 423;
   const attemptsLeft = error.details?.attemptsLeft;
 
@@ -22,21 +24,15 @@ function LoginError({ error, resetState }) {
     <div className={isLocked ? 'alert alert-warning' : 'alert alert-error'} role="alert">
       <Icon name={isLocked ? 'lock' : 'alert'} size={18} />
       <div>
-        <strong>{error.message}</strong>
+        <strong>{t(error.message)}</strong>
         {/* Warn before the account gets locked */}
         {attemptsLeft !== undefined && attemptsLeft <= 2 && (
           <p className="auth-alert-note">
-            {attemptsLeft === 1 ? '1 attempt' : `${attemptsLeft} attempts`} left before the account is
-            locked for 15 minutes. <Link to="/forgot-password" state={resetState}>
-              Reset your password?
-            </Link>
+            {attemptsLeft === 1 ? t('1 attempt') : t('{value1} attempts', { value1: attemptsLeft })}{' ' + t('left before the account is locked for 15 minutes.') + ' '}<Link to="/forgot-password" state={resetState}>{t('Reset your password?')}</Link>
           </p>
         )}
         {isLocked && (
-          <p className="auth-alert-note">
-            Forgot your password? <Link to="/forgot-password" state={resetState}>
-              Reset it here
-            </Link>.
+          <p className="auth-alert-note">{t('Forgot your password?') + ' '}<Link to="/forgot-password" state={resetState}>{t('Reset it here')}</Link>.
           </p>
         )}
       </div>
@@ -45,6 +41,7 @@ function LoginError({ error, resetState }) {
 }
 
 export default function LoginPage() {
+  const { t } = useLocale();
   const { user, loading, login } = useAuth();
   const toast = useToast();
   const location = useLocation();
@@ -57,7 +54,7 @@ export default function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
 
   // While a saved login is being checked, wait instead of showing the form
-  if (loading) return <Loading fullPage text="Loading GPMP..." />;
+  if (loading) return <Loading fullPage text={t('Loading GPMP...')} />;
 
   // Already signed in (or just signed in): go to the page they wanted, or the dashboard
   if (user) return <Navigate to={location.state?.from || '/dashboard'} replace />;
@@ -80,7 +77,7 @@ export default function LoginPage() {
     setSubmitting(true);
     try {
       const signedIn = await login(email.trim(), password);
-      toast.success(`Welcome back, ${signedIn.name}!`);
+      toast.success(t('Welcome back, {value1}!', { value1: signedIn.name }));
       // Setting the user re-renders this page, and the <Navigate> above opens the next page
     } catch (err) {
       setServerError(err);
@@ -102,14 +99,13 @@ export default function LoginPage() {
 
   return (
     <AuthShell
-      title="Sign in to GPMP"
-      subtitle="Enter your university email and password to continue."
+      title={t('Sign in to GPMP')}
+      subtitle={t('Enter your university email and password to continue.')}
       footer={
         <>
           <Link to="/" className="auth-back-link">
-            <Icon name="arrowLeft" size={16} /> Back to home
-          </Link>
-          <span className="auth-help">Need help? Contact your GPMP administrator.</span>
+            <Icon name="arrowLeft" size={16} />{' ' + t('Back to home')}</Link>
+          <span className="auth-help">{t('Need help? Contact your GPMP administrator.')}</span>
         </>
       }
     >
@@ -118,7 +114,7 @@ export default function LoginPage() {
 
         <FormField
           id="login-email"
-          label="University email"
+          label={t('University email')}
           type="email"
           inputMode="email"
           autoComplete="username"
@@ -135,10 +131,8 @@ export default function LoginPage() {
 
         <div className={`form-field ${errors.password ? 'has-error' : ''}`.trim()}>
           <div className="auth-label-row">
-            <label htmlFor="login-password">Password</label>
-            <Link to="/forgot-password" state={{ email: email.trim() }} className="auth-small-link">
-              Forgot password?
-            </Link>
+            <label htmlFor="login-password">{t('Password')}</label>
+            <Link to="/forgot-password" state={{ email: email.trim() }} className="auth-small-link">{t('Forgot password?')}</Link>
           </div>
           <PasswordInput
             id="login-password"
@@ -149,23 +143,22 @@ export default function LoginPage() {
               setErrors((old) => ({ ...old, password: undefined }));
             }}
             autoComplete="current-password"
-            placeholder="Your password"
+            placeholder={t('Your password')}
             invalid={Boolean(errors.password)}
             describedBy={errors.password ? 'login-password-error' : undefined}
           />
           {errors.password && (
             <p className="field-error" id="login-password-error">
-              {errors.password}
+              {t(errors.password)}
             </p>
           )}
         </div>
 
         <button type="submit" className="btn btn-dark btn-large btn-block auth-submit" disabled={submitting}>
           {submitting ? (
-            <Loading inline text="Signing in..." />
+            <Loading inline text={t('Signing in...')} />
           ) : (
-            <>
-              Sign In <Icon name="arrowRight" size={18} />
+            <>{t('Sign In') + ' '}<Icon name="arrowRight" size={18} />
             </>
           )}
         </button>

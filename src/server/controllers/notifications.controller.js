@@ -3,6 +3,7 @@
 import { query } from '../config/db.js';
 import { HttpError } from '../utils/HttpError.js';
 import { toInt, toBool } from '../utils/validate.js';
+import { STAFF_CHAT_MEMBERSHIP } from '../services/staffChat.js';
 import { emitToUser } from '../socket.js';
 
 // SELECT list that turns a notification row into the API shape (camelCase keys)
@@ -10,9 +11,17 @@ const NOTIFICATION_COLUMNS = `
   n.NotificationID AS id, n.Type AS type, n.Title AS title, n.Message AS message,
   n.Link AS link, n.IsRead AS isRead, n.CreatedAt AS createdAt`;
 
-// Keep legacy notifications in storage without exposing previews of the retired chat channel.
-export const VISIBLE_NOTIFICATION_SQL = `NOT (n.Type = 'Message' AND
-  (COALESCE(n.Link, '') REGEXP '^/chat[?]([^#]*&)?channel=Staff(&|$)' OR n.Title LIKE '% \u2014 Supervisor & Examiner' OR n.Title LIKE '% - Supervisor & Examiner'))`;
+// A Staff preview is visible only while its recipient belongs to the linked Staff chat.
+export const VISIBLE_NOTIFICATION_SQL = `(NOT (n.Type = 'Message' AND (
+  COALESCE(n.Link, '') REGEXP '^/chat[?]([^#]*&)?channel=Staff(&|$)'
+  OR n.Title LIKE '% \u2014 Supervisor & Examiner' OR n.Title LIKE '% - Supervisor & Examiner'
+  OR n.Title LIKE '% - Supervisor & Examiners'
+)) OR EXISTS (
+  SELECT 1 FROM ${STAFF_CHAT_MEMBERSHIP} staff WHERE staff.UserID = n.UserID AND n.Link IN (
+    CONCAT('/chat?groupId=', staff.GroupID, '&channel=Staff'),
+    CONCAT('/chat?channel=Staff&groupId=', staff.GroupID)
+  )
+))`;
 
 // Converts the TINYINT IsRead flag to true/false
 function formatNotification(row) {

@@ -1,3 +1,4 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import Card from '../common/Card.jsx';
@@ -24,6 +25,7 @@ async function loadRequests() {
 }
 
 function RequestPeriod({ allocation, hasPending, onChanged }) {
+  const { t } = useLocale();
   const toast = useToast();
   const [draft, setDraft] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -58,17 +60,17 @@ function RequestPeriod({ allocation, hasPending, onChanged }) {
         <div className="row">
           <strong>{semesterName}</strong>
           <StatusBadge status={requestsOpen ? 'Available' : 'Unavailable'} dot>
-            {requestsOpen ? 'Requests open' : 'Requests closed'}
+            {requestsOpen ? t('Requests open') : t('Requests closed')}
           </StatusBadge>
         </div>
         <ConfirmButton
           className="btn btn-secondary btn-small"
           danger={false}
           disabled={busy}
-          title={`${toggleLabel}?`}
+          title={t('{value1}?', { value1: toggleLabel })}
           message={requestsOpen
-            ? `Close requests for ${semesterName} so you can review and assign supervisors.`
-            : `Open requests for ${semesterName} so groups without a supervisor can submit or update a request.`}
+            ? t('Close requests for {value1} so you can review and assign supervisors.', { value1: semesterName })
+            : t('Open requests for {value1} so groups without a supervisor can submit or update a request.', { value1: semesterName })}
           confirmLabel={toggleLabel}
           onConfirm={() => save({ semesterName, requestsOpen: !requestsOpen }, `Requests ${requestsOpen ? 'closed' : 'opened'}.`)}
         >
@@ -76,7 +78,7 @@ function RequestPeriod({ allocation, hasPending, onChanged }) {
         </ConfirmButton>
       </div>
       <form onSubmit={saveSemester} className="stack-sm">
-        <label htmlFor="supervisor-request-semester">Semester name</label>
+        <label htmlFor="supervisor-request-semester">{t('Semester name')}</label>
         <div className="row">
           <input
             id="supervisor-request-semester"
@@ -87,11 +89,9 @@ function RequestPeriod({ allocation, hasPending, onChanged }) {
             aria-describedby={hasPending ? 'supervisor-request-semester-hint' : undefined}
             required
           />
-          <button type="submit" className="btn btn-secondary btn-small" disabled={busy || hasPending || !name.trim() || name.trim() === semesterName}>
-            Save semester
-          </button>
+          <button type="submit" className="btn btn-secondary btn-small" disabled={busy || hasPending || !name.trim() || name.trim() === semesterName}>{t('Save semester')}</button>
         </div>
-        {hasPending && <p id="supervisor-request-semester-hint" className="field-hint">Resolve pending requests to edit the semester name.</p>}
+        {hasPending && <p id="supervisor-request-semester-hint" className="field-hint">{t('Resolve pending requests to edit the semester name.')}</p>}
       </form>
     </div>
   );
@@ -113,20 +113,21 @@ function approvalBlocked(request, competitors, supervisor, requestsOpen) {
 }
 
 function PendingRequests({ pending, supervisors, requestsOpen, onReview }) {
-  if (pending.length === 0) return <EmptyState compact icon="supervisor" title="No pending requests" />;
+  const { t } = useLocale();
+  if (pending.length === 0) return <EmptyState compact icon="supervisor" title={t('No pending requests')} />;
 
   return (
     <div className="table-wrap">
       <table className="table">
-        <caption className="sr-only">Pending supervisor requests</caption>
+        <caption className="sr-only">{t('Pending supervisor requests')}</caption>
         <thead>
           <tr>
-            <th scope="col">Group</th>
-            <th scope="col">Requested supervisor</th>
-            <th scope="col">Highest member GPA</th>
-            <th scope="col">GPA records</th>
-            <th scope="col">Supervisor capacity</th>
-            <th scope="col">Decision</th>
+            <th scope="col">{t('Group')}</th>
+            <th scope="col">{t('Requested supervisor')}</th>
+            <th scope="col">{t('Highest member GPA')}</th>
+            <th scope="col">{t('GPA records')}</th>
+            <th scope="col">{t('Supervisor capacity')}</th>
+            <th scope="col">{t('Decision')}</th>
           </tr>
         </thead>
         <tbody>
@@ -138,11 +139,11 @@ function PendingRequests({ pending, supervisors, requestsOpen, onReview }) {
               <tr key={request.id}>
                 <td><Link to={`/groups/${request.groupId}`}>{request.groupName}</Link></td>
                 <td>{request.supervisorName}</td>
-                <td>{request.highestGpa == null ? '-' : `${Number(request.highestGpa).toFixed(2)} / 4`}</td>
+                <td>{request.highestGpa == null ? '-' : t('{value1} / 4', { value1: Number(request.highestGpa).toFixed(2) })}</td>
                 <td>
                   {request.missingGpaCount > 0
-                    ? `${request.missingGpaCount} of ${request.memberCount} missing`
-                    : request.highestGpa == null ? 'No GPA on record' : 'Complete'}
+                    ? t('{value1} of {value2} missing', { value1: request.missingGpaCount, value2: request.memberCount })
+                    : request.highestGpa == null ? t('No GPA on record') : t('Complete')}
                 </td>
                 <td>{supervisor?.currentGroups ?? request.currentGroups} / {supervisor?.numberOfGroups ?? request.numberOfGroups}</td>
                 <td>
@@ -151,24 +152,20 @@ function PendingRequests({ pending, supervisors, requestsOpen, onReview }) {
                       className="btn btn-primary btn-small"
                       danger={false}
                       disabled={Boolean(blocked)}
-                      ariaLabel={`Approve request for ${request.groupName}`}
-                      title="Approve supervisor request?"
-                      message={`Assign ${request.supervisorName} as the supervisor for ${request.groupName}.`}
-                      confirmLabel="Approve and assign"
+                      ariaLabel={t('Approve request for {name}', { name: request.groupName })}
+                      title={t('Approve supervisor request?')}
+                      message={t('Assign {value1} as the supervisor for {value2}.', { value1: request.supervisorName, value2: request.groupName })}
+                      confirmLabel={t('Approve and assign')}
                       onConfirm={() => onReview(request, approveSupervisorRequest)}
-                    >
-                      Approve
-                    </ConfirmButton>
+                    >{t('Approve')}</ConfirmButton>
                     <ConfirmButton
                       className="btn btn-secondary btn-small"
-                      ariaLabel={`Reject request for ${request.groupName}`}
-                      title="Reject supervisor request?"
-                      message={`Reject ${request.groupName}’s request for ${request.supervisorName}.${requestsOpen ? ' The group can submit another request while the period is open.' : ''}`}
-                      confirmLabel="Reject request"
+                      ariaLabel={t('Reject request for {name}', { name: request.groupName })}
+                      title={t('Reject supervisor request?')}
+                      message={t('Reject {value1}’s request for {value2}.{value3}', { value1: request.groupName, value2: request.supervisorName, value3: requestsOpen ? ' The group can submit another request while the period is open.' : '' })}
+                      confirmLabel={t('Reject request')}
                       onConfirm={() => onReview(request, rejectSupervisorRequest)}
-                    >
-                      Reject
-                    </ConfirmButton>
+                    >{t('Reject')}</ConfirmButton>
                   </div>
                   {blocked && <p className="meta">{blocked}</p>}
                 </td>
@@ -182,6 +179,7 @@ function PendingRequests({ pending, supervisors, requestsOpen, onReview }) {
 }
 
 export default function SupervisorRequestsPanel({ supervisors, onRefreshSupervisors }) {
+  const { t, locale } = useLocale();
   const toast = useToast();
   const { data, loading, error, reload } = useApi(loadRequests, []);
 
@@ -201,32 +199,27 @@ export default function SupervisorRequestsPanel({ supervisors, onRefreshSupervis
 
   return (
     <Card
-      title="Supervisor requests"
+      title={t('Supervisor requests')}
       icon="supervisor"
       actions={data && (
         <button type="button" className="btn btn-secondary btn-small" onClick={refresh}>
-          <Icon name="refresh" size={16} /> Refresh requests
-        </button>
+          <Icon name="refresh" size={16} />{' ' + t('Refresh requests')}</button>
       )}
     >
-      {loading ? <Loading text="Loading requests..." /> : error ? <ErrorMessage error={error} onRetry={reload} /> : (
+      {loading ? <Loading text={t('Loading requests...')} /> : error ? <ErrorMessage error={error} onRetry={reload} /> : (
         <div className="stack">
-          <p>
-            Create semester groups on the <Link to="/groups">Groups page</Link>, then open requests. Close requests before
-            reviewing assignments. For each supervisor, approve the pending group with the highest individual member GPA first.
-            If groups tie, choose which one to approve.
-          </p>
+          <p>{t('Create semester groups on the') + ' '}<Link to="/groups">{t('Groups page')}</Link>{t(', then open requests. Close requests before reviewing assignments. For each supervisor, approve the pending group with the highest individual member GPA first. If groups tie, choose which one to approve.')}</p>
           <RequestPeriod allocation={data.allocation} hasPending={pending.length > 0} onChanged={reload} />
           <PendingRequests pending={pending} supervisors={supervisors} requestsOpen={data.allocation.requestsOpen} onReview={review} />
           {history.length > 0 && (
             <details>
-              <summary className="link-text">Request history ({history.length})</summary>
+              <summary className="link-text">{t('Request history (')}{history.length})</summary>
               <ul className="list mt-2">
                 {history.map((request) => (
                   <li key={request.id} className="row row-between">
                     <span>
                       <strong>{request.groupName}</strong> · {request.supervisorName}
-                      <span className="meta"> · {request.semesterName} · Requested {formatDate(request.requestedAt)}</span>
+                      <span className="meta"> · {request.semesterName}{' ' + t('· Requested') + ' '}{formatDate(request.requestedAt, locale)}</span>
                     </span>
                     <StatusBadge status={request.status} />
                   </li>

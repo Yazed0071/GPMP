@@ -1,3 +1,4 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 import { useRef, useState } from 'react';
 import Icon from './Icon.jsx';
 import { formatFileSize } from '../../utils/format.js';
@@ -22,14 +23,15 @@ export default function FileDrop({
   hint,
   disabled = false,
 }) {
+  const { t } = useLocale();
   const inputRef = useRef(null);
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState('');
 
   const isVideo = kind === 'video';
   const defaultHint = isVideo
-    ? `MP4, WebM or MOV - up to ${MAX_VIDEO_MB} MB`
-    : `PDF, Word, PowerPoint, Excel, text, images or ZIP - up to ${MAX_FILE_MB} MB each`;
+    ? t('MP4, WebM or MOV - up to {maximum} MB', { maximum: MAX_VIDEO_MB })
+    : t('PDF, Word, PowerPoint, Excel, text, images or ZIP - up to {maximum} MB each', { maximum: MAX_FILE_MB });
 
   function handleFiles(fileList) {
     const chosen = Array.from(fileList || []);
@@ -40,11 +42,11 @@ export default function FileDrop({
     const valid = [];
     for (const file of chosen.slice(0, limit)) {
       const problem = checkFile(file, kind);
-      if (problem) problems.push(`${file.name}: ${problem}`);
+      if (problem) problems.push(`${file.name}: ${t(problem)}`);
       else valid.push(file);
     }
     if (chosen.length > limit) {
-      problems.push(multiple ? `You can upload up to ${limit} files at once.` : 'Please choose only one file.');
+      problems.push(multiple ? t('You can upload up to {limit} files at once.', { limit }) : t('Please choose only one file.'));
     }
 
     setError(problems.join(' '));
@@ -61,7 +63,7 @@ export default function FileDrop({
 
   return (
     <div className="form-field">
-      <label htmlFor={id}>{label}</label>
+      <label htmlFor={id}>{t(label)}</label>
       <div
         className={`file-drop${dragging ? ' dragging' : ''}${disabled ? ' disabled' : ''}`}
         onDragOver={(event) => {
@@ -76,10 +78,10 @@ export default function FileDrop({
           <Icon name={isVideo ? 'video' : 'upload'} size={24} />
         </span>
         <p>
-          <strong>Drag {multiple ? 'files' : 'a file'} here</strong> or{' '}
-          <span className="link-text">browse</span>
+          <strong>{t('Drag') + ' '}{multiple ? t('files') : t('a file')}{' ' + t('here')}</strong>{' ' + t('or')}{' '}
+          <span className="link-text">{t('browse')}</span>
         </p>
-        <p className="field-hint">{hint || defaultHint}</p>
+        <p className="field-hint">{hint ? t(hint) : defaultHint}</p>
         <input
           ref={inputRef}
           id={id}
@@ -106,7 +108,7 @@ export default function FileDrop({
                   type="button"
                   className="btn btn-ghost btn-icon btn-small"
                   onClick={() => onRemove(index)}
-                  aria-label={`Remove ${file.name}`}
+                  aria-label={t('Remove {value1}', { value1: file.name })}
                 >
                   <Icon name="x" size={16} />
                 </button>

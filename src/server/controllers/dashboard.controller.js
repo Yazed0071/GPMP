@@ -60,7 +60,7 @@ async function getGroupsOverview(groupIds) {
   const where = groupCondition('g.GroupID', groupIds);
 
   const rows = await query(
-    `SELECT g.GroupID AS id, g.GroupName AS name,
+    `SELECT g.GroupID AS id, g.GroupName AS name, g.ProjectStage AS projectStage,
             p.ProjectID AS projectId, p.ProjectTitle AS projectTitle, p.Status AS projectStatus,
             su.Name AS supervisorName, eu.Name AS examinerName,
             (SELECT COUNT(*) FROM student s WHERE s.GroupID = g.GroupID) AS memberCount,
@@ -339,6 +339,7 @@ async function buildStudentDashboard(user) {
     group: {
       id: group.id,
       name: group.name,
+      projectStage: group.projectStage,
       memberCount: group.memberCount,
       supervisorName: group.supervisorName,
       examinerName: group.examinerName,
@@ -380,6 +381,7 @@ function toStaffGroup(group) {
   return {
     id: group.id,
     name: group.name,
+    projectStage: group.projectStage,
     projectId: group.projectId,
     projectTitle: group.projectTitle,
     projectStatus: group.projectStatus,
@@ -474,7 +476,7 @@ const ROLE_NAMES = ['Student', 'Supervisor', 'Examiner', 'Administrator'];
 // Groups that still miss a supervisor, an examiner or a project (shown as "needs attention")
 async function getGroupsNeedingAttention() {
   const rows = await query(
-    `SELECT g.GroupID AS id, g.GroupName AS name,
+    `SELECT g.GroupID AS id, g.GroupName AS name, g.ProjectStage AS projectStage,
             (g.SupervisorID IS NULL) AS noSupervisor, (g.ExaminerID IS NULL AND NOT EXISTS(SELECT 1 FROM group_examiner ge WHERE ge.GroupID = g.GroupID)) AS noExaminer,
             (p.ProjectID IS NULL) AS noProject,
             (SELECT COUNT(*) FROM student s WHERE s.GroupID = g.GroupID) AS memberCount
@@ -487,6 +489,7 @@ async function getGroupsNeedingAttention() {
   return rows.map((row) => ({
     id: row.id,
     name: row.name,
+    projectStage: row.projectStage,
     memberCount: row.memberCount,
     issues: [
       row.noSupervisor && 'No supervisor',

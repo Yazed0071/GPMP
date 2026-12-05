@@ -1,3 +1,4 @@
+import { useLocale } from '../context/LocaleContext.jsx';
 import { useState } from 'react';
 import PageHeader from '../components/common/PageHeader.jsx';
 import Loading from '../components/common/Loading.jsx';
@@ -14,6 +15,7 @@ import { getResources, deleteResource } from '../api/resources.js';
 import '../styles/resources.css';
 
 export default function ResourcesPage() {
+  const { t } = useLocale();
   const { hasRole } = useAuth();
   const toast = useToast();
   const canAdd = hasRole('Supervisor', 'Administrator');
@@ -61,20 +63,19 @@ export default function ResourcesPage() {
   // ----- Render -----
   let content;
   if (loading) {
-    content = <Loading text="Loading resources..." />;
+    content = <Loading text={t('Loading resources...')} />;
   } else if (error) {
     content = <ErrorMessage error={error} onRetry={reload} />;
   } else if (resources.length === 0) {
     content = (
       <EmptyState
         icon="book"
-        title="No resources yet"
-        message={canAdd ? 'Add the first tutorial, guide or tool for your students.' : 'Helpful links will appear here soon.'}
+        title={t('No resources yet')}
+        message={canAdd ? t('Add the first tutorial, guide or tool for your students.') : t('Helpful links will appear here soon.')}
         action={
           canAdd && (
             <button type="button" className="btn btn-primary" onClick={openNew}>
-              <Icon name="plus" size={18} /> Add resource
-            </button>
+              <Icon name="plus" size={18} />{' ' + t('Add resource')}</button>
           )
         }
       />
@@ -83,8 +84,8 @@ export default function ResourcesPage() {
     content = (
       <EmptyState
         icon="search"
-        title="No resources found"
-        message="Try another word or category."
+        title={t('No resources found')}
+        message={t('Try another word or category.')}
         action={
           <button
             type="button"
@@ -93,9 +94,7 @@ export default function ResourcesPage() {
               setSearch('');
               setCategory('all');
             }}
-          >
-            Show all resources
-          </button>
+          >{t('Show all resources')}</button>
         }
       />
     );
@@ -112,27 +111,25 @@ export default function ResourcesPage() {
   return (
     <>
       <PageHeader
-        title="Resources & Tools"
-        subtitle="Guides, tutorials and tools to help you through every stage of your graduation project."
+        title={t('Resources & Tools')}
+
         actions={
           canAdd && (
             <button type="button" className="btn btn-primary" onClick={openNew}>
-              <Icon name="plus" size={18} /> Add resource
-            </button>
+              <Icon name="plus" size={18} />{' ' + t('Add resource')}</button>
           )
         }
       />
 
       {resources.length > 0 && (
         <div className="res-toolbar">
-          <div className="res-filters" role="group" aria-label="Filter by category">
+          <div className="res-filters" role="group" aria-label={t('Filter by category')}>
             <button
               type="button"
               className={category === 'all' ? 'res-chip res-chip-active' : 'res-chip'}
               onClick={() => setCategory('all')}
               aria-pressed={category === 'all'}
-            >
-              All resources <span className="res-chip-count">{resources.length}</span>
+            >{t('All resources') + ' '}<span className="res-chip-count">{resources.length}</span>
             </button>
             {RESOURCE_CATEGORIES.map((c) => (
               <button
@@ -142,22 +139,20 @@ export default function ResourcesPage() {
                 onClick={() => setCategory(c.value)}
                 aria-pressed={category === c.value}
               >
-                <span aria-hidden="true">{c.emoji}</span> {c.label}
+                <span aria-hidden="true">{c.emoji}</span> {t(c.label)}
                 <span className="res-chip-count">{countOf(c.value)}</span>
               </button>
             ))}
           </div>
 
           <div className="res-search">
-            <label htmlFor="res-search" className="sr-only">
-              Search resources
-            </label>
+            <label htmlFor="res-search" className="sr-only">{t('Search resources')}</label>
             <div className="input-with-icon">
               <Icon name="search" size={16} />
               <input
                 id="res-search"
                 type="search"
-                placeholder="Search resources..."
+                placeholder={t('Search resources...')}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />

@@ -7,15 +7,16 @@ import { imageInfo } from '../utils/imageInfo.js';
 import { getUploadPath, storedFileExists } from '../utils/paths.js';
 import { requireFields, oneOf, toInt, checkMaxLength } from '../utils/validate.js';
 import { getGroupUserIds } from '../services/access.js';
+import { getStaffChatChannels, getStaffChatMembers } from '../services/staffChat.js';
 import { notify } from '../services/notify.js';
 import { readEmailOptions, sendOptionalUpdateEmail } from '../services/optionalUpdateEmail.js';
 import { emitToRoom, emitToUser } from '../socket.js';
 import { emitNotificationSync, VISIBLE_NOTIFICATION_SQL } from './notifications.controller.js';
 import { lockGroupRow, removeStoredFiles } from './files.controller.js';
 
-const CHANNEL_ROLES = { Group: ['Supervisor', 'Student'], Students: ['Student'] };
+const CHANNEL_ROLES = { Group: ['Supervisor', 'Student'], Students: ['Student'], Staff: ['Supervisor', 'Examiner'] };
 const CHANNELS = Object.keys(CHANNEL_ROLES);
-const CHANNEL_TITLES = { Group: 'Group chat', Students: 'Students only' };
+const CHANNEL_TITLES = { Group: 'Group chat', Students: 'Students only', Staff: 'Supervisor & Examiners' };
 const MAX_MESSAGE_LENGTH = 2000;
 const PAGE_SIZE = 50;
 const DOWNLOAD_MIME = 'application/octet-stream';
@@ -91,7 +92,7 @@ function roomFor(groupId, channel) {
 async function emitChatEvent(groupId, channel, event, message) {
   try {
     // Membership updates and socket room refreshes can be separated by notification work.
-    const members = channel === 'Students' ? await getChannelMemberIds(groupId, channel) : undefined;
+    const members = channel === 'Group' ? undefined : await getChannelMemberIds(groupId, channel);
     emitToRoom(roomFor(groupId, channel), event, message, members);
   } catch (err) {
     console.error('[chat] Could not deliver live message event:', err.message);
@@ -108,7 +109,9 @@ function channelLink(groupId, channel) {
 }
 
 async function getChannelRecipients(actor, groupId, channel, read) {
-  const members = await getMembersOfGroups([groupId], read);
+  const members = channel === 'Staff'
+    ? await getStaffChatMembers([groupId], read)
+    : await getMembersOfGroups([groupId], read);
   return members.filter((member) => member.id !== actor.id && CHANNEL_ROLES[channel].includes(member.role))
     .map((member) => member.id);
 }
@@ -117,7 +120,7 @@ function announceChatUpdate(actor, choice, message, recipientIds, edited = false
   const files = message.attachments.map(({ fileName }) => fileName).join(', ');
   const action = edited ? 'edited a chat message' : 'sent a chat message';
   return sendOptionalUpdateEmail({
-    actor, choice, groupId: message.groupId, recipientIds,
+    actor, choice, groupId: message.groupId, recipientIds, staffChat: message.channel === 'Staff',
     subject: edited ? 'Edited GPMP chat message' : 'New GPMP chat message',
     text: [`${actor.name} ${action}.`, message.text, files && `Attachments: ${files}`].filter(Boolean).join('\n\n'),
     link: channelLink(message.groupId, message.channel),
@@ -159,7 +162,8 @@ function countFromTitle(title) {
 
 /* The channels the user belongs to: [{ groupId, groupName, channel }], ordered by group name.
  * Student    -> the Group and Students channels of their own group
- * Supervisor -> the Group channel of every group they supervise */
+ * Supervisor -> Group and Staff channels of the groups they supervise
+ * Examiner   -> Staff channels of their assigned groups */
 async function getUserChannels(user, read = query) {
   if (user.role === 'Student') {
     if (!user.groupId) return [];
@@ -178,10 +182,11 @@ async function getUserChannels(user, read = query) {
          FROM project_group WHERE SupervisorID = ? ORDER BY GroupName`,
       [user.supervisorId]
     );
-    return groups.map((g) => ({ ...g, channel: 'Group' }));
+    const staff = await getStaffChatChannels(user, read);
+    return [...groups.map((g) => ({ ...g, channel: 'Group' })), ...staff];
   }
 
-  return [];
+  return getStaffChatChannels(user, read);
 }
 
 /* Checks the groupId + channel sent by the client and that the user is a member of that channel.
@@ -190,8 +195,6 @@ async function getUserChannels(user, read = query) {
 export async function assertChannelMember(user, groupIdValue, channelValue, read = query) {
   requireFields({ groupId: groupIdValue, channel: channelValue }, { groupId: 'Group', channel: 'Channel' });
   const groupId = toInt(groupIdValue, 'Group id', { min: 1 });
-  // Historical messages keep their stored type, including when reached through an attachment or message ID.
-  if (channelValue === 'Staff') throw new HttpError(403, 'You do not have access to this chat.');
   const channel = oneOf(channelValue, CHANNELS, 'Channel');
 
   const channels = await getUserChannels(user, read);
@@ -204,8 +207,14 @@ export async function assertChannelMember(user, groupIdValue, channelValue, read
 }
 
 // UserIDs of the (active) members of a channel
-function getChannelMemberIds(groupId, channel) {
+async function getChannelMemberIds(groupId, channel) {
+  if (channel === 'Staff') return (await getStaffChatMembers([groupId])).map(({ id }) => id);
   return getGroupUserIds(groupId, { supervisor: channel === 'Group' });
+}
+
+async function emitChatNotification(userId, event, data, groupId, channel) {
+  if (channel === 'Staff' && !(await getChannelMemberIds(groupId, channel)).includes(userId)) return;
+  emitToUser(userId, event, data);
 }
 
 // Members of several groups with their names: [{ groupId, id, name, role }]
@@ -293,7 +302,7 @@ async function notifyChannelMembers(recipientIds, message, label) {
       now,
       existing[0].id,
     ]);
-    emitToUser(userId, 'notification:updated', {
+    await emitChatNotification(userId, 'notification:updated', {
       id: existing[0].id,
       type: 'Message',
       title,
@@ -301,11 +310,13 @@ async function notifyChannelMembers(recipientIds, message, label) {
       link,
       isRead: false,
       createdAt: now.toISOString(),
-    });
+    }, message.groupId, message.channel);
   }
 
-  // notify() inserts the rows and sends 'notification:new' (it never throws)
-  await notify(needNewNotification, { type: 'Message', title: notificationTitle(1, label), message: preview, link });
+  const deliver = message.channel === 'Staff'
+    ? (userId, event, data) => emitChatNotification(userId, event, data, message.groupId, message.channel)
+    : undefined;
+  await notify(needNewNotification, { type: 'Message', title: notificationTitle(1, label), message: preview, link }, deliver);
 }
 
 /* GET /api/chat/channels
@@ -318,7 +329,8 @@ export async function listChannels(req, res) {
     return;
   }
 
-  const groupIds = [...new Set(channels.map((c) => c.groupId))];
+  const groupIds = [...new Set(channels.filter((c) => c.channel !== 'Staff').map((c) => c.groupId))];
+  const staffGroupIds = channels.filter((c) => c.channel === 'Staff').map((c) => c.groupId);
 
   // The newest message of every channel of these groups
   const lastMessages = await query(
@@ -326,18 +338,19 @@ export async function listChannels(req, res) {
             m.SenderUserID AS senderId, COALESCE(u.Name, 'Former user') AS senderName
        FROM chat_message m
        JOIN (SELECT MAX(ChatID) AS lastId FROM chat_message
-              WHERE GroupID IN (?) AND MsgType IN (?) GROUP BY GroupID, MsgType) latest
+              WHERE (GroupID, MsgType) IN (?) GROUP BY GroupID, MsgType) latest
          ON latest.lastId = m.ChatID
        LEFT JOIN \`user\` u ON u.UserID = m.SenderUserID`,
-    [groupIds, CHANNELS]
+    [channels.map(({ groupId, channel }) => [groupId, channel])]
   );
-  const members = await getMembersOfGroups(groupIds);
+  const members = groupIds.length ? await getMembersOfGroups(groupIds) : [];
+  const staffMembers = await getStaffChatMembers(staffGroupIds);
   const unreadCounts = await getUnreadCounts(req.user, channels);
 
   const result = channels.map((c) => {
     const last = lastMessages.find((m) => m.groupId === c.groupId && m.channel === c.channel);
     const allowedRoles = CHANNEL_ROLES[c.channel];
-    const channelMembers = members
+    const channelMembers = (c.channel === 'Staff' ? staffMembers : members)
       .filter((m) => m.groupId === c.groupId && allowedRoles.includes(m.role))
       .sort((a, b) => allowedRoles.indexOf(a.role) - allowedRoles.indexOf(b.role) || a.name.localeCompare(b.name))
       .map((m) => ({ id: m.id, name: m.name, role: m.role }));
@@ -566,6 +579,8 @@ export async function deleteMessage(req, res) {
 
   const paths = await withTransaction(async (conn) => {
     await lockGroupRow(conn, row.GroupID);
+    const read = async (sql, params) => (await conn.query(sql, params))[0];
+    await assertChannelMember(req.user, row.GroupID, row.MsgType, read);
     const [attachments] = await conn.query('SELECT FilePath FROM chat_attachment WHERE ChatID = ?', [id]);
     const [result] = await conn.query('DELETE FROM chat_message WHERE ChatID = ? AND SenderUserID = ?', [id, req.user.id]);
     if (result.affectedRows === 0) throw new HttpError(404, 'Message not found');
@@ -597,7 +612,7 @@ export async function deleteMessage(req, res) {
           preview,
           notification.id,
         ]);
-        emitToUser(userId, 'notification:updated', {
+        await emitChatNotification(userId, 'notification:updated', {
           id: notification.id,
           type: 'Message',
           title,
@@ -605,7 +620,7 @@ export async function deleteMessage(req, res) {
           link: channelLink(row.GroupID, row.MsgType),
           isRead: false,
           silent: true, // a correction, not news: the bell must not pop up a toast
-        });
+        }, row.GroupID, row.MsgType);
       }
       await emitNotificationSync(userId);
     } catch (err) {

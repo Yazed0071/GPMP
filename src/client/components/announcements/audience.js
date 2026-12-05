@@ -9,8 +9,8 @@ export const TARGET_ROLE_LABELS = {
 };
 
 // "Everyone", "Students", "Team Alpha" or "Team Alpha · Students"
-export function audienceLabel(announcement) {
-  const roleLabel = TARGET_ROLE_LABELS[announcement.targetRole] || 'Everyone';
+export function audienceLabel(announcement, t = (text) => text) {
+  const roleLabel = t(TARGET_ROLE_LABELS[announcement.targetRole] || 'Everyone');
   if (!announcement.group) return roleLabel;
   return announcement.targetRole === 'All' ? announcement.group.name : `${announcement.group.name} · ${roleLabel}`;
 }

@@ -1,3 +1,4 @@
+import { useLocale } from './LocaleContext.jsx';
 import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import Icon from '../components/common/Icon.jsx';
 
@@ -10,10 +11,11 @@ const ICONS = { success: 'check', info: 'info', error: 'alert' };
 let nextId = 1;
 
 export function ToastProvider({ children }) {
+  const { t } = useLocale();
   const [toasts, setToasts] = useState([]);
 
   const dismiss = useCallback((id) => {
-    setToasts((list) => list.filter((t) => t.id !== id));
+    setToasts((list) => list.filter((toast) => toast.id !== id));
   }, []);
 
   const show = useCallback(
@@ -43,17 +45,17 @@ export function ToastProvider({ children }) {
     <ToastContext.Provider value={value}>
       {children}
       <div className="toast-container" role="status" aria-live="polite">
-        {toasts.map((t) => (
-          <div key={t.id} className={`toast toast-${t.type}`}>
+        {toasts.map((toast) => (
+          <div key={toast.id} className={`toast toast-${toast.type}`}>
             <span className="toast-icon">
-              <Icon name={ICONS[t.type]} size={18} />
+              <Icon name={ICONS[toast.type]} size={18} />
             </span>
-            <span className="toast-text">{t.text}</span>
+            <span className="toast-text">{t(toast.text)}</span>
             <button
               type="button"
               className="toast-close"
-              onClick={() => dismiss(t.id)}
-              aria-label="Close message"
+              onClick={() => dismiss(toast.id)}
+              aria-label={t('Close message')}
             >
               <Icon name="x" size={16} />
             </button>

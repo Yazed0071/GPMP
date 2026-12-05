@@ -1,3 +1,4 @@
+import { useCalendarText } from '../components/calendar/calendarText.js';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import PageHeader from '../components/common/PageHeader.jsx';
@@ -49,6 +50,7 @@ function isSmallScreen() {
 }
 
 export default function CalendarPage() {
+  const { t, locale } = useCalendarText();
   const { user } = useAuth();
   const { groups } = useMyGroups();
   const [searchParams] = useSearchParams();
@@ -159,12 +161,12 @@ export default function CalendarPage() {
   return (
     <>
       <PageHeader
-        title="Calendar"
-        subtitle="Meetings, deadlines, presentations and academic dates in one place."
+        title={t("Calendar")}
+
         actions={
           canAdd && (
             <button type="button" className="btn btn-primary" onClick={() => openCreate(todayISO())}>
-              <Icon name="plus" size={18} /> {studentView ? 'Schedule Meeting' : 'Add Event'}
+              <Icon name="plus" size={18} /> {t(studentView ? 'Schedule Meeting' : 'Add Event')}
             </button>
           )
         }
@@ -173,7 +175,7 @@ export default function CalendarPage() {
       {studentView && !user.groupId && (
         <div className="alert alert-info mb-2">
           <Icon name="info" size={18} />
-          <span>You are not in a group yet, so you see the shared academic calendar only.</span>
+          <span>{t("You are not in a group yet, so you see the shared academic calendar only.")}</span>
         </div>
       )}
 
@@ -181,11 +183,11 @@ export default function CalendarPage() {
         <div className="cal-filters">
           <GroupSelect
             id="calendar-group"
-            label="Show calendar of"
+            label={t("Show calendar of")}
             value={groupId}
             onChange={setGroupId}
             includeAll
-            allLabel={role === 'Administrator' ? 'All groups + academic calendar' : 'All my groups + academic calendar'}
+            allLabel={t(role === 'Administrator' ? 'All groups + academic calendar' : 'All my groups + academic calendar')}
           />
         </div>
       )}
@@ -198,7 +200,7 @@ export default function CalendarPage() {
                 type="button"
                 className="btn btn-secondary btn-icon btn-small"
                 onClick={() => setMonth((m) => addMonths(m, -1))}
-                aria-label="Previous month"
+                aria-label={t("Previous month")}
               >
                 <Icon name="chevronLeft" size={18} />
               </button>
@@ -207,14 +209,12 @@ export default function CalendarPage() {
                 className="btn btn-secondary btn-small"
                 onClick={() => setMonth(startOfMonth(new Date()))}
                 disabled={isThisMonth}
-              >
-                Today
-              </button>
+              > {t("Today")} </button>
               <button
                 type="button"
                 className="btn btn-secondary btn-icon btn-small"
                 onClick={() => setMonth((m) => addMonths(m, 1))}
-                aria-label="Next month"
+                aria-label={t("Next month")}
               >
                 <Icon name="chevronRight" size={18} />
               </button>
@@ -223,12 +223,12 @@ export default function CalendarPage() {
               </h2>
               {monthData.loading && <Loading inline text="" />}
             </div>
-            <Tabs tabs={VIEWS} active={view} onChange={setView} ariaLabel="Calendar view" />
+            <Tabs tabs={VIEWS.map((tab) => ({ ...tab, label: t(tab.label) }))} active={view} onChange={setView} ariaLabel={t("Calendar view")} />
           </div>
 
           {monthData.error ? (
             <div className="cal-error">
-              <ErrorMessage error={monthData.error} onRetry={monthData.reload} title="Could not load the calendar" />
+              <ErrorMessage error={monthData.error} onRetry={monthData.reload} title={t("Could not load the calendar")} />
             </div>
           ) : view === 'month' ? (
             <MonthGrid
@@ -245,14 +245,14 @@ export default function CalendarPage() {
             <AgendaList month={month} itemsByDay={itemsByDay} onItemClick={handleItemClick} />
           )}
 
-          <div className="cal-legend" aria-label="Colors">
+          <div className="cal-legend" aria-label={t("Colors")}>
             {CALENDAR_TYPES.map((type) => (
-              <span key={type} className="cal-legend-item">
-                <span className={`cal-dot cal-dot-${statusColor(type)}`} aria-hidden="true" /> {type}
+              <span key={t(type)} className="cal-legend-item">
+                <span className={`cal-dot cal-dot-${statusColor(type)}`} aria-hidden="true" /> {t(type)}
               </span>
             ))}
             {canAdd && view === 'month' && (
-              <span className="cal-legend-hint hide-mobile">Tip: click a day to add an event.</span>
+              <span className="cal-legend-hint hide-mobile">{t("Tip: click a day to add an event.")}</span>
             )}
           </div>
         </Card>
@@ -260,14 +260,14 @@ export default function CalendarPage() {
         <aside className="cal-side">
           {upcomingData.loading ? (
             <Card>
-              <Loading text="Loading upcoming items..." />
+              <Loading text={t("Loading upcoming items...")} />
             </Card>
           ) : upcomingData.error ? (
             <ErrorMessage error={upcomingData.error} onRetry={upcomingData.reload} />
           ) : (
             <>
               <CalendarCountdown items={upcoming} onOpen={handleItemClick} />
-              <Card title="Upcoming" subtitle={`Next ${UPCOMING_DAYS} days`} icon="clock" iconColor="blue" flush>
+              <Card title={t("Upcoming")} subtitle={t('Next {count} days', { count: UPCOMING_DAYS })} icon="clock" iconColor="blue" flush>
                 <UpcomingList items={upcoming.slice(0, 6)} onSelect={handleItemClick} />
               </Card>
             </>

@@ -53,12 +53,14 @@ A **channel** is one group plus one type (`chat_message.MsgType`):
 | --- | --- | --- |
 | `Group` | the group's students + its supervisor | `group:<groupId>` |
 | `Students` | the group's students | `students:<groupId>` |
+| `Staff` | the assigned supervisor + all assigned examiners | `staff:<groupId>` |
 
 - Students have the `Group` and `Students` channels of their own group.
-- Supervisors have the `Group` channel of every group they supervise.
-- Examiners and administrators have no chat channels. They get an empty list and 403 on messages.
+- Supervisors have `Group` and `Staff` for every group they supervise.
+- Examiners have only `Staff` for the groups they examine.
+- Administrators, including the owner, have no chat channels.
 
-Legacy `Staff` messages and attachments are retained in the database. Their message, attachment, and chat summary routes return 403.
+`Staff` is labelled **Supervisor & Examiners**. Students cannot list or access it. Current assigned staff can access its history, attachments, and chat summary.
 
 A user who is removed from a group loses access immediately (UC6 exceptional flow): every request
 checks membership again, and the answer is 403 `"You do not have access to this chat."`.
@@ -128,7 +130,7 @@ A busy chat must not flood the notification list. For each recipient:
 The number in the title is what `unreadCount` (per channel) and `/api/chat/unread-count` add up.
 Opening the channel (PATCH `/read`) marks it read, so the next message starts a new notification.
 
-Links without a channel (`/chat?groupId=1`) open Group chat. Retired Staff previews are excluded from notification lists and unread counts.
+Links without a channel open the first channel available for that group. Staff notification previews and unread counts are restricted to current assigned staff. Assignment changes refresh open chat lists.
 
 ---
 
@@ -270,10 +272,22 @@ Supervisors/admins add resources; edit/delete buttons appear only where `canEdit
 
 `npm run test:smoke` (see the main README) covers this area: the chat channels of each role, sending
 a message and receiving it live over Socket.IO (and not in another group), unread counts and marking a
-channel read, 403 for retired Staff requests / examiner / another group / admin, deleting your own
+channel read, 403 for students accessing Staff, examiners accessing Group or Students, unrelated staff, and administrators, deleting your own
 message, announcement visibility for every role, notifications (read-all, someone else's → 404) and
 adding, editing and deleting resources (including a non-http link → 400).
 
 Handy demo steps: sign in as **student1** and **student2** in two browsers, open `/chat` in both and
 type - messages appear instantly and the other user's bell shows "New message in Team Alpha - Group chat",
 which becomes "2 new messages ..." instead of a second notification.
+
+---
+
+## 9. Calendar events - `/api/events`
+
+`POST /api/events` accepts `groupIds`, a nonempty array of positive integer group IDs. Repeated IDs are ignored. Use `groupId` for a legacy single-group request. A null or omitted `groupId` selects the shared academic calendar when `groupIds` is absent. Sending both fields returns `400`.
+
+The server checks permissions for every selected calendar. Students can schedule meetings in their own group. Supervisors can schedule events in their supervised groups. Creation on shared or archived calendars is reserved for administrators. The server saves one independent event per group in a single transaction. The `201` response includes the first event's fields and, when `groupIds` is supplied, an `events` array in selection order. `conflicts` and `warning` cover existing overlaps across the selected calendars. Edit or delete each copy by its own event ID. A copy stays on its original calendar.
+
+`GET /api/events/conflicts` accepts comma-separated `groupIds` or the legacy `groupId`. It checks access to each selected group and returns `{ conflicts, warning }` with each overlapping event listed once. Supervisors also see overlaps on their other supervised calendars.
+
+In-app notifications go to the combined audience after all copies are saved. Set `sendEmailAnnouncement: true` to email the eligible recipients and the sender once each. The email for a multi-group event links to its date on the Calendar page.

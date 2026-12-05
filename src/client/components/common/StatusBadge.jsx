@@ -1,3 +1,4 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 const STATUS_COLORS = {
   // Project status
   Proposed: 'blue',
@@ -66,11 +67,12 @@ export function statusColor(status) {
 }
 
 export default function StatusBadge({ status, children, dot = false, className = '' }) {
+  const { t } = useLocale();
   if (!status && !children) return null;
   return (
     <span className={`badge badge-${statusColor(status)} ${className}`.trim()}>
       {dot && <span className="badge-dot" aria-hidden="true" />}
-      {children || status}
+      {children || t(status)}
     </span>
   );
 }

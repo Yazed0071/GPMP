@@ -1,3 +1,4 @@
+import { useLocale } from '../context/LocaleContext.jsx';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import PageHeader from '../components/common/PageHeader.jsx';
@@ -27,6 +28,7 @@ const TABS = [
 
 // Supervisors and administrators: record and review the attendance of a group
 function StaffAttendance() {
+  const { t } = useLocale();
   const [searchParams, setSearchParams] = useSearchParams();
   const [groupId] = useGroupParam();
   const { groups, loading: groupsLoading, error: groupsError, reload: reloadGroups } = useMyGroups();
@@ -71,15 +73,15 @@ function StaffAttendance() {
     });
   }
 
-  if (groupsLoading) return <Loading text="Loading your groups..." />;
+  if (groupsLoading) return <Loading text={t('Loading your groups...')} />;
   if (groupsError) return <ErrorMessage error={groupsError} onRetry={reloadGroups} />;
   if (groups.length === 0) {
     return (
       <Card>
         <EmptyState
           icon="users"
-          title="No groups yet"
-          message="Attendance is recorded for the meetings of the groups you supervise."
+          title={t('No groups yet')}
+          message={t('Attendance is recorded for the meetings of the groups you supervise.')}
         />
       </Card>
     );
@@ -101,18 +103,18 @@ function StaffAttendance() {
 
       {tab === 'sessions' &&
         (sessionsData.loading ? (
-          <Loading text="Loading sessions..." />
+          <Loading text={t('Loading sessions...')} />
         ) : sessionsData.error ? (
           // exceptional flow: attendance cannot be recorded until the list loads
-          <ErrorMessage error={sessionsData.error} onRetry={sessionsData.reload} title="The attendance page could not be loaded" />
+          <ErrorMessage error={sessionsData.error} onRetry={sessionsData.reload} title={t('The attendance page could not be loaded')} />
         ) : (
           <SessionList sessions={sessionsData.data} groupId={groupId} onOpen={openSession} />
         ))}
 
       {tab === 'summary' && (
-        <Card title="Attendance summary" subtitle="Sessions that have started" icon="trendingUp" iconColor="green" flush>
+        <Card title={t('Attendance summary')} subtitle={t('Sessions that have started')} icon="trendingUp" iconColor="green" flush>
           {summaryData.loading ? (
-            <Loading text="Loading the summary..." />
+            <Loading text={t('Loading the summary...')} />
           ) : summaryData.error ? (
             <div className="att-card-padding">
               <ErrorMessage error={summaryData.error} onRetry={summaryData.reload} />
@@ -127,6 +129,7 @@ function StaffAttendance() {
 }
 
 export default function AttendancePage() {
+  const { t } = useLocale();
   const { user } = useAuth();
   const [groupId] = useGroupParam();
   const studentView = isStudent(user.role);
@@ -134,17 +137,16 @@ export default function AttendancePage() {
   return (
     <>
       <PageHeader
-        title={studentView ? 'My Attendance' : 'Attendance'}
+        title={studentView ? t('My Attendance') : t('Attendance')}
         subtitle={
           studentView
-            ? 'Your attendance at group meetings and presentations.'
-            : 'Record who attended each meeting and presentation, and follow attendance rates.'
+            ? t('Your attendance at group meetings and presentations.')
+            : t('Record who attended each meeting and presentation, and follow attendance rates.')
         }
         actions={
           !studentView && (
             <Link className="btn btn-secondary" to={groupId ? `/calendar?groupId=${groupId}` : '/calendar'}>
-              <Icon name="calendar" size={18} /> Schedule a meeting
-            </Link>
+              <Icon name="calendar" size={18} />{' ' + t('Schedule a meeting')}</Link>
           )
         }
       />

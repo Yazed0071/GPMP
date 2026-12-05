@@ -1,3 +1,4 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { downloadChatAttachment, previewChatAttachment } from '../../api/chat.js';
 import { useToast } from '../../context/ToastContext.jsx';
@@ -6,6 +7,7 @@ import Icon from '../common/Icon.jsx';
 import { isChatImageMime } from './chatImageFiles.js';
 
 function InlineChatImage({ id, fileName, mimeType }) {
+  const { t } = useLocale();
   const holder = useRef(null);
   const [inView, setInView] = useState(false);
   const [src, setSrc] = useState(null);
@@ -46,17 +48,18 @@ function InlineChatImage({ id, fileName, mimeType }) {
 
   return (
     <div className="chat-attachment-image" ref={holder}>
-      {failed ? <small>Preview unavailable</small> : src ? (
+      {failed ? <small>{t('Preview unavailable')}</small> : src ? (
         <img src={src} alt={fileName} decoding="async" onError={() => {
           URL.revokeObjectURL(src);
           setFailed(true);
         }} />
-      ) : inView && <span className="sr-only" role="status">Loading image</span>}
+      ) : inView && <span className="sr-only" role="status">{t('Loading image')}</span>}
     </div>
   );
 }
 
 export default function ChatAttachment({ attachment }) {
+  const { t } = useLocale();
   const { id, fileName, fileSize, mimeType } = attachment;
   const toast = useToast();
   const isImage = isChatImageMime(mimeType);
@@ -77,7 +80,7 @@ export default function ChatAttachment({ attachment }) {
     <li className="chat-attachment">
       {isImage && <InlineChatImage id={id} fileName={fileName} mimeType={mimeType} />}
       <button type="button" className="chat-attachment-download" disabled={downloading} onClick={download}
-        title={`Download ${fileName}`} aria-label={`Download ${fileName}`}>
+        title={t('Download {value1}', { value1: fileName })} aria-label={t('Download {value1}', { value1: fileName })}>
         <Icon name="download" size={16} />
         <span className="chat-attachment-details">
           <span className="chat-attachment-name">{fileName}</span>

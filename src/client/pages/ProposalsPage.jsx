@@ -1,3 +1,4 @@
+import { useLocale } from '../context/LocaleContext.jsx';
 import { useState } from 'react';
 import PageHeader from '../components/common/PageHeader.jsx';
 import Card from '../components/common/Card.jsx';
@@ -27,6 +28,7 @@ function filterByTab(proposals, tab) {
 }
 
 export default function ProposalsPage() {
+  const { t } = useLocale();
   const { user } = useAuth();
   const [groupId, setGroupId] = useGroupParam();
   const [tab, setTab] = useState('all');
@@ -60,18 +62,18 @@ export default function ProposalsPage() {
   const visible = filterByTab(all, tab);
 
   let content;
-  if (loading) content = <Loading text="Loading proposals..." />;
+  if (loading) content = <Loading text={t('Loading proposals...')} />;
   else if (error) content = <ErrorMessage error={error} onRetry={reload} />;
   else if (visible.length === 0) {
     content = (
       <Card>
         <EmptyState
           icon="proposal"
-          title={tab === 'mine' ? 'Nothing is waiting for your review' : 'No proposals here'}
+          title={tab === 'mine' ? t('Nothing is waiting for your review') : t('No proposals here')}
           message={
             all.length === 0
-              ? 'Proposals submitted by your groups will appear here.'
-              : 'Try another tab to see the other proposals.'
+              ? t('Proposals submitted by your groups will appear here.')
+              : t('Try another tab to see the other proposals.')
           }
         />
       </Card>
@@ -95,11 +97,11 @@ export default function ProposalsPage() {
   return (
     <>
       <PageHeader
-        title="Proposals"
+        title={t('Proposals')}
         subtitle={
           user.role === 'Examiner'
-            ? 'Review the proposals your groups submitted after their supervisor approved them.'
-            : 'Evaluate project proposals and give feedback to the students.'
+            ? t('Review the proposals your groups submitted after their supervisor approved them.')
+            : t('Evaluate project proposals and give feedback to the students.')
         }
       />
 

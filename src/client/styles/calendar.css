@@ -8,6 +8,45 @@ Used by CalendarPage and the components in components/calendar/
   margin-bottom: 1.25rem;
 }
 
+.cal-calendar-picker {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.cal-calendar-picker legend {
+  margin-bottom: 0.5rem;
+  color: var(--color-heading);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.cal-calendar-scope {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+.cal-calendar-options {
+  display: flex;
+  flex-direction: column;
+  max-height: 180px;
+  overflow-y: auto;
+  padding: 0.25rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+.cal-calendar-options .checkbox {
+  min-height: 40px;
+  padding: 0.4rem 0.6rem;
+  border-radius: var(--radius-sm);
+}
+.cal-calendar-options .checkbox:has(input:checked) {
+  background: var(--color-primary-soft);
+}
+.cal-calendar-options input { flex-shrink: 0; }
+.cal-calendar-options span { overflow-wrap: anywhere; }
+.cal-calendar-options .badge { margin-inline-start: auto; flex-shrink: 0; }
+
 .cal-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 320px;

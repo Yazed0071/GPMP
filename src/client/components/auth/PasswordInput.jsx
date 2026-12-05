@@ -1,9 +1,11 @@
 // PasswordInput: a password box with an eye button that shows or hides the password.
+import { useLocale } from '../../context/LocaleContext.jsx';
 import { useState } from 'react';
 import Icon from '../common/Icon.jsx';
 import '../../styles/auth.css';
 
 export default function PasswordInput({ id, invalid = false, describedBy, ...rest }) {
+  const { t } = useLocale();
   const [visible, setVisible] = useState(false);
 
   return (
@@ -22,10 +24,10 @@ export default function PasswordInput({ id, invalid = false, describedBy, ...res
         type="button"
         className="auth-password-toggle"
         onClick={() => setVisible((isVisible) => !isVisible)}
-        aria-label={visible ? 'Hide password' : 'Show password'}
+        aria-label={visible ? t('Hide password') : t('Show password')}
         aria-controls={id}
         aria-pressed={visible}
-        title={visible ? 'Hide password' : 'Show password'}
+        title={visible ? t('Hide password') : t('Show password')}
       >
         <Icon name={visible ? 'eyeOff' : 'eye'} size={18} />
       </button>

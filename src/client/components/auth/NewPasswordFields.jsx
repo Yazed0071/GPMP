@@ -1,5 +1,6 @@
 // NewPasswordFields: the "new password" and "confirm password" boxes with the live password
 // rules. Used by the reset-password page, the profile page and the administrator's user forms.
+import { useLocale } from '../../context/LocaleContext.jsx';
 import { useState } from 'react';
 import Icon from '../common/Icon.jsx';
 import PasswordInput from './PasswordInput.jsx';
@@ -19,6 +20,7 @@ export default function NewPasswordFields({
   requireStrength = true,
   disabled = false,
 }) {
+  const { t } = useLocale();
   const [generated, setGenerated] = useState('');
   const [copied, setCopied] = useState(false);
 
@@ -51,15 +53,14 @@ export default function NewPasswordFields({
       <div className={`form-field ${errors.password ? 'has-error' : ''}`.trim()}>
         <div className="auth-label-row">
           <label htmlFor={passwordId}>
-            {label}
+            {t(label)}
             <span className="required" aria-hidden="true">
               {' '}*
             </span>
           </label>
           {allowGenerate && (
             <button type="button" className="link-button auth-small-link" onClick={handleGenerate} disabled={disabled}>
-              <Icon name="refresh" size={14} /> Generate
-            </button>
+              <Icon name="refresh" size={14} />{' ' + t('Generate')}</button>
           )}
         </div>
         <PasswordInput
@@ -74,29 +75,27 @@ export default function NewPasswordFields({
         />
         {showGenerated && (
           <div className="auth-generated">
-            <span>
-              Generated password: <code>{generated}</code>
+            <span>{t('Generated password:') + ' '}<code>{generated}</code>
             </span>
             <button type="button" className="btn btn-secondary btn-small" onClick={handleCopy}>
-              <Icon name={copied ? 'check' : 'paperclip'} size={14} /> {copied ? 'Copied' : 'Copy'}
+              <Icon name={copied ? 'check' : 'paperclip'} size={14} /> {copied ? t('Copied') : t('Copy')}
             </button>
           </div>
         )}
         {requireStrength ? (
           <PasswordRules id={rulesId} password={password} />
         ) : (
-          <p className="field-hint" id={rulesId}>You can choose a simpler initial password.</p>
+          <p className="field-hint" id={rulesId}>{t('You can choose a simpler initial password.')}</p>
         )}
         {errors.password && (
           <p className="field-error" id={`${passwordId}-error`}>
-            {errors.password}
+            {t(errors.password)}
           </p>
         )}
       </div>
 
       <div className={`form-field ${errors.confirm ? 'has-error' : ''}`.trim()}>
-        <label htmlFor={confirmId}>
-          Confirm {label.toLowerCase()}
+        <label htmlFor={confirmId}>{t('Confirm {label}', { label: t(label).toLowerCase() })}
           <span className="required" aria-hidden="true">
             {' '}*
           </span>
@@ -113,7 +112,7 @@ export default function NewPasswordFields({
         />
         {errors.confirm && (
           <p className="field-error" id={`${confirmId}-error`}>
-            {errors.confirm}
+            {t(errors.confirm)}
           </p>
         )}
       </div>

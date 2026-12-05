@@ -1,3 +1,4 @@
+import { useLocale } from '../../context/LocaleContext.jsx';
 export default function ProgressBar({
   value = 0,
   label,
@@ -5,6 +6,7 @@ export default function ProgressBar({
   color = 'teal',
   size = 'medium',
 }) {
+  const { t } = useLocale();
   const percent = Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
 
   return (
@@ -21,7 +23,7 @@ export default function ProgressBar({
         aria-valuenow={percent}
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-label={label || 'Progress'}
+        aria-label={label || t('Progress')}
       >
         <div className={`progress-bar progress-${color}`} style={{ width: `${percent}%` }} />
       </div>

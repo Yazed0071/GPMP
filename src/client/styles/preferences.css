@@ -1,0 +1,252 @@
+/* Theme tokens shared by the app shell, public pages, and feature styles. */
+html[data-theme='dark'] {
+  color-scheme: dark;
+
+  --color-bg: #101923;
+  --color-surface: #172435;
+  --color-text: #e2eaf3;
+  --color-heading: #f2f7fc;
+  --color-muted: #a8b8cd;
+  --color-border: #2d4057;
+
+  --gray-50: #1c2b3e;
+  --gray-100: #233449;
+  --gray-200: #2d4057;
+  --gray-300: #4b6078;
+  --gray-400: #889eb8;
+  --gray-500: #9caec4;
+  --gray-600: #b7c5d8;
+  --gray-700: #d2ddeb;
+  --gray-800: #e2eaf3;
+
+  --navy-100: #263b59;
+  --teal-50: #123735;
+  --teal-100: #20514a;
+  --teal-500: #29b99b;
+  --teal-600: #67e2c7;
+  --teal-700: #70e3cc;
+  --teal-800: #82ead6;
+  --color-primary: #0b735f;
+  --color-primary-hover: #096654;
+
+  --color-success: #76dba3;
+  --color-success-soft: #183d31;
+  --color-warning: #f6c475;
+  --color-warning-soft: #3e3021;
+  --color-danger: #ffa1a1;
+  --color-danger-soft: #47272f;
+  --color-info: #98beff;
+  --color-info-soft: #203854;
+  --color-purple: #d3baff;
+  --color-purple-soft: #332b50;
+  --color-orange: #ffb282;
+  --color-orange-soft: #443023;
+
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 20%);
+  --shadow: 0 1px 3px rgb(0 0 0 / 24%);
+  --shadow-lg: 0 16px 48px rgb(0 0 0 / 45%);
+}
+
+html[data-theme='dark'] .table tbody tr:hover,
+html[data-theme='dark'] .cal-day-outside {
+  background: var(--gray-50);
+}
+
+html[data-theme='dark'] :is(.chat-messages, .cal-day:hover) {
+  background: var(--color-bg);
+}
+
+html[data-theme='dark'] .public-page {
+  background: radial-gradient(900px 500px at 10% 0%, var(--teal-50), transparent 70%), var(--color-bg);
+}
+
+html[data-theme='dark'] :is(.btn-dark, .tab.active, .ann-chip-active, .res-chip-active, .chat-msg-own .chat-bubble) {
+  background: #25435c;
+  border-color: #446782;
+}
+
+html[data-theme='dark'] .btn-dark:hover {
+  background: #31536f;
+}
+
+html[data-theme='dark'] :is(.btn-danger, .notif-bell-count) {
+  background: #b91c1c;
+}
+
+html[data-theme='dark'] .btn-danger:hover {
+  background: #991b1b;
+}
+
+html[data-theme='dark'] :is(.sidebar-badge, .chat-unread, .cal-day-today .cal-day-number) {
+  background: var(--color-primary);
+}
+
+html[data-theme='dark'] .avatar-teal {
+  background: linear-gradient(135deg, #0a9078, var(--color-primary));
+}
+
+html[data-theme='dark'] .badge-teal {
+  background: var(--teal-100);
+  color: var(--teal-800);
+}
+
+html[data-theme='dark'] .notif-unread:hover {
+  background: var(--teal-100);
+}
+
+html[data-theme='dark'] :is(.badge-navy, .tile-navy) {
+  color: #b8d2f4;
+}
+
+html[data-theme='dark'] :is(.badge-blue, .cal-date-tile-blue) {
+  color: var(--color-info);
+}
+
+html[data-theme='dark'] :is(.badge-amber, .auth-demo-tag, .cal-date-tile-amber) {
+  color: var(--color-warning);
+}
+
+html[data-theme='dark'] :is(.badge-orange, .cal-chip-orange, .cal-date-tile-orange) {
+  color: var(--color-orange);
+}
+
+html[data-theme='dark'] :is(.badge-purple, .ai-note-ai, .ai-button:hover:not(:disabled), .chat-summary-head h3, .cal-date-tile-purple) {
+  color: var(--color-purple);
+}
+
+html[data-theme='dark'] :is(.badge-green, .cal-chip-green, .cal-date-tile-green, .btn.users-activate:hover, .proj-decision-option.is-approve.is-selected) {
+  color: var(--color-success);
+}
+
+html[data-theme='dark'] :is(.badge-red, .cal-chip-red, .cal-date-tile-red, .btn.users-deactivate:hover, .proj-decision-option.is-reject.is-selected) {
+  color: var(--color-danger);
+}
+
+html[data-theme='dark'] :is(.alert-error, .error-message, .att-status-absent.active) {
+  background: var(--color-danger-soft);
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+html[data-theme='dark'] .error-message-text strong {
+  color: var(--color-danger);
+}
+
+html[data-theme='dark'] :is(.alert-success, .att-status-present.active) {
+  background: var(--color-success-soft);
+  border-color: var(--color-success);
+  color: var(--color-success);
+}
+
+html[data-theme='dark'] :is(.alert-info, .att-status-excused.active) {
+  background: var(--color-info-soft);
+  border-color: var(--color-info);
+  color: var(--color-info);
+}
+
+html[data-theme='dark'] :is(.alert-warning, .att-status-late.active, .demo-badge-button, .demo-badge-panel) {
+  background: var(--color-warning-soft);
+  border-color: var(--color-warning);
+  color: var(--color-warning);
+}
+
+html[data-theme='dark'] .task-timeline-dot-done {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+
+html[data-theme='dark'] .att-student-changed {
+  background: var(--color-warning-soft);
+}
+
+html[data-theme='dark'] .task-feedback {
+  background: var(--color-success-soft);
+}
+
+html[data-theme='dark'] .task-feedback-revision {
+  background: var(--color-orange-soft);
+}
+
+html[data-theme='dark'] .proj-step-rejected .proj-feedback {
+  background: var(--color-danger-soft);
+}
+
+html[data-theme='dark'] :is(.att-rate-empty, .spinner) {
+  border-color: var(--gray-200);
+}
+
+html[data-theme='dark'] .spinner {
+  border-block-start-color: var(--teal-500);
+}
+
+html[data-theme='dark'] :is(.chat-send .spinner, .doc-button-spinner.spinner) {
+  border-color: rgb(255 255 255 / 35%);
+  border-block-start-color: #fff;
+}
+
+html[data-theme='dark'] .progress {
+  background: var(--gray-200);
+}
+
+html[data-theme='dark'] .progress-ring-track {
+  stroke: var(--gray-200);
+}
+
+html[data-theme='dark'] .cal-item-row {
+  background: var(--color-surface);
+}
+
+/* Arabic typography and the directional exceptions to logical positioning. */
+html[dir='rtl'] {
+  --font-sans: Tahoma, Arial, 'Segoe UI', sans-serif;
+  --sidebar-offset: 100%;
+  --select-arrow-side: left;
+}
+
+html[dir='rtl'] .icon:is([data-icon='arrowLeft'], [data-icon='arrowRight'], [data-icon='chevronLeft'], [data-icon='chevronRight'], [data-icon='send'], [data-icon='logout']) {
+  transform: scaleX(-1);
+}
+
+html[dir='rtl'] :is(input[type='email'], input[type='password'], input[type='url'], input[type='tel'], input[type='file'], .auth-password, .auth-generated code) {
+  direction: ltr;
+  text-align: start;
+  unicode-bidi: isolate;
+}
+
+html[dir='rtl'] :is(.file-list-name, .doc-name-text strong, .chat-attachment-name, .chat-composer-files li > span, .user-menu-header > span:not(.badge)) {
+  unicode-bidi: plaintext;
+  text-align: match-parent;
+}
+
+html[dir='rtl'] .cal-month-title {
+  margin-inline: 0.6rem 0.25rem;
+}
+
+html[dir='rtl'] .cal-day {
+  border-right: 0;
+  border-inline-end: 1px solid var(--color-border);
+}
+
+html[dir='rtl'] .cal-day:nth-child(7n) {
+  border-inline-end: 0;
+}
+
+html[dir='rtl'] .cal-chip {
+  border-left: 0;
+  border-inline-start: 3px solid currentColor;
+  text-align: start;
+}
+
+html[dir='rtl'] .cal-legend-hint {
+  margin-left: 0;
+  margin-inline-start: auto;
+}
+
+html[dir='rtl'] :is(.cal-item-row, .cal-upcoming-row) {
+  text-align: start;
+}
+
+html[dir='rtl'] .cal-countdown::after {
+  right: auto;
+  inset-inline-end: -50px;
+}

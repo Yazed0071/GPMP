@@ -1,3 +1,5 @@
+import { translateCurrent } from '../i18n/locale.js';
+
 export const MAX_FILE_MB = 20;
 export const MAX_VIDEO_MB = 200;
 export const MAX_FILES_PER_UPLOAD = 5;
@@ -31,7 +33,7 @@ export function checkFile(file, kind = 'document') {
   // exceptional flow: an empty file is damaged (the backend refuses it too)
   if (file.size === 0) return 'The file is empty or damaged. Please choose it again.';
   if (file.size > maxMb * 1024 * 1024) {
-    return `The file is too large (maximum ${maxMb} MB).`;
+    return translateCurrent('The file is too large (maximum {maximum} MB).', { maximum: maxMb });
   }
   return null;
 }

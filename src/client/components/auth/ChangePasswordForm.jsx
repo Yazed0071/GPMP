@@ -1,4 +1,5 @@
 // ChangePasswordForm: lets a logged-in user change their own password (shown on the profile page).
+import { useLocale } from '../../context/LocaleContext.jsx';
 import { useState } from 'react';
 import Icon from '../common/Icon.jsx';
 import PasswordInput from './PasswordInput.jsx';
@@ -11,6 +12,7 @@ import { useToast } from '../../context/ToastContext.jsx';
 const EMPTY_FORM = { current: '', password: '', confirm: '' };
 
 export default function ChangePasswordForm() {
+  const { t } = useLocale();
   const toast = useToast();
   const [form, setForm] = useState(EMPTY_FORM);
   const [errors, setErrors] = useState({});
@@ -60,14 +62,12 @@ export default function ChangePasswordForm() {
       {formError && (
         <div className="alert alert-error" role="alert">
           <Icon name="alert" size={18} />
-          <span>{formError}</span>
+          <span>{t(formError)}</span>
         </div>
       )}
 
       <div className={`form-field ${errors.current ? 'has-error' : ''}`.trim()}>
-        <label htmlFor="change-current">
-          Current password
-          <span className="required" aria-hidden="true">
+        <label htmlFor="change-current">{t('Current password')}<span className="required" aria-hidden="true">
             {' '}*
           </span>
         </label>
@@ -83,7 +83,7 @@ export default function ChangePasswordForm() {
         />
         {errors.current && (
           <p className="field-error" id="change-current-error">
-            {errors.current}
+            {t(errors.current)}
           </p>
         )}
       </div>
@@ -100,7 +100,7 @@ export default function ChangePasswordForm() {
 
       <div className="form-actions">
         <button type="submit" className="btn btn-primary" disabled={saving}>
-          <Icon name="lock" size={16} /> {saving ? 'Saving...' : 'Update password'}
+          <Icon name="lock" size={16} /> {saving ? t('Saving...') : t('Update password')}
         </button>
       </div>
     </form>
